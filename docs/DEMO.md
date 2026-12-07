@@ -18,14 +18,16 @@ You need the laptop and the phone on the **same Wi-Fi**. Do the one-time setup t
 
 ## One-time setup (about 30 minutes, only once)
 
-### A. App file: already built
-`C:\dev\BIO-MANTRA-PROTOTYPE\BioMantra.apk` is ready. Its default server is `http://192.168.1.19:8000`, and you can change that in the app under ⚙ Settings.
-To rebuild it after code changes, open PowerShell in `C:\dev\BIO-MANTRA-PROTOTYPE\frontend` and run `powershell -ExecutionPolicy Bypass -File .\build_apk.ps1`. The Android SDK and JDK 21 are already installed by `setup_android_sdk.ps1`, and Android Studio isn't needed.
+### A. App file
+`BioMantra.apk` in the repo folder (not in Git) was built on 2026-12-07 for the **online version**: its default server is `https://biomantra-api.onrender.com`, and it allows https only, so it cannot reach a laptop over plain http.
+Rebuild it in PowerShell in `frontend`. The Android SDK and JDK 21 are already installed by `setup_android_sdk.ps1`, and Android Studio isn't needed. The script prints the server address it built in.
+- **Online APK:** `$env:CAP_RELEASE = "1"; powershell -ExecutionPolicy Bypass -File .\build_apk.ps1`
+- **Laptop + Wi-Fi APK:** open a new PowerShell window (so `CAP_RELEASE` is not set), then `$env:VITE_API_URL = "http://<laptop IP>:8000"; powershell -ExecutionPolicy Bypass -File .\build_apk.ps1`. You can also change the server later in the app under ⚙ Settings.
 
 ### B. Put the app on the phone (pick one)
 1. **Without a cable:** copy `BioMantra.apk` to the phone (WhatsApp/Drive/email it to yourself, or use a USB file transfer). Open it on the phone, and allow **"Install unknown apps"** when Android asks.
 2. **With a USB cable:** on the phone, go to Settings → About phone → tap **Build number** 7 times → Settings → Developer options → turn on **USB debugging**. Connect the cable and tap **Allow** on the phone. Then, on the laptop, run:
-   `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r C:\dev\BIO-MANTRA-PROTOTYPE\BioMantra.apk`
+   `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r BioMantra.apk` (run it in the repo folder)
 
 ### C. Firewall, so the phone can reach the laptop
 3. Easiest: the first time you run the start script, a **Windows Security Alert** window may pop up for `python.exe` and `node.exe`. For each one:
