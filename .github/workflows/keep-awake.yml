@@ -1,0 +1,21 @@
+# Keeps the free Render backend awake during demo hours only: Monday–Saturday, 09:00–21:00 IST.
+# Not 24/7 on purpose: biomantra-api and mindstage-api share the workspace's 750 free instance-hours a month.
+# Runs at minute 3, 13, ... 53 (GitHub delays runs at the top of the hour). Render sleeps after ~15 min idle,
+# so the server stays up until about 21:08 IST. Estimated use: ~316 h/month (see README).
+name: keep-backend-awake
+
+on:
+  schedule:
+    - cron: "3/10 9-20 * * 1-6"
+      timezone: "Asia/Kolkata"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: GET /health (a cold start can take a minute)
+        run: curl --fail --silent --show-error --max-time 150 https://biomantra-api.onrender.com/health
