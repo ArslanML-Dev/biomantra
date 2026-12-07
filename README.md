@@ -91,7 +91,7 @@ Dev builds allow cleartext http to the laptop. For a build against an https back
 - **Forecast on free hosting:** Open-Meteo rate-limits Render's shared IP (429), so the website/app fetch the weather themselves and `POST /forecast` it. `GET /forecast` uses only weather the server fetched itself: it retries once, then shows its own forecast up to 6 h old (`"stale": true`), else answers 503 with a plain message. Weather sent by one browser is never cached or shown to anyone else.
 - **Saved Server URL:** on https://biomantra.vercel.app a saved laptop/LAN address (localhost, 10.x, 172.16–31.x, 192.168.x) is ignored and the Render backend is used.
 - **Backend updates:** push to `master` of `ArslanML-Dev/biomantra`; Render redeploys by itself (`render.yaml`), or run locally and expose it with `ngrok http 8000`.
-- **Website updates:** from `frontend/`, `npx vercel deploy --prod --scope nirvana-1410 --build-env VITE_API_URL=https://biomantra-api.onrender.com` (`vercel.json` handles SPA routes). The project's Git integration currently builds from the repo root and fails (`vite: command not found`), so a push does **not** update the website.
+- **Website updates:** push to `master`; Vercel builds `frontend/` (Root Directory = `frontend`, `VITE_API_URL` set for Production and Preview in the Vercel project) and deploys it by itself. Other branches get a Preview URL. `frontend/vercel.json` sends every route to `index.html` so deep links work.
 
 ## Model results (test set, real numbers from `backend/models/metrics.json`)
 

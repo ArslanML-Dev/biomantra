@@ -8,7 +8,7 @@
   - The backend sleeps after ~15 minutes without visitors. Waking it was measured at **26 s** until the forecast showed (2026-12-07, one test; allow up to a minute). **Open the website 5 minutes before the demo.**
   - Monday–Saturday 09:00–21:00 IST a GitHub Action keeps it awake (`.github/workflows/keep-awake.yml`), so in those hours there is normally no wait.
   - Submissions and points reset whenever Render restarts the backend (after each code push, too).
-- **Code updates:** push to GitHub (`ArslanML-Dev/biomantra`, public). Render redeploys the backend by itself. A push does **not** update the website (Vercel's Git build fails from the repo root); run `cd frontend; npx vercel deploy --prod --scope nirvana-1410 --build-env VITE_API_URL=https://biomantra-api.onrender.com`.
+- **Code updates:** push to GitHub (`ArslanML-Dev/biomantra`, public). A push to `master` redeploys both by themselves: Render the backend, Vercel the website (about a minute each).
 
 Everything below is the **laptop + same Wi-Fi** version, which still works as a backup without internet hosting.
 

@@ -163,6 +163,20 @@
 
 ---
 
+## Polish (brief: docs/POLISH_PLAN.md, one phase at a time)
+
+### [ ] P0-T1 Vercel builds from Git (Root Directory = frontend, VITE_API_URL for Production + Preview)
+**Check:** a push to `master` creates a Ready production deployment from Git, and the live site shows a forecast.
+
+### [ ] P0-T2 APK points at the Render backend by default; rebuilt with CAP_RELEASE=1
+**Check:** the build prints the server URL that went into the APK, and the bundle contains it.
+
+### [ ] P0-T3 APK on a real phone over mobile data (user, docs/evidence/apk_mobile_data_checklist.md)
+
+### [ ] P1 UX audit · [ ] P2 Design system + UI polish · [ ] P3 Interactivity · [ ] P4 GenAI (Gemini) · [ ] P5 Privacy · [ ] P6 Production quality · [ ] P7 Finish
+
+---
+
 ## Stretch (only after D3-T6 is done)
 
 ### [ ] S1 Fire feature (NASA FIRMS)
