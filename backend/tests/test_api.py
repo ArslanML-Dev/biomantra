@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import requests
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -179,3 +180,63 @@ def test_forecast_rejects_bad_device_weather(client: TestClient) -> None:
     del gap["time"][10]
     for weather in (bad_rh, short, gap):
         assert client.post("/forecast", json={"weather": weather}).status_code == 422
+
+
+def rate_limited(*args, **kwargs) -> None:
+    """Stand-in for fetch_hourly when Open-Meteo answers 429 Too Many Requests."""
+    raise requests.HTTPError("429 Client Error: Too Many Requests")
+
+
+@pytest.fixture
+def forecast_mod(monkeypatch: pytest.MonkeyPatch):
+    """The forecast module with empty caches, no retry pause and fake air-quality data."""
+    from app import forecast
+    weather = device_weather()
+    idx = pd.to_datetime(weather["time"], utc=True)
+    monkeypatch.setattr(forecast, "fetch_air", lambda lat, lon: pd.DataFrame({"pm25": 80.0}, index=idx))
+    monkeypatch.setattr(forecast, "RETRY_PAUSE_SECONDS", 0)
+    for cache in (forecast._cache, forecast._last_good):
+        cache.clear()
+    yield forecast
+    for cache in (forecast._cache, forecast._last_good):
+        cache.clear()
+
+
+def test_get_forecast_retries_once_after_429(client: TestClient, forecast_mod, monkeypatch: pytest.MonkeyPatch) -> None:
+    """GET /forecast: first weather fetch is rate-limited, the retry works -> a fresh forecast."""
+    calls = []
+
+    def flaky(url, lat, lon, fields):
+        calls.append(url)
+        if len(calls) == 1:
+            rate_limited()
+        return forecast_mod.hourly_frame(device_weather(), fields)
+
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", flaky)
+    resp = client.get("/forecast")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["stale"] is False and len(calls) == 2
+
+
+def test_get_forecast_falls_back_to_last_good(client: TestClient, forecast_mod, monkeypatch: pytest.MonkeyPatch) -> None:
+    """GET /forecast while Open-Meteo keeps answering 429: the last POST result is served, marked stale."""
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", rate_limited)
+    assert client.get("/forecast").status_code == 503  # nothing to fall back to yet
+    posted = client.post("/forecast", json={"weather": device_weather()}).json()
+    assert posted["stale"] is False
+    resp = client.get("/forecast?lang=hi")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["stale"] is True
+    assert body["pm25_tomorrow"] == posted["pm25_tomorrow"] and body["generated_at"] == posted["generated_at"]
+    assert "चिकित्सा" in body["disclaimer"]
+
+
+def test_get_forecast_too_old_fallback_is_503(client: TestClient, forecast_mod, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A last good forecast older than 6 h is not shown: GET /forecast answers 503."""
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", rate_limited)
+    client.post("/forecast", json={"weather": device_weather()})
+    key = forecast_mod.location_key(settings.LAT, settings.LON)
+    made_at, core = forecast_mod._last_good[key]
+    forecast_mod._last_good[key] = (made_at - forecast_mod.STALE_MAX_SECONDS - 1, core)
+    assert client.get("/forecast").status_code == 503

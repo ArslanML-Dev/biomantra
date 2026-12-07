@@ -105,8 +105,11 @@ WEATHER_FIELDS = {
     "wind_direction_10m": "wind_dir", "precipitation": "precip",
 }
 CACHE_SECONDS = 30 * 60
+STALE_MAX_SECONDS = 6 * 60 * 60  # GET /forecast may fall back to a last good forecast up to 6 h old
+RETRY_PAUSE_SECONDS = 2.0
 _cache: dict[tuple, tuple[float, dict]] = {}
 _air_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
+_last_good: dict[tuple, tuple[float, dict]] = {}
 
 CATEGORY_HI = {
     "Good": "अच्छी", "Satisfactory": "संतोषजनक", "Moderately polluted": "मध्यम प्रदूषित",
@@ -241,6 +244,15 @@ def fetch_air(lat: float, lon: float) -> pd.DataFrame:
     return cached[1]
 
 
+def fetch_server_weather(lat: float, lon: float) -> pd.DataFrame:
+    """Weather fetched by the server; if Open-Meteo answers with an HTTP error (e.g. 429), try once more."""
+    try:
+        return fetch_hourly(WEATHER_URL, lat, lon, WEATHER_FIELDS)
+    except requests.HTTPError:
+        time.sleep(RETRY_PAUSE_SECONDS)
+        return fetch_hourly(WEATHER_URL, lat, lon, WEATHER_FIELDS)
+
+
 def fetch_live(lat: float, lon: float, weather_hourly: dict | None = None) -> pd.DataFrame:
     """Last ~72 h of PM2.5 + weather, plus the weather FORECAST for the next hours.
 
@@ -250,7 +262,7 @@ def fetch_live(lat: float, lon: float, weather_hourly: dict | None = None) -> pd
     """
     air = fetch_air(lat, lon)
     weather = (hourly_frame(weather_hourly, WEATHER_FIELDS) if weather_hourly is not None
-               else fetch_hourly(WEATHER_URL, lat, lon, WEATHER_FIELDS))
+               else fetch_server_weather(lat, lon))
     df = weather.join(air, how="left")
     now = pd.Timestamp.now(tz="UTC").floor("h")
     df.loc[df.index > now, "pm25"] = np.nan
@@ -283,22 +295,47 @@ def predict_core(lat: float, lon: float, weather_hourly: dict | None = None) -> 
     }
 
 
+def location_key(lat: float, lon: float) -> tuple[float, float]:
+    """Cache key for a location (about 1 km)."""
+    return round(lat, 2), round(lon, 2)
+
+
+def server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
+    """(generated_at, core, stale) for GET /forecast: cached 30 min; if the server can't fetch its data
+    (e.g. Open-Meteo 429 on free hosting), the last good forecast up to 6 h old is returned as stale."""
+    key = location_key(lat, lon)
+    cached = _cache.get(key)
+    if cached is not None and time.time() - cached[0] <= CACHE_SECONDS:
+        return cached[0], cached[1], False
+    try:
+        fresh = (time.time(), predict_core(lat, lon))
+    except requests.RequestException:
+        last = _last_good.get(key)
+        if last is None or time.time() - last[0] > STALE_MAX_SECONDS:
+            raise
+        return last[0], last[1], True
+    _cache[key] = fresh
+    _last_good[key] = fresh
+    return fresh[0], fresh[1], False
+
+
 def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict | None = None) -> dict:
-    """Full /forecast response. Server-fetched results are cached 30 min per location; results made from
-    device-sent weather are not cached, so one client's data never changes what others see."""
+    """Full /forecast response.
+
+    Device-sent weather (POST) is always used fresh and never served from the 30-min cache. It is kept
+    only as the "last good" forecast that GET /forecast shows, marked stale, when the server itself
+    can't fetch the weather (the shared IP of free hosting is rate-limited by Open-Meteo).
+    """
     if weather_hourly is not None:
-        generated_at, core = time.time(), predict_core(lat, lon, weather_hourly)
+        generated_at, core, stale = time.time(), predict_core(lat, lon, weather_hourly), False
+        _last_good[location_key(lat, lon)] = (generated_at, core)
     else:
-        key = (round(lat, 2), round(lon, 2))
-        cached = _cache.get(key)
-        if cached is None or time.time() - cached[0] > CACHE_SECONDS:
-            cached = (time.time(), predict_core(lat, lon))
-            _cache[key] = cached
-        generated_at, core = cached
+        generated_at, core, stale = server_forecast(lat, lon)
     idx = 1 if lang == "hi" else 0
     return {
         "location": {"lat": lat, "lon": lon},
         "generated_at": datetime.fromtimestamp(generated_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "stale": stale,
         "pm25_now": core["pm25_now"], "pm25_tomorrow": core["pm25_tomorrow"],
         "category": core["category"], "tier": core["tier"], "color": core["color"],
         "reason": make_reason(core["category"], core["groups"], core["high"], lang),
