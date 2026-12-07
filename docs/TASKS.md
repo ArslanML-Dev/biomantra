@@ -165,7 +165,7 @@
 
 ## Polish (brief: docs/POLISH_PLAN.md, one phase at a time)
 
-### [ ] P0-T1 Vercel builds from Git (Root Directory = frontend, VITE_API_URL for Production + Preview)
+### [x] P0-T1 Vercel builds from Git (Root Directory = frontend, VITE_API_URL for Production + Preview) (2026-12-07)
 **Check:** a push to `master` creates a Ready production deployment from Git, and the live site shows a forecast.
 
 ### [x] P0-T2 APK points at the Render backend by default; rebuilt with CAP_RELEASE=1 (2026-12-07)
