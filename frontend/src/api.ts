@@ -94,6 +94,16 @@ export type ReviewItem = {
   photo_url: string; before_photo_url: string | null; detections: Detection[]; reasons: string[];
 };
 
+/** The readable part of an error body: FastAPI's {"detail": "..."} text, else the body as it is. */
+function errorText(body: string): string {
+  try {
+    const detail = (JSON.parse(body) as { detail?: unknown }).detail;
+    return typeof detail === "string" ? detail : body;
+  } catch {
+    return body;
+  }
+}
+
 /** Fetch JSON from the API; throw an Error with the server's message on failure. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let resp: Response;
@@ -103,7 +113,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(`Cannot reach the server at ${apiUrl()}. The free server may still be waking up: try again in a minute. ` +
       "On the phone app, also check Settings → Server URL and that the laptop is on the same Wi-Fi.");
   }
-  if (!resp.ok) throw new Error(`${resp.status}: ${await resp.text()}`);
+  if (!resp.ok) throw new Error(`${resp.status}: ${errorText(await resp.text())}`);
   return resp.json() as Promise<T>;
 }
 

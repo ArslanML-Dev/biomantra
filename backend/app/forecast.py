@@ -105,11 +105,14 @@ WEATHER_FIELDS = {
     "wind_direction_10m": "wind_dir", "precipitation": "precip",
 }
 CACHE_SECONDS = 30 * 60
-STALE_MAX_SECONDS = 6 * 60 * 60  # GET /forecast may fall back to a last good forecast up to 6 h old
+STALE_MAX_SECONDS = 6 * 60 * 60  # GET /forecast may show a server-made forecast up to 6 h old, marked stale
 RETRY_PAUSE_SECONDS = 2.0
-_cache: dict[tuple, tuple[float, dict]] = {}
+_cache: dict[tuple, tuple[float, dict]] = {}  # ONLY forecasts made from weather the server fetched itself
 _air_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
-_last_good: dict[tuple, tuple[float, dict]] = {}
+
+
+class ForecastUnavailable(Exception):
+    """The server can't fetch its data and has no server-made forecast from the last 6 h."""
 
 CATEGORY_HI = {
     "Good": "अच्छी", "Satisfactory": "संतोषजनक", "Moderately polluted": "मध्यम प्रदूषित",
@@ -301,34 +304,35 @@ def location_key(lat: float, lon: float) -> tuple[float, float]:
 
 
 def server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
-    """(generated_at, core, stale) for GET /forecast: cached 30 min; if the server can't fetch its data
-    (e.g. Open-Meteo 429 on free hosting), the last good forecast up to 6 h old is returned as stale."""
+    """(generated_at, core, stale) for GET /forecast, from weather the server fetched itself.
+
+    Fresh for 30 min. If a new fetch fails (e.g. Open-Meteo 429 on free hosting), the cached server-made
+    forecast is shown as stale for up to 6 h; with nothing that recent, ForecastUnavailable is raised.
+    """
     key = location_key(lat, lon)
     cached = _cache.get(key)
     if cached is not None and time.time() - cached[0] <= CACHE_SECONDS:
         return cached[0], cached[1], False
     try:
         fresh = (time.time(), predict_core(lat, lon))
-    except requests.RequestException:
-        last = _last_good.get(key)
-        if last is None or time.time() - last[0] > STALE_MAX_SECONDS:
-            raise
-        return last[0], last[1], True
+    except requests.RequestException as err:
+        if cached is None or time.time() - cached[0] > STALE_MAX_SECONDS:
+            raise ForecastUnavailable(
+                "The server could not get the weather from Open-Meteo right now and has no forecast of its own "
+                f"from the last 6 hours ({err}). Please try again in a few minutes.") from err
+        return cached[0], cached[1], True
     _cache[key] = fresh
-    _last_good[key] = fresh
     return fresh[0], fresh[1], False
 
 
 def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict | None = None) -> dict:
     """Full /forecast response.
 
-    Device-sent weather (POST) is always used fresh and never served from the 30-min cache. It is kept
-    only as the "last good" forecast that GET /forecast shows, marked stale, when the server itself
-    can't fetch the weather (the shared IP of free hosting is rate-limited by Open-Meteo).
+    Device-sent weather (POST) is used for that one answer only: it is never cached, so one client's
+    data never changes what others see. GET uses only weather the server fetched itself.
     """
     if weather_hourly is not None:
         generated_at, core, stale = time.time(), predict_core(lat, lon, weather_hourly), False
-        _last_good[location_key(lat, lon)] = (generated_at, core)
     else:
         generated_at, core, stale = server_forecast(lat, lon)
     idx = 1 if lang == "hi" else 0

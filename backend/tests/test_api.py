@@ -195,11 +195,22 @@ def forecast_mod(monkeypatch: pytest.MonkeyPatch):
     idx = pd.to_datetime(weather["time"], utc=True)
     monkeypatch.setattr(forecast, "fetch_air", lambda lat, lon: pd.DataFrame({"pm25": 80.0}, index=idx))
     monkeypatch.setattr(forecast, "RETRY_PAUSE_SECONDS", 0)
-    for cache in (forecast._cache, forecast._last_good):
-        cache.clear()
+    forecast._cache.clear()
     yield forecast
-    for cache in (forecast._cache, forecast._last_good):
-        cache.clear()
+    forecast._cache.clear()
+
+
+def server_weather_ok(url, lat, lon, fields):
+    """Stand-in for fetch_hourly when Open-Meteo answers the server normally."""
+    from app import forecast
+    return forecast.hourly_frame(device_weather(), fields)
+
+
+def age_cached_forecast(forecast_mod, seconds: float) -> None:
+    """Pretend the server's cached forecast was made `seconds` earlier."""
+    key = forecast_mod.location_key(settings.LAT, settings.LON)
+    made_at, core = forecast_mod._cache[key]
+    forecast_mod._cache[key] = (made_at - seconds, core)
 
 
 def test_get_forecast_retries_once_after_429(client: TestClient, forecast_mod, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -218,25 +229,40 @@ def test_get_forecast_retries_once_after_429(client: TestClient, forecast_mod, m
     assert resp.json()["stale"] is False and len(calls) == 2
 
 
-def test_get_forecast_falls_back_to_last_good(client: TestClient, forecast_mod, monkeypatch: pytest.MonkeyPatch) -> None:
-    """GET /forecast while Open-Meteo keeps answering 429: the last POST result is served, marked stale."""
+def test_get_forecast_serves_own_older_forecast_as_stale(client: TestClient, forecast_mod,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """Server-made forecast 31 min old + Open-Meteo now answering 429 -> that forecast, marked stale."""
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", server_weather_ok)
+    first = client.get("/forecast").json()
+    assert first["stale"] is False
+    age_cached_forecast(forecast_mod, 31 * 60)
     monkeypatch.setattr(forecast_mod, "fetch_hourly", rate_limited)
-    assert client.get("/forecast").status_code == 503  # nothing to fall back to yet
-    posted = client.post("/forecast", json={"weather": device_weather()}).json()
-    assert posted["stale"] is False
     resp = client.get("/forecast?lang=hi")
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["stale"] is True
-    assert body["pm25_tomorrow"] == posted["pm25_tomorrow"] and body["generated_at"] == posted["generated_at"]
+    assert body["stale"] is True and body["pm25_tomorrow"] == first["pm25_tomorrow"]
     assert "चिकित्सा" in body["disclaimer"]
 
 
-def test_get_forecast_too_old_fallback_is_503(client: TestClient, forecast_mod, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A last good forecast older than 6 h is not shown: GET /forecast answers 503."""
+def test_get_forecast_older_than_6h_is_clear_503(client: TestClient, forecast_mod,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """Server-made forecast over 6 h old is not shown: 503 with a message saying why."""
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", server_weather_ok)
+    client.get("/forecast")
+    age_cached_forecast(forecast_mod, forecast_mod.STALE_MAX_SECONDS + 1)
     monkeypatch.setattr(forecast_mod, "fetch_hourly", rate_limited)
-    client.post("/forecast", json={"weather": device_weather()})
-    key = forecast_mod.location_key(settings.LAT, settings.LON)
-    made_at, core = forecast_mod._last_good[key]
-    forecast_mod._last_good[key] = (made_at - forecast_mod.STALE_MAX_SECONDS - 1, core)
-    assert client.get("/forecast").status_code == 503
+    resp = client.get("/forecast")
+    assert resp.status_code == 503
+    detail = resp.json()["detail"]
+    assert "Open-Meteo" in detail and "6 hours" in detail and "try again" in detail
+
+
+def test_posted_forecast_is_not_served_by_get(client: TestClient, forecast_mod,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """A forecast made from browser-posted weather is never cached or shown to anyone else via GET."""
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", rate_limited)
+    posted = client.post("/forecast", json={"weather": device_weather()})
+    assert posted.status_code == 200 and posted.json()["stale"] is False
+    assert forecast_mod._cache == {}
+    resp = client.get("/forecast")
+    assert resp.status_code == 503 and "Open-Meteo" in resp.json()["detail"]

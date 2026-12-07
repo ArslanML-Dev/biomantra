@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, model_validator
 from app import scoring, verify
 from app.config import settings
 from app.db import BACKEND_DIR, get_conn, init_db
-from app.forecast import get_forecast, load_model
+from app.forecast import ForecastUnavailable, get_forecast, load_model
 
 UPLOADS_DIR = Path(os.getenv("BIOMANTRA_UPLOADS", BACKEND_DIR / "uploads"))
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -105,7 +105,9 @@ def forecast(lat: float = settings.LAT, lon: float = settings.LON,
     """Tomorrow's PM2.5 forecast with category, SHAP reason and tip."""
     try:
         return get_forecast(lat, lon, lang)
-    except Exception as err:  # network or upstream API failure
+    except ForecastUnavailable as err:  # Open-Meteo refused and no server-made forecast from the last 6 h
+        raise HTTPException(503, str(err)) from err
+    except Exception as err:  # any other network or upstream API failure
         raise HTTPException(503, f"forecast unavailable: {err}") from err
 
 
