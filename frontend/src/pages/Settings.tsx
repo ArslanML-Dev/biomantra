@@ -1,6 +1,6 @@
 // Settings: the backend "Server URL" saved on this device, with a Test connection button.
 import { useState } from "react";
-import { apiUrl, normalizeServerUrl, saveServerUrl, testServer, type Lang } from "../api";
+import { apiUrl, ignoredHere, normalizeServerUrl, saveServerUrl, testServer, type Lang } from "../api";
 
 export default function Settings({ lang }: { lang: Lang }) {
   const hi = lang === "hi";
@@ -20,9 +20,13 @@ export default function Settings({ lang }: { lang: Lang }) {
 
   /** Save the address on this device. */
   const save = () => {
+    const lanOnWebsite = ignoredHere(url);
     saveServerUrl(url);
     setUrl(apiUrl());
-    setMessage({ ok: true, text: hi ? "सेव हो गया।" : "Saved on this device." });
+    setMessage(lanOnWebsite
+      ? { ok: false, text: hi ? "यह वेबसाइट लैपटॉप/Wi-Fi पता इस्तेमाल नहीं कर सकती; ऑनलाइन सर्वर इस्तेमाल होगा।"
+        : "This website can't use a laptop/Wi-Fi address; it will keep using the online server." }
+      : { ok: true, text: hi ? "सेव हो गया।" : "Saved on this device." });
   };
 
   /** Forget the saved address and use the built-in default. */

@@ -13,6 +13,12 @@ const STRINGS = {
   takeAction: { en: "Take action", hi: "कदम उठाएँ" },
   whoAreYou: { en: "Who are you?", hi: "आप कौन हैं?" },
   loading: { en: "Loading…", hi: "लोड हो रहा है…" },
+  waking: {
+    en: "Waking up the free server… the first visit can take about a minute.",
+    hi: "मुफ़्त सर्वर चालू हो रहा है… पहली बार लगभग एक मिनट लग सकता है।",
+  },
+  retry: { en: "Try again", hi: "फिर से कोशिश करें" },
+  staleNote: { en: "Last available forecast", hi: "पिछला उपलब्ध पूर्वानुमान" },
   users: { en: "Users", hi: "उपयोगकर्ता" },
   institutions: { en: "Institutions", hi: "संस्थान" },
   thisWeek: { en: "this week", hi: "इस हफ़्ते" },

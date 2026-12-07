@@ -2,11 +2,29 @@
 import { Capacitor } from "@capacitor/core";
 
 const SERVER_KEY = "serverUrl";
+const DEPLOYED_SITE_HOST = "biomantra.vercel.app";
 
-/** Backend URL: the one saved in Settings, else (laptop dev website) same host on port 8000, else VITE_API_URL. */
+/** True for laptop/LAN addresses: localhost, 127.x, 10.x, 172.16–31.x and 192.168.x. */
+export function isPrivateAddress(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(normalizeServerUrl(url)).hostname;
+  } catch {
+    return false;
+  }
+  return host === "localhost" || host === "[::1]" || /^(127|10)\./.test(host) ||
+    /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+}
+
+/** True if this saved/typed server address is ignored here: the public website never uses a LAN address. */
+export const ignoredHere = (url: string): boolean =>
+  location.hostname === DEPLOYED_SITE_HOST && isPrivateAddress(url);
+
+/** Backend URL: the one saved in Settings (unless it is a LAN address on the public website),
+ *  else (laptop dev website) same host on port 8000, else VITE_API_URL. */
 export function apiUrl(): string {
   const saved = localStorage.getItem(SERVER_KEY);
-  if (saved) return saved;
+  if (saved && !ignoredHere(saved)) return saved;
   if (import.meta.env.DEV && !Capacitor.isNativePlatform()) return `${location.protocol}//${location.hostname}:8000`;
   return (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 }
@@ -23,6 +41,11 @@ export function saveServerUrl(value: string): void {
   else localStorage.removeItem(SERVER_KEY);
 }
 
+/** Send one /health request without waiting for it, so a sleeping free server starts booting early. */
+export function wakeServer(): void {
+  fetch(`${apiUrl()}/health`, { signal: AbortSignal.timeout(90000) }).catch(() => undefined);
+}
+
 /** True if GET {url}/health answers {"ok": true} within 5 s. */
 export async function testServer(url: string): Promise<boolean> {
   try {
@@ -35,7 +58,7 @@ export async function testServer(url: string): Promise<boolean> {
 
 export type Lang = "en" | "hi";
 export type Forecast = {
-  location: { lat: number; lon: number }; generated_at: string;
+  location: { lat: number; lon: number }; generated_at: string; stale?: boolean;
   pm25_now: number; pm25_tomorrow: number; category: string; tier: number; color: string;
   reason: string; tip: string; disclaimer: string; model: { name: string; test_mae: number };
 };
@@ -77,7 +100,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     resp = await fetch(apiUrl() + path, { ...init, signal: AbortSignal.timeout(60000) });
   } catch {
-    throw new Error(`Cannot reach the server at ${apiUrl()}. Check Settings → Server URL and that the laptop is on the same Wi-Fi.`);
+    throw new Error(`Cannot reach the server at ${apiUrl()}. The free server may still be waking up: try again in a minute. ` +
+      "On the phone app, also check Settings → Server URL and that the laptop is on the same Wi-Fi.");
   }
   if (!resp.ok) throw new Error(`${resp.status}: ${await resp.text()}`);
   return resp.json() as Promise<T>;

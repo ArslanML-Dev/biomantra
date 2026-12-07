@@ -24,11 +24,16 @@ function scalePos(pm: number): number {
 export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [error, setError] = useState("");
+  const [slow, setSlow] = useState(false); // still loading after 4 s: the free server is probably waking up
+  const [attempt, setAttempt] = useState(0); // bumped by the "Try again" button
 
   useEffect(() => {
     setError("");
-    api.forecast(lang).then(setForecast).catch((e: Error) => setError(e.message));
-  }, [lang]);
+    setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 4000);
+    api.forecast(lang).then(setForecast).catch((e: Error) => setError(e.message)).finally(() => clearTimeout(timer));
+    return () => clearTimeout(timer);
+  }, [lang, attempt]);
 
   return (
     <>
@@ -45,8 +50,13 @@ export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
 
       <div className="card forecast" style={forecast ? ({ "--cat": forecast.color } as React.CSSProperties) : undefined}>
         <div className="eyebrow">{t(lang, "tomorrow")}</div>
-        {error && <p className="error" style={{ color: "#ffb4a8" }}>{error}</p>}
-        {!forecast && !error && <p className="muted">{t(lang, "loading")}</p>}
+        {error && (
+          <>
+            <p className="error" style={{ color: "#ffb4a8" }}>{error}</p>
+            <button className="btn ghost" onClick={() => setAttempt((n) => n + 1)}>{t(lang, "retry")}</button>
+          </>
+        )}
+        {!forecast && !error && <p className="muted">{t(lang, slow ? "waking" : "loading")}</p>}
         {forecast && (
           <>
             <div className="big">{forecast.pm25_tomorrow.toFixed(0)}<small>µg/m³ PM2.5</small></div>
@@ -70,7 +80,8 @@ export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
           <p className="reason">{forecast.reason}</p>
           <p className="tip"><span style={{ color: "var(--good)", flexShrink: 0 }}><LeafIcon /></span><span>{forecast.tip}</span></p>
           <p className="fineprint">
-            {forecast.disclaimer} · LightGBM · {new Date(forecast.generated_at).toLocaleString()}
+            {forecast.disclaimer} · LightGBM · {forecast.stale && <>{t(lang, "staleNote")} · </>}
+            {new Date(forecast.generated_at).toLocaleString()}
           </p>
         </div>
       )}
