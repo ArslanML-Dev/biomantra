@@ -146,7 +146,7 @@
 ### [x] D3-T3 About page (SPEC §10.6)
 **Check:** it shows the real metrics from `models/metrics.json`, the data sources, the limitations and the disclaimers.
 
-### [ ] D3-T4 Deploy — configs ready; WAITING FOR USER (accounts)
+### [x] D3-T4 Deploy — live: backend on Render, website on Vercel, checked 2026-12-07 (docs/evidence/live_deploy_check_2026-12-07.md); still to check by the user: the APK on a real phone over mobile data
 **Build:** the backend on Render or ngrok, and the website on Vercel. The app points at the public backend URL; rebuild the APK.
 
 **Check:** the phone works on mobile data (not only Wi-Fi), and the website opens on another laptop.

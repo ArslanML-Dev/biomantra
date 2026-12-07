@@ -85,9 +85,13 @@ cd frontend
 Dev builds allow cleartext http to the laptop. For a build against an https backend, run `$env:CAP_RELEASE="1"` first.
 
 ### Deploy (live)
-- Website: https://biomantra.vercel.app (Vercel). Backend: https://biomantra-api.onrender.com (Render free, Docker, `render.yaml`). See docs/DEMO.md "Online version".
-- Backend: `render.yaml` (Render free web service), or run locally and expose it with `ngrok http 8000`.
-- Website: Vercel with root `frontend/`, `vercel.json` handles SPA routes, and the env var `VITE_API_URL` = backend URL.
+- **Website:** https://biomantra.vercel.app (Vercel). **Backend:** https://biomantra-api.onrender.com (Render free, Docker, `render.yaml`). Health check: https://biomantra-api.onrender.com/health. See docs/DEMO.md "Online version".
+- **The free backend sleeps** after ~15 minutes without visitors. The next visit wakes it: measured on 2026-12-07, the server answered after **22 s** and the forecast was on screen after **26 s** (one test; allow up to about a minute). The website says "Waking up the free server…" meanwhile and offers "Try again" if a request fails. Details: [docs/evidence/live_deploy_check_2026-12-07.md](docs/evidence/live_deploy_check_2026-12-07.md).
+- **Kept awake only in demo hours:** `.github/workflows/keep-awake.yml` pings `/health` every 10 min, Monday–Saturday 09:00–21:00 IST (≈315 of the workspace's 750 free Render hours a month, which are shared with mindstage-api). Outside those hours the first visit has the cold start above.
+- **Forecast on free hosting:** Open-Meteo rate-limits Render's shared IP (429), so the website/app fetch the weather themselves and `POST /forecast` it. `GET /forecast` uses only weather the server fetched itself: it retries once, then shows its own forecast up to 6 h old (`"stale": true`), else answers 503 with a plain message. Weather sent by one browser is never cached or shown to anyone else.
+- **Saved Server URL:** on https://biomantra.vercel.app a saved laptop/LAN address (localhost, 10.x, 172.16–31.x, 192.168.x) is ignored and the Render backend is used.
+- **Backend updates:** push to `master` of `ArslanML-Dev/biomantra`; Render redeploys by itself (`render.yaml`), or run locally and expose it with `ngrok http 8000`.
+- **Website updates:** from `frontend/`, `npx vercel deploy --prod --scope nirvana-1410 --build-env VITE_API_URL=https://biomantra-api.onrender.com` (`vercel.json` handles SPA routes). The project's Git integration currently builds from the repo root and fails (`vite: command not found`), so a push does **not** update the website.
 
 ## Model results (test set, real numbers from `backend/models/metrics.json`)
 
