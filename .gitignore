@@ -16,3 +16,10 @@ BioMantra.apk
 report_pack.zip
 BioMantra_Report_Ch4-5.pdf
 .vercel/
+
+# Secrets (never commit)
+.env.*
+*.pem
+*.key
+!.env.example
+!.env.*.example
