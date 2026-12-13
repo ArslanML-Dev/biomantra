@@ -4,7 +4,16 @@
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./**/*.pem)",
-      "Read(./**/*.key)"
+      "Read(./**/*.key)",
+      "Read(./node_modules/**)",
+      "Read(./**/node_modules/**)",
+      "Read(./.venv/**)",
+      "Read(./**/.venv/**)",
+      "Read(./dist/**)",
+      "Read(./build/**)",
+      "Read(./**/*.pkl)",
+      "Read(./**/*.pt)",
+      "Read(./**/*.onnx)"
     ]
   }
 }
