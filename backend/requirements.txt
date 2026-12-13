@@ -17,7 +17,7 @@ llvmlite==0.44.0
 matplotlib==3.11.2
 ultralytics==8.4.191
 ImageHash==4.3.2
-pillow==12.3.0
+pillow==13.0.0
 pytest==9.1.1
 httpx==0.28.1
 onnxruntime==1.23.2
