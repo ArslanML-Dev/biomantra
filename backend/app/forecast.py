@@ -1,5 +1,6 @@
 """Forecast features, CPCB categories, SHAP reasons and live inference (SPEC §5)."""
 import json
+import logging
 import time
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -110,6 +111,8 @@ RETRY_PAUSE_SECONDS = 2.0
 _cache: dict[tuple, tuple[float, dict]] = {}  # ONLY forecasts made from weather the server fetched itself
 _air_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
 
+
+logger = logging.getLogger("biomantra")
 
 class ForecastUnavailable(Exception):
     """The server can't fetch its data and has no server-made forecast from the last 6 h."""
@@ -317,9 +320,10 @@ def server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
         fresh = (time.time(), predict_core(lat, lon))
     except requests.RequestException as err:
         if cached is None or time.time() - cached[0] > STALE_MAX_SECONDS:
+            logger.warning("Open-Meteo request failed: %s", err)  # details stay in the server log
             raise ForecastUnavailable(
                 "The server could not get the weather from Open-Meteo right now and has no forecast of its own "
-                f"from the last 6 hours ({err}). Please try again in a few minutes.") from err
+                "from the last 6 hours. Please try again in a few minutes.") from err
         return cached[0], cached[1], True
     _cache[key] = fresh
     return fresh[0], fresh[1], False
