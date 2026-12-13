@@ -1,37 +1,127 @@
-# Bio Mantra
+<p align="center">
+  <img src="docs/assets/banner.png" width="100%" alt="Bio Mantra: tomorrow's air for my campus, explained in one line, and a way to do something about it">
+</p>
 
-**Tomorrow's air quality for my campus, explained in one sentence, plus a way to do something about it.**
+<p align="center">
+  <a href="https://biomantra.vercel.app"><b>Open the live app</b></a> ·
+  <a href="#how-a-photo-earns-points">The anti-fraud gate</a> ·
+  <a href="#how-the-forecast-is-made">The forecast</a> ·
+  <a href="#model-results">Model results</a> ·
+  <a href="#where-to-find-things">Code map</a>
+</p>
 
-**Live:** https://biomantra.vercel.app (the free backend sleeps; the first visit can take about 30 s to wake it)
+Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
 
-Bio Mantra forecasts **tomorrow's PM2.5 and CPCB air-quality category** for the campus area and explains the forecast in one plain English or Hindi sentence using SHAP. It also **rewards verified eco-actions**: a live phone photo has to pass an anti-fraud gate and a YOLOv8 check, unsure cases go to a human reviewer, and verified dumping reports become map hotspots until someone verifies a clean-up.
+So Bio Mantra does two jobs. It forecasts **tomorrow's PM2.5 and CPCB air-quality category** for my campus and explains it in one plain English or Hindi sentence using SHAP. And it **rewards real eco-actions**: you take a live photo on your phone, the server checks it is not faked or reused, YOLOv8 looks at it, and only then do you get points. Dumping reports that pass become hotspots on the map until someone verifies a clean-up.
 
-I built it as my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one React codebase that serves both the website and the Android app (via Capacitor).
+It is my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one React codebase that ships as both the website and the Android app through Capacitor.
+
+> The free backend sleeps. The first visit can take about 30 seconds to wake it up.
 
 <p align="center">
   <img src="docs/assets/app-tour.png" width="760" alt="Bio Mantra on a phone: tomorrow's forecast with the reason, the Take action screen, and the institution leaderboard">
 </p>
 
-## Why I built it
-
-Like most people in north India, I see the AQI number every winter but have no clear way to plan around it or do anything about it.
+## Why air, why here
 
 - **1.67 million deaths** in India in 2019 were attributable to air pollution, **17.8% of all deaths** in the country that year. ([India State-Level Disease Burden Initiative, *The Lancet Planetary Health*, 2021](https://doi.org/10.1016/S2542-5196(20)30298-9))
 - The same study put the economic loss from these deaths and illness at **US$36.8 billion, 1.36% of India's GDP**.
 
-## Architecture
+## The whole thing on one page
 
-```
- Android app (React+Capacitor) ─┐
-                                ├──> FastAPI backend ──> SQLite (biomantra.db)
- Website (same React build) ────┘          │
-                                           ├── forecast.py  LightGBM + SHAP reason, EN/HI tips, 30-min cache
-                                           ├── verify.py    clock → geofence → pHash duplicate → YOLOv8n
-                                           └── scoring.py   points, weekly goals, leaderboard, hotspots
- Data: Open-Meteo Air Quality (PM2.5) + Open-Meteo weather archive/forecast (no API key)
+```mermaid
+flowchart LR
+    phone["Android app<br/>React + Capacitor"]:::client
+    web["Website<br/>same React build"]:::client
+    api(("FastAPI")):::api
+    fc["forecast.py<br/>LightGBM + SHAP<br/>EN / HI tip"]:::ml
+    vf["verify.py<br/>clock · geofence<br/>pHash · YOLOv8n"]:::ml
+    sc["scoring.py<br/>points · goals<br/>leaderboard · hotspots"]:::ml
+    db[("SQLite")]:::store
+    om["Open-Meteo<br/>air quality + weather"]:::ext
+
+    phone --> api
+    web --> api
+    api --> fc & vf & sc
+    fc --> om
+    vf --> db
+    sc --> db
+
+    classDef client fill:#e7f5ec,stroke:#2f7d4f,color:#123a24
+    classDef api fill:#123a24,stroke:#123a24,color:#ffffff
+    classDef ml fill:#fff4d6,stroke:#b8860b,color:#3d2c00
+    classDef store fill:#e8eef7,stroke:#3b5b8c,color:#14213d
+    classDef ext fill:#f3f3f3,stroke:#888,color:#333
 ```
 
-How a photo is checked, in order (`create_action` in `backend/app/main.py`, checks in `backend/app/verify.py`): the server's own clock must agree with the photo time, the GPS point must be inside the campus geofence, the perceptual hash must not match an earlier photo, and only then does YOLOv8n look at it. High confidence is approved, a middle band goes to the admin review queue, and the rest is rejected.
+## How a photo earns points
+
+Points are only worth something if they are hard to fake, so this was the part I spent the most time on. A photo goes through four checks in a fixed order (`create_action` in [`backend/app/main.py`](backend/app/main.py), checks in [`backend/app/verify.py`](backend/app/verify.py)). The three cheap checks run first, and YOLO only runs if all of them pass, so it never wastes time on a photo that was already going to fail.
+
+```mermaid
+flowchart TD
+    snap(["Live camera photo + GPS"]):::start --> clock{"Server clock agrees<br/>with the photo time?"}
+    clock -- no --> rej
+    clock -- yes --> geo{"Inside the campus<br/>geofence?"}
+    geo -- no --> rej
+    geo -- yes --> dup{"Perceptual hash far from<br/>every earlier photo?<br/>(distance > 6)"}
+    dup -- "no, it's a reuse" --> rej
+    dup -- yes --> yolo["YOLOv8n looks at it"]:::ml
+    yolo --> conf{"Confidence"}
+    conf -- "≥ 0.60" --> ok(["Approved: points"]):::ok
+    conf -- "0.30 to 0.60" --> rev(["Admin review queue"]):::rev
+    conf -- "< 0.30" --> rej(["Rejected"]):::bad
+
+    classDef start fill:#123a24,stroke:#123a24,color:#ffffff
+    classDef ml fill:#fff4d6,stroke:#b8860b,color:#3d2c00
+    classDef ok fill:#d9f2e1,stroke:#2f7d4f,color:#123a24
+    classDef rev fill:#fff1c2,stroke:#b8860b,color:#3d2c00
+    classDef bad fill:#fbe0dc,stroke:#b23a2a,color:#4a120a
+```
+
+The middle band matters. YOLOv8n is a COCO model with no "sapling" class, so a real plant often scores around 0.4. Rather than reject honest people, those go to a human. A verified dumping report also opens a **hotspot** on the map, and it stays there until an approved clean-up (a before and an after photo, through the same gate) within 150 m closes it.
+
+## How the forecast is made
+
+```mermaid
+flowchart LR
+    hist["Hourly PM2.5 history<br/>+ past weather"]:::data --> feat["Features<br/>lags · rolling means<br/>hour · weekday"]:::step
+    fut["Next-24 h weather<br/>Open-Meteo forecast"]:::data --> feat
+    feat --> lgbm["LightGBM<br/>mean PM2.5, next 24 h"]:::ml
+    lgbm --> band["CPCB category<br/>Good … Severe"]:::step
+    lgbm --> shap["SHAP: biggest push<br/>→ one-line reason"]:::ml
+    band --> tip["EN / HI tip<br/>awareness, not<br/>medical advice"]:::out
+    shap --> tip
+
+    classDef data fill:#e8eef7,stroke:#3b5b8c,color:#14213d
+    classDef step fill:#ffffff,stroke:#2f7d4f,color:#123a24
+    classDef ml fill:#fff4d6,stroke:#b8860b,color:#3d2c00
+    classDef out fill:#123a24,stroke:#123a24,color:#ffffff
+```
+
+The target is the **mean PM2.5 over the next 24 hours**, because CPCB bands are defined on 24-hour averages. The answer is cached for 30 minutes so a classroom opening the app at once doesn't hammer the API.
+
+## Model results
+
+Real test-set numbers from [`backend/models/metrics.json`](backend/models/metrics.json). 37,008 hourly rows, split 70/15/15 in time order. Test period: 2026-03-08 → 2026-10-25.
+
+```mermaid
+xychart-beta
+    title "Mean absolute error on the test set (µg/m³, lower is better)"
+    x-axis ["Persistence", "Linear regression", "LightGBM (used)"]
+    y-axis "MAE" 0 --> 30
+    bar [24.33, 19.53, 18.07]
+```
+
+| Model | MAE | RMSE | R² | Category acc. | Macro-F1 | Recall Poor+ |
+|---|---|---|---|---|---|---|
+| Persistence | 24.33 | 35.99 | 0.404 | 0.486 | 0.441 | 0.755 |
+| Linear regression | 19.53 | 28.79 | 0.619 | 0.583 | 0.491 | 0.728 |
+| **LightGBM (used)** | **18.07** | **26.30** | **0.682** | 0.559 | 0.478 | **0.771** |
+
+I picked LightGBM for the lowest error and the best recall on Poor-or-worse days, which are the days a warning actually matters. Linear regression is slightly better at the exact category, and I'd rather say that than hide it.
+
+My first model (PM2.5 at t+24 h, past features only) had MAE 30.02 and only tied linear regression. Adding next-24 h weather is what moved it. The full old-vs-new comparison and its caveats are in [docs/evidence/model_experiments.md](docs/evidence/model_experiments.md). One honest caveat up front: training used the actual weather, while the live app uses a forecast, so these scores are optimistic.
 
 ## Where to find things
 
@@ -111,20 +201,6 @@ Dev builds allow cleartext http to the laptop. For a build against an https back
 ### Deploy
 
 Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, why the forecast is fetched from the browser, and how the free server is kept awake: [docs/DEPLOY.md](docs/DEPLOY.md).
-
-## Model results
-
-Real test-set numbers from [`backend/models/metrics.json`](backend/models/metrics.json).
-
-Model used by `/forecast`: **LightGBM**. Target: mean PM2.5 over the next 24 h (CPCB bands use 24-h averages). Features: past PM2.5/weather plus next-24 h weather (the actual weather in training, the Open-Meteo forecast live). 37,008 hourly rows, split 70/15/15 in time order. Test period: 2026-03-08 → 2026-10-25.
-
-| Model | MAE | RMSE | R² | Category acc. | Macro-F1 | Recall Poor+ |
-|---|---|---|---|---|---|---|
-| Persistence | 24.33 | 35.99 | 0.404 | 0.486 | 0.441 | 0.755 |
-| Linear regression | 19.53 | 28.79 | 0.619 | 0.583 | 0.491 | 0.728 |
-| **LightGBM (used)** | 18.07 | 26.30 | 0.682 | 0.559 | 0.478 | 0.771 |
-
-The original model (PM2.5 at t+24 h, past features only) had LightGBM MAE 30.02, category accuracy 0.399 and Poor+ recall 0.681. It only tied linear regression. The full old-vs-new comparison and its caveats are in [docs/evidence/model_experiments.md](docs/evidence/model_experiments.md). Scores using next-24 h weather are optimistic, because training used the actual weather rather than a forecast. Plots are in `docs/evidence/` (old ones in `docs/evidence/model_v1/`).
 
 ## Limitations
 - **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. History only starts in Aug 2022. No OpenWeather key was used.
