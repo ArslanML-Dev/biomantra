@@ -25,6 +25,7 @@ UPLOADS_DIR = Path(os.getenv("BIOMANTRA_UPLOADS", BACKEND_DIR / "uploads"))
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 ACTION_TYPES = set(scoring.POINTS)
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # a 12 MP phone JPEG at quality 80 is about 3-5 MB
+MAX_PIXELS = 30_000_000  # 30 MP; stops a tiny "decompression bomb" file from filling the 512 MB server RAM
 
 
 @asynccontextmanager
@@ -150,9 +151,11 @@ async def read_image(upload: UploadFile) -> Image.Image:
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"photo is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
     try:
-        image = Image.open(io.BytesIO(data))
-    except UnidentifiedImageError as err:
+        image = Image.open(io.BytesIO(data))  # reads only the header, so the size check below is cheap
+    except (UnidentifiedImageError, Image.DecompressionBombError) as err:
         raise HTTPException(400, f"{upload.filename or 'file'} is not an image") from err
+    if image.width * image.height > MAX_PIXELS:
+        raise HTTPException(413, f"photo is larger than {MAX_PIXELS // 1_000_000} megapixels")
     # Phone cameras store sideways pixels plus an EXIF rotation tag; apply it so YOLO sees the photo upright.
     return ImageOps.exif_transpose(image).convert("RGB")
 
@@ -166,7 +169,8 @@ def save_image(image: Image.Image) -> str:
 
 @app.post("/actions")
 async def create_action(user_id: int = Form(...), action_type: str = Form(...),
-                        lat: float = Form(...), lon: float = Form(...),
+                        lat: float = Form(..., ge=-90, le=90, allow_inf_nan=False),
+                        lon: float = Form(..., ge=-180, le=180, allow_inf_nan=False),
                         client_time: str = Form(...), photo: UploadFile = File(...),
                         before_photo: UploadFile | None = File(None)) -> dict:
     """Verify an eco-action photo (fraud gate, then YOLO) and store the result."""

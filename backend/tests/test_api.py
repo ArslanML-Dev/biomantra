@@ -266,3 +266,22 @@ def test_posted_forecast_is_not_served_by_get(client: TestClient, forecast_mod,
     assert forecast_mod._cache == {}
     resp = client.get("/forecast")
     assert resp.status_code == 503 and "Open-Meteo" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize("lat, lon", [("nan", "nan"), ("inf", "77.4"), ("91", "77.4")])
+def test_invalid_coordinates_are_400(client: TestClient, lat: str, lon: str) -> None:
+    """NaN, infinite or out-of-range GPS cannot slip past the geofence."""
+    data = {"user_id": 1, "action_type": "sapling", "lat": lat, "lon": lon,
+            "client_time": datetime.now(timezone.utc).isoformat()}
+    resp = client.post("/actions", data=data, files={"photo": ("p.jpg", jpeg_bytes(3), "image/jpeg")})
+    assert resp.status_code in (400, 422), resp.text
+
+
+def test_huge_pixel_count_is_413(client: TestClient) -> None:
+    """A small file that decodes to a giant image (decompression bomb) is refused before decoding."""
+    buf = io.BytesIO()
+    Image.new("1", (8000, 8000)).save(buf, "PNG")  # ~10 KB on disk, 64 million pixels
+    data = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+            "client_time": datetime.now(timezone.utc).isoformat()}
+    resp = client.post("/actions", data=data, files={"photo": ("big.png", buf.getvalue(), "image/png")})
+    assert resp.status_code == 413, resp.text

@@ -11,6 +11,6 @@ numpy==2.2.6
 lightgbm==4.7.0
 onnxruntime==1.23.2
 ImageHash==4.3.2
-pillow==12.3.0
+pillow==13.0.0
 scipy==1.17.1
 PyWavelets==1.9.0
