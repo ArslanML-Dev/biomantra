@@ -1,21 +1,23 @@
 # Bio Mantra
 
-**Live:** https://biomantra.vercel.app
+**Tomorrow's air quality for my campus, explained in one sentence, plus a way to do something about it.**
 
-Bio Mantra forecasts **tomorrow's PM2.5 and CPCB air-quality category** for the campus area, explains the forecast in one plain English/Hindi sentence (SHAP), and **rewards verified eco-actions**. A live phone photo must pass an anti-fraud gate and a YOLOv8 check. Uncertain cases go to a human reviewer, and verified dumping reports become map hotspots until someone verifies a clean-up.
+**Live:** https://biomantra.vercel.app (the free backend sleeps; the first visit can take about 30 s to wake it)
 
-Built as my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one React codebase that serves both the website and the Android app (via Capacitor).
+Bio Mantra forecasts **tomorrow's PM2.5 and CPCB air-quality category** for the campus area and explains the forecast in one plain English or Hindi sentence using SHAP. It also **rewards verified eco-actions**: a live phone photo has to pass an anti-fraud gate and a YOLOv8 check, unsure cases go to a human reviewer, and verified dumping reports become map hotspots until someone verifies a clean-up.
 
-## Why this matters
+I built it as my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one React codebase that serves both the website and the Android app (via Capacitor).
 
-I built Bio Mantra because, like most people in north India, I see the AQI number every winter but have no clear way to plan around it or do anything about it.
+<p align="center">
+  <img src="docs/assets/app-tour.png" width="760" alt="Bio Mantra on a phone: tomorrow's forecast with the reason, the Take action screen, and the institution leaderboard">
+</p>
 
-The scale of the problem:
+## Why I built it
+
+Like most people in north India, I see the AQI number every winter but have no clear way to plan around it or do anything about it.
 
 - **1.67 million deaths** in India in 2019 were attributable to air pollution, **17.8% of all deaths** in the country that year. ([India State-Level Disease Burden Initiative, *The Lancet Planetary Health*, 2021](https://doi.org/10.1016/S2542-5196(20)30298-9))
-- The same study estimated the economic loss from these deaths and illness at **US$36.8 billion, 1.36% of India's GDP**.
-
-Bio Mantra turns that number into action: a next-day forecast with a plain-language reason and a health tip people can plan around, plus a way to take part in fixing it, with verified planting, clean-ups and dumping reports that build a live local map.
+- The same study put the economic loss from these deaths and illness at **US$36.8 billion, 1.36% of India's GDP**.
 
 ## Architecture
 
@@ -29,20 +31,43 @@ Bio Mantra turns that number into action: a next-day forecast with a plain-langu
  Data: Open-Meteo Air Quality (PM2.5) + Open-Meteo weather archive/forecast (no API key)
 ```
 
-| Path | What it is |
+How a photo is checked, in order (`create_action` in `backend/app/main.py`, checks in `backend/app/verify.py`): the server's own clock must agree with the photo time, the GPS point must be inside the campus geofence, the perceptual hash must not match an earlier photo, and only then does YOLOv8n look at it. High confidence is approved, a middle band goes to the admin review queue, and the rest is rejected.
+
+## Where to find things
+
+| If you want to see… | Open |
 |---|---|
-| `backend/app/` | FastAPI app (`main.py`), config, database, forecast, verification, scoring |
-| `backend/scripts/` | data download, dataset merge, EDA, training, AI check, fraud tests |
-| `backend/models/` | trained `lgbm.txt`, `feature_list.json`, `metrics.json` (`yolov8n.pt` downloads on first use) |
-| `backend/tests/` | pytest suite (32 tests) |
-| `frontend/` | React + Vite + TypeScript app, `android/` Capacitor project |
-| `docs/` | SPEC, TASKS, progress log, evidence (plots, metrics, test tables) |
+| All API routes (`/forecast`, `/actions`, `/leaderboard`, `/hotspots`, `/admin/review`) | [`backend/app/main.py`](backend/app/main.py) |
+| Forecast, SHAP reason and EN/HI tips | [`backend/app/forecast.py`](backend/app/forecast.py) |
+| Anti-fraud gate and YOLO check | [`backend/app/verify.py`](backend/app/verify.py) |
+| Points, weekly goals, leaderboard, hotspots | [`backend/app/scoring.py`](backend/app/scoring.py) |
+| Tables and seed data | [`backend/app/db.py`](backend/app/db.py) |
+| Model training and comparison | [`backend/scripts/train_forecast.py`](backend/scripts/train_forecast.py) (all scripts: [`backend/scripts/`](backend/scripts)) |
+| Trained model and its metrics | [`backend/models/`](backend/models) |
+| Tests | [`backend/tests/`](backend/tests): dataset, forecast, verify, scoring, API |
+| App screens | [`frontend/src/pages/`](frontend/src/pages): Home, Act, Leaderboard, Map, Admin, About, Settings |
+| API client and English/Hindi strings | [`frontend/src/api.ts`](frontend/src/api.ts), [`frontend/src/i18n.ts`](frontend/src/i18n.ts) |
+| Plots, metrics and test tables | [`docs/evidence/`](docs/evidence) |
 
-## Setup and running
+```
+backend/
+  app/          FastAPI app: forecast, verification, scoring, database
+  scripts/      data download → dataset → EDA → training, plus manual checks
+  models/       trained LightGBM, feature list, metrics, YOLOv8n (ONNX)
+  tests/        pytest
+frontend/
+  src/pages/    one file per screen
+  android/      Capacitor Android project
+docs/           spec, task log, deploy notes, evidence, report pack
+render.yaml     backend deploy (Render)
+start_demo.ps1  starts backend + website on a laptop for a phone on the same Wi-Fi
+```
 
-**Quick demo on the laptop + phone:** `powershell -ExecutionPolicy Bypass -File .\start_demo.ps1` (see [docs/DEMO.md](docs/DEMO.md)). The app has a Settings page (⚙) for the Server URL.
+## Run it locally
 
-Requirements: Python 3.11, Node.js 20+, Git. For the APK you also need Android Studio, opened once so it installs the Android SDK.
+**Quick demo on a Windows laptop + phone:** `powershell -ExecutionPolicy Bypass -File .\start_demo.ps1` (see [docs/DEMO.md](docs/DEMO.md)). The app has a Settings page (⚙) for the server URL.
+
+Requirements: Python 3.11, Node.js 20+, Git. For the APK you also need the Android SDK.
 
 ### Backend
 ```bash
@@ -80,20 +105,16 @@ npm run build                     # production build in dist/
 cd frontend
 .\build_apk.ps1                   # npm run build + cap sync + gradle assembleDebug
 # APK: frontend\android\app\build\outputs\apk\debug\app-debug.apk
-# or: npm run build; npx cap sync android; npx cap open android   (build from Android Studio)
 ```
 Dev builds allow cleartext http to the laptop. For a build against an https backend, run `$env:CAP_RELEASE="1"` first.
 
-### Deploy (live)
-- **Website:** https://biomantra.vercel.app (Vercel). **Backend:** https://biomantra-api.onrender.com (Render free, Docker, `render.yaml`). Health check: https://biomantra-api.onrender.com/health. See docs/DEMO.md "Online version".
-- **The free backend sleeps** after ~15 minutes without visitors. The next visit wakes it: measured on 2026-12-07, the server answered after **22 s** and the forecast was on screen after **26 s** (one test; allow up to about a minute). The website says "Waking up the free server…" meanwhile and offers "Try again" if a request fails. Details: [docs/evidence/live_deploy_check_2026-12-07.md](docs/evidence/live_deploy_check_2026-12-07.md).
-- **Kept awake only in demo hours:** `.github/workflows/keep-awake.yml` pings `/health` every 10 min, Monday–Saturday 09:00–21:00 IST (≈315 of the workspace's 750 free Render hours a month, which are shared with mindstage-api). Outside those hours the first visit has the cold start above.
-- **Forecast on free hosting:** Open-Meteo rate-limits Render's shared IP (429), so the website/app fetch the weather themselves and `POST /forecast` it. `GET /forecast` uses only weather the server fetched itself: it retries once, then shows its own forecast up to 6 h old (`"stale": true`), else answers 503 with a plain message. Weather sent by one browser is never cached or shown to anyone else.
-- **Saved Server URL:** on https://biomantra.vercel.app a saved laptop/LAN address (localhost, 10.x, 172.16–31.x, 192.168.x) is ignored and the Render backend is used.
-- **Backend updates:** push to `master` of `ArslanML-Dev/biomantra`; Render redeploys by itself (`render.yaml`), or run locally and expose it with `ngrok http 8000`.
-- **Website updates:** push to `master`; Vercel builds `frontend/` (Root Directory = `frontend`, `VITE_API_URL` set for Production and Preview in the Vercel project) and deploys it by itself. Other branches get a Preview URL. `frontend/vercel.json` sends every route to `index.html` so deep links work.
+### Deploy
 
-## Model results (test set, real numbers from `backend/models/metrics.json`)
+Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, why the forecast is fetched from the browser, and how the free server is kept awake: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Model results
+
+Real test-set numbers from [`backend/models/metrics.json`](backend/models/metrics.json).
 
 Model used by `/forecast`: **LightGBM**. Target: mean PM2.5 over the next 24 h (CPCB bands use 24-h averages). Features: past PM2.5/weather plus next-24 h weather (the actual weather in training, the Open-Meteo forecast live). 37,008 hourly rows, split 70/15/15 in time order. Test period: 2026-03-08 → 2026-10-25.
 
@@ -117,3 +138,7 @@ The original model (PM2.5 at t+24 h, past features only) had LightGBM MAE 30.02,
 - [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0) with COCO-pretrained weights. Test image from [COCO](https://cocodataset.org) (CC BY 4.0).
 - LightGBM (MIT), SHAP (MIT), FastAPI (MIT), React (MIT), Leaflet (BSD-2), Capacitor (MIT), imagehash (BSD-2).
 - CPCB PM2.5 bands: Central Pollution Control Board, India (National AQI).
+
+## Author
+
+Designed and built by [Arslan Khan](https://github.com/ArslanML-Dev).
