@@ -1,6 +1,7 @@
 """Bio Mantra FastAPI app: forecast, actions, leaderboard, hotspots and admin (SPEC §9)."""
 import io
 import json
+import logging
 import math
 import os
 import secrets
@@ -21,6 +22,8 @@ from app.config import settings
 from app.db import BACKEND_DIR, get_conn, init_db
 from app.forecast import ForecastUnavailable, get_forecast, load_model
 
+logger = logging.getLogger("biomantra")
+FORECAST_FAILED = "The forecast is not available right now. Please try again in a few minutes."
 UPLOADS_DIR = Path(os.getenv("BIOMANTRA_UPLOADS", BACKEND_DIR / "uploads"))
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 ACTION_TYPES = set(scoring.POINTS)
@@ -108,8 +111,9 @@ def forecast(lat: float = settings.LAT, lon: float = settings.LON,
         return get_forecast(lat, lon, lang)
     except ForecastUnavailable as err:  # Open-Meteo refused and no server-made forecast from the last 6 h
         raise HTTPException(503, str(err)) from err
-    except Exception as err:  # any other network or upstream API failure
-        raise HTTPException(503, f"forecast unavailable: {err}") from err
+    except Exception as err:  # any other network or upstream API failure; details only in the server log
+        logger.exception("GET /forecast failed")
+        raise HTTPException(503, FORECAST_FAILED) from err
 
 
 @app.post("/forecast")
@@ -120,8 +124,9 @@ def forecast_with_device_weather(body: ForecastRequest) -> dict:
     """
     try:
         return get_forecast(body.lat, body.lon, body.lang, body.weather.model_dump())
-    except Exception as err:  # upstream air-quality failure or unusable weather data
-        raise HTTPException(503, f"forecast unavailable: {err}") from err
+    except Exception as err:  # upstream air-quality failure or unusable weather data; details only in the log
+        logger.exception("POST /forecast failed")
+        raise HTTPException(503, FORECAST_FAILED) from err
 
 
 @app.get("/meta")

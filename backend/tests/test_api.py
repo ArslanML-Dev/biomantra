@@ -285,3 +285,14 @@ def test_huge_pixel_count_is_413(client: TestClient) -> None:
             "client_time": datetime.now(timezone.utc).isoformat()}
     resp = client.post("/actions", data=data, files={"photo": ("big.png", buf.getvalue(), "image/png")})
     assert resp.status_code == 413, resp.text
+
+
+def test_forecast_error_hides_internal_details(client: TestClient, forecast_mod,
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """Upstream error text (hosts, URLs, proxy errors) is logged, never sent to the browser."""
+    def broken(*args, **kwargs):
+        raise requests.ConnectionError("HTTPSConnectionPool(host='secret.example', port=443): /v1?key=abc")
+    monkeypatch.setattr(forecast_mod, "fetch_hourly", broken)
+    resp = client.get("/forecast")
+    assert resp.status_code == 503
+    assert "secret.example" not in resp.text and "key=abc" not in resp.text
