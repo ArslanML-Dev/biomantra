@@ -61,7 +61,15 @@ export type Forecast = {
   location: { lat: number; lon: number }; generated_at: string; stale?: boolean;
   pm25_now: number; pm25_tomorrow: number; category: string; tier: number; color: string;
   reason: string; tip: string; disclaimer: string; model: { name: string; test_mae: number };
+  history?: { t: string; pm25: number }[];
 };
+export type Facts = { pm25_now: number; pm25_tomorrow: number; reason: string };
+export type Brief = {
+  headline: string; summary: string; actions: string[]; eco_challenge: string; disclaimer: string;
+  source: "gemini" | "offline"; model: string | null; cached?: boolean;
+};
+export type ChatTurn = { role: "user" | "assistant"; text: string };
+export type AskReply = { answer: string; source: "gemini" | "offline"; model: string | null };
 export type User = { id: number; name: string; institution_id: number; institution: string };
 export type ModelScores = {
   mae: number; rmse: number; r2: number; acc_cat: number; macro_f1: number; recall_poor_plus: number;
@@ -128,10 +136,43 @@ async function deviceWeather(lat: number, lon: number): Promise<unknown> {
   return (await resp.json()).hourly;
 }
 
-/** Forecast using weather fetched on this device; if that fails, let the server fetch the weather itself. */
-async function forecast(lang: Lang): Promise<Forecast> {
+let metaPromise: Promise<Meta> | null = null;
+/** /meta changes only when the server restarts: fetch it once per page load and share the answer. */
+function meta(): Promise<Meta> {
+  metaPromise ??= request<Meta>("/meta").catch((e) => { metaPromise = null; throw e; });
+  return metaPromise;
+}
+
+const FORECAST_KEY = "forecast:";
+const FORECAST_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+
+/** The last forecast this device received (under 3 h old), shown instantly while a fresh one loads. */
+export function cachedForecast(lang: Lang): Forecast | null {
   try {
-    const { location } = await request<Meta>("/meta");
+    const saved = JSON.parse(localStorage.getItem(FORECAST_KEY + lang) ?? "null") as { at: number; f: Forecast } | null;
+    return saved && Date.now() - saved.at < FORECAST_MAX_AGE_MS ? saved.f : null;
+  } catch {
+    return null;
+  }
+}
+
+const inflight = new Map<Lang, Promise<Forecast>>();
+/** One forecast request per language at a time (Home and Map share it), saved for the next visit. */
+function forecast(lang: Lang): Promise<Forecast> {
+  let p = inflight.get(lang);
+  if (!p) {
+    p = fetchForecast(lang)
+      .then((f) => { localStorage.setItem(FORECAST_KEY + lang, JSON.stringify({ at: Date.now(), f })); return f; })
+      .finally(() => inflight.delete(lang));
+    inflight.set(lang, p);
+  }
+  return p;
+}
+
+/** Forecast using weather fetched on this device; if that fails, let the server fetch the weather itself. */
+async function fetchForecast(lang: Lang): Promise<Forecast> {
+  try {
+    const { location } = await meta();
     const weather = await deviceWeather(location.lat, location.lon);
     return await request<Forecast>("/forecast", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -144,7 +185,14 @@ async function forecast(lang: Lang): Promise<Forecast> {
 
 export const api = {
   forecast,
-  meta: () => request<Meta>("/meta"),
+  meta,
+  brief: (lang: Lang, facts: Facts) => request<Brief>("/ai/brief", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
+  }),
+  ask: (lang: Lang, question: string, facts: Facts | null, history: ChatTurn[]) => request<AskReply>("/ai/ask", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lang, question, facts, history: history.slice(-6) }),
+  }),
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
   hotspots: () => request<Hotspot[]>("/hotspots"),
   submitAction: (form: FormData) => request<ActionResult>("/actions", { method: "POST", body: form }),
@@ -159,3 +207,6 @@ export const api = {
 
 /** Full URL for a backend upload path like /uploads/x.jpg. */
 export const uploadUrl = (path: string) => apiUrl() + path;
+
+/** The forecast numbers the AI features are grounded on. */
+export const factsOf = (f: Forecast): Facts => ({ pm25_now: f.pm25_now, pm25_tomorrow: f.pm25_tomorrow, reason: f.reason });

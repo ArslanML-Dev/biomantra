@@ -1,18 +1,33 @@
 // App layout: top bar, user picker gate, routes and the floating bottom nav (Home · Act · Leaderboard · Map).
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import type { Lang, User } from "./api";
 import { t } from "./i18n";
 import { loadUser, saveUser } from "./user";
 import { CameraIcon, GearIcon, HomeIcon, LeafIcon, MapIcon, TrophyIcon } from "./icons";
 import Home from "./pages/Home";
-import Act from "./pages/Act";
-import Leaderboard from "./pages/Leaderboard";
-import MapPage from "./pages/MapPage";
 import UserPicker from "./pages/UserPicker";
-import Admin from "./pages/Admin";
-import About from "./pages/About";
-import Settings from "./pages/Settings";
+import Assistant from "./components/Assistant";
+import ErrorBoundary from "./components/ErrorBoundary";
+
+// Pages other than Home load on demand, so the first screen downloads less (the map library alone is ~150 kB).
+const Act = lazy(() => import("./pages/Act"));
+const Leaderboard = lazy(() => import("./pages/Leaderboard"));
+const MapPage = lazy(() => import("./pages/MapPage"));
+const Admin = lazy(() => import("./pages/Admin"));
+const About = lazy(() => import("./pages/About"));
+const Settings = lazy(() => import("./pages/Settings"));
+
+/** Shown for an unknown address instead of a blank page. */
+function NotFound({ lang }: { lang: Lang }) {
+  return (
+    <div className="card fadein">
+      <div className="eyebrow">404</div>
+      <h2>{t(lang, "notFound")}</h2>
+      <Link to="/" className="btn gold">{t(lang, "goHome")}</Link>
+    </div>
+  );
+}
 
 /** Read the saved language (defaults to English). */
 function savedLang(): Lang {
@@ -48,17 +63,25 @@ export default function App() {
           <NavLink to="/settings" className="gear" aria-label={t(lang, "settings")} title={t(lang, "settings")}><GearIcon /></NavLink>
         </nav>
       </header>
-      {needsUser ? <UserPicker lang={lang} onPick={setUser} /> : (
-        <Routes>
-          <Route path="/" element={<Home lang={lang} setLang={setLang} user={user} onSwitchUser={() => setUser(null)} />} />
-          <Route path="/act" element={<Act lang={lang} user={user!} />} />
-          <Route path="/leaderboard" element={<Leaderboard lang={lang} />} />
-          <Route path="/map" element={<MapPage />} />
-          <Route path="/admin" element={<Admin />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/settings" element={<Settings lang={lang} />} />
-        </Routes>
-      )}
+      <main>
+        <ErrorBoundary resetKey={path}>
+          {needsUser ? <UserPicker lang={lang} onPick={setUser} /> : (
+            <Suspense fallback={<div className="card"><div className="skel h" /><div className="skel" /><div className="skel short" /></div>}>
+              <Routes>
+                <Route path="/" element={<Home lang={lang} setLang={setLang} user={user} onSwitchUser={() => setUser(null)} />} />
+                <Route path="/act" element={<Act lang={lang} user={user!} />} />
+                <Route path="/leaderboard" element={<Leaderboard lang={lang} user={user} />} />
+                <Route path="/map" element={<MapPage lang={lang} />} />
+                <Route path="/admin" element={<Admin />} />
+                <Route path="/about" element={<About />} />
+                <Route path="/settings" element={<Settings lang={lang} />} />
+                <Route path="*" element={<NotFound lang={lang} />} />
+              </Routes>
+            </Suspense>
+          )}
+        </ErrorBoundary>
+      </main>
+      {!needsUser && !["/admin"].includes(path) && <Assistant lang={lang} />}
       <nav className="bottomnav">
         <NavLink to="/" end><span className="ico"><HomeIcon /></span>{t(lang, "home")}</NavLink>
         <NavLink to="/act"><span className="ico"><CameraIcon /></span>{t(lang, "act")}</NavLink>

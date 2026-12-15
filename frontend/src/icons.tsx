@@ -19,3 +19,8 @@ export const RecycleIcon = () => <Svg size={26}><path d="M4.5 7h15M9.5 7V4.5h5V7
 export const SparkleIcon = () => <Svg size={26}><path d="M12 3v5M12 16v5M3 12h5M16 12h5" /><path d="M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2" /></Svg>;
 export const AlertIcon = () => <Svg size={26}><path d="M12 3.5 21.5 20h-19z" /><path d="M12 10v4.5M12 17.2v.3" /></Svg>;
 export const ArrowIcon = () => <Svg size={18}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>;
+export const SparkIcon = () => <Svg size={18}><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z" /><path d="M19 3v3M17.5 4.5h3" /></Svg>;
+export const SendIcon = () => <Svg size={18}><path d="M4 12 20 4l-6 16-2.5-6.5z" /><path d="M11.5 13.5 20 4" /></Svg>;
+export const CloseIcon = () => <Svg size={20}><path d="M6 6l12 12M18 6 6 18" /></Svg>;
+export const RefreshIcon = () => <Svg size={16}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></Svg>;
+export const CheckIcon = () => <Svg size={16}><path d="M5 12.5 10 17l9-10" /></Svg>;

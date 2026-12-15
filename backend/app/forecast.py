@@ -108,6 +108,7 @@ WEATHER_FIELDS = {
 CACHE_SECONDS = 30 * 60
 STALE_MAX_SECONDS = 6 * 60 * 60  # GET /forecast may show a server-made forecast up to 6 h old, marked stale
 RETRY_PAUSE_SECONDS = 2.0
+HISTORY_HOURS = 48  # past hourly PM2.5 sent with the forecast for the website's chart
 _cache: dict[tuple, tuple[float, dict]] = {}  # ONLY forecasts made from weather the server fetched itself
 _air_cache: dict[tuple, tuple[float, pd.DataFrame]] = {}
 
@@ -293,7 +294,9 @@ def predict_core(lat: float, lon: float, weather_hourly: dict | None = None) -> 
     shap_row = booster.predict(row, pred_contrib=True)[0][:-1]
     category, tier, colour = pm25_to_category(value)
     high = tier >= 2
+    past = live["pm25"].loc[:row.index[0]].dropna().iloc[-HISTORY_HOURS:]
     return {
+        "history": [{"t": ts.strftime("%Y-%m-%dT%H:00Z"), "pm25": round(float(v), 1)} for ts, v in past.items()],
         "pm25_now": round(float(live.loc[row.index[0], "pm25"]), 1), "pm25_tomorrow": round(value, 1), "category": category,
         "tier": tier, "color": colour, "high": high,
         "groups": top_reasons(shap_row, features, high), "test_mae": metrics["lightgbm"]["mae"],
@@ -349,4 +352,5 @@ def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict 
         "reason": make_reason(core["category"], core["groups"], core["high"], lang),
         "tip": TIPS[core["tier"]][idx], "disclaimer": DISCLAIMER[idx],
         "model": {"name": "lightgbm", "test_mae": core["test_mae"], "target": core["target"]},
+        "history": core.get("history", []),
     }

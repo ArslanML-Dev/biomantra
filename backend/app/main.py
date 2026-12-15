@@ -11,13 +11,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncIterator, Literal
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import scoring, verify
+from app import genai, scoring, verify
 from app.config import settings
 from app.db import BACKEND_DIR, get_conn, init_db
 from app.forecast import ForecastUnavailable, get_forecast, load_model
@@ -99,8 +99,8 @@ class ForecastRequest(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    """Liveness check."""
-    return {"ok": True}
+    """Liveness check; also says whether the GenAI features use Gemini or the offline fallback."""
+    return {"ok": True, "genai": "gemini" if genai.api_key() else "offline"}
 
 
 @app.get("/forecast")
@@ -127,6 +127,44 @@ def forecast_with_device_weather(body: ForecastRequest) -> dict:
     except Exception as err:  # upstream air-quality failure or unusable weather data; details only in the log
         logger.exception("POST /forecast failed")
         raise HTTPException(503, FORECAST_FAILED) from err
+
+
+class BriefRequest(BaseModel):
+    """Body of POST /ai/brief: the forecast numbers the page shows, and the language."""
+
+    lang: Literal["en", "hi"] = "en"
+    facts: genai.Facts
+
+
+class AskRequest(BaseModel):
+    """Body of POST /ai/ask: a question, optional forecast facts and the last few turns."""
+
+    lang: Literal["en", "hi"] = "en"
+    question: str = Field(min_length=1, max_length=400)
+    facts: genai.Facts | None = None
+    history: list[genai.ChatTurn] = Field(default_factory=list, max_length=12)
+
+
+def client_ip(request: Request) -> str:
+    """Caller IP for rate limiting (Render puts the real one first in X-Forwarded-For)."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+
+
+@app.post("/ai/brief")
+def ai_brief(body: BriefRequest, request: Request) -> dict:
+    """Gemini-written daily brief grounded on the forecast (template brief if Gemini is unavailable)."""
+    if not genai.allow(client_ip(request), "brief", limit=30):
+        raise HTTPException(429, "Too many requests. Please wait a few minutes.")
+    return genai.generate_brief(body.facts, body.lang)
+
+
+@app.post("/ai/ask")
+def ai_ask(body: AskRequest, request: Request) -> dict:
+    """Answer a question about air quality, eco-actions or the app (offline FAQ if Gemini is unavailable)."""
+    if not genai.allow(client_ip(request), "ask", limit=20):
+        raise HTTPException(429, "You have asked a lot of questions. Please wait a few minutes.")
+    return genai.answer(body.question.strip(), body.facts, body.history, body.lang)
 
 
 @app.get("/meta")
