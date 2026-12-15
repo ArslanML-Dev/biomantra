@@ -173,7 +173,7 @@
 
 ### [ ] P0-T3 APK on a real phone over mobile data (user, docs/evidence/apk_mobile_data_checklist.md)
 
-### [ ] P1 UX audit · [ ] P2 Design system + UI polish · [ ] P3 Interactivity · [ ] P4 GenAI (Gemini) · [ ] P5 Privacy · [ ] P6 Production quality · [ ] P7 Finish
+### [ ] P1 UX audit · [ ] P2 Design system + UI polish · [ ] P3 Interactivity · [x] P4 GenAI (Gemini, 2026-12-15) · [ ] P5 Privacy · [ ] P6 Production quality · [ ] P7 Finish
 
 ---
 

@@ -85,6 +85,9 @@ export default function About() {
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure — that is why a human reviewer checks uncertain cases.</li>
           <li><strong>Prototype scope:</strong> a 3-day student prototype with demo users and no passwords. Not for real-world enforcement.</li>
+          <li><strong>GenAI text:</strong> the daily brief and the "Ask Bio Mantra" assistant are written by Google Gemini on the server.
+            Gemini only gets the forecast number, its CPCB category and the model's reason, but AI text can still be wrong. Without a Gemini key
+            (or if it fails) the app shows template text, marked "Offline".</li>
           <li>Anti-fraud checks (server time, geofence, near-duplicate photo hash) raise the bar but cannot stop every trick, e.g. photographing a screen.</li>
         </ul>
       </div>

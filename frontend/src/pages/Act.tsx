@@ -7,10 +7,31 @@ import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
 import { api, type ActionResult, type Lang, type User } from "../api";
 import { t } from "../i18n";
-import { AlertIcon, CameraIcon, LeafIcon, RecycleIcon, SparkleIcon } from "../icons";
+import { AlertIcon, CameraIcon, CheckIcon, LeafIcon, RecycleIcon, SparkleIcon } from "../icons";
+import { useToast } from "../components/Toast";
 
 type ActionType = "sapling" | "segregated_bin" | "cleanup" | "dumping_report";
 type Stage = "before" | "after";
+type Step = "locate" | "upload" | "verify";
+const STEPS: { key: Step; en: string; hi: string }[] = [
+  { key: "locate", en: "Location", hi: "स्थान" },
+  { key: "upload", en: "Upload", hi: "अपलोड" },
+  { key: "verify", en: "Fraud gate + AI check", hi: "धोखा-जाँच + AI" },
+];
+
+/** Three-step progress shown while an action is being submitted. */
+function Stepper({ step, hi }: { step: Step; hi: boolean }) {
+  const at = STEPS.findIndex((s) => s.key === step);
+  return (
+    <ol className="stepper" aria-live="polite">
+      {STEPS.map((s, i) => (
+        <li key={s.key} className={i < at ? "done" : i === at ? "now" : ""}>
+          <span className="node">{i < at ? <CheckIcon /> : i + 1}</span>{hi ? s.hi : s.en}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 const ACTIONS: { type: ActionType; en: string; hi: string; icon: () => ReactElement }[] = [
   { type: "sapling", en: "Planted a sapling", hi: "पौधा लगाया", icon: LeafIcon },
@@ -78,7 +99,8 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
   const [type, setType] = useState<ActionType | null>(null);
   const [before, setBefore] = useState<Blob | null>(null);
   const [camera, setCamera] = useState<Stage | null>(null);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<Step | "">("");
+  const toast = useToast();
   const [error, setError] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [preview, setPreview] = useState("");
@@ -92,7 +114,7 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
     setError("");
     setPreview(URL.createObjectURL(photo));
     try {
-      setBusy(hi ? "स्थान लिया जा रहा है…" : "Getting your location…");
+      setBusy("locate");
       const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
       const form = new FormData();
       form.append("user_id", String(user.id));
@@ -102,8 +124,14 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
       form.append("client_time", new Date().toISOString());
       form.append("photo", photo, "photo.jpg");
       if (type === "cleanup" && before) form.append("before_photo", before, "before.jpg");
-      setBusy(hi ? "AI फ़ोटो जाँच रहा है…" : "Verifying your photo…");
-      setResult(await api.submitAction(form));
+      setBusy("upload");
+      const verifying = setTimeout(() => setBusy("verify"), 900); // upload of a ~1 MB photo, then the server checks
+      const res = await api.submitAction(form).finally(() => clearTimeout(verifying));
+      setResult(res);
+      toast(res.status === "approved" ? (hi ? `मंज़ूर! +${res.points} अंक` : `Approved! +${res.points} points`)
+        : res.status === "needs_review" ? (hi ? "समीक्षा के लिए भेजा गया" : "Sent to a human reviewer")
+          : (hi ? "मंज़ूर नहीं हुआ" : "Not approved this time"),
+        res.status === "approved" ? "good" : res.status === "needs_review" ? "warn" : "bad");
     } catch (e) {
       const msg = (e as Error).message || "";
       setError(/denied|permission/i.test(msg)
@@ -130,15 +158,21 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
 
   if (result) {
     return (
-      <div className="card">
+      <div className={`card result fadein ${result.status}`}>
+        {result.status === "approved" && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>}
         <div className="eyebrow">{hi ? "नतीजा" : "Verification result"}</div>
         <div className="spread" style={{ margin: "6px 0 14px" }}>
-          <span className={`status ${result.status}`}>{result.status.replace("_", " ")}</span>
-          <span className="pts"><b>+{result.points}</b>{hi ? "अंक" : "points"}</span>
+          <span className={`status pop ${result.status}`}>{result.status.replace("_", " ")}</span>
+          <span className="pts pop"><b>+{result.points}</b>{hi ? "अंक" : "points"}</span>
         </div>
         {preview && <img className="photo" src={preview} alt="" />}
         <ul className="reasons">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-        {result.confidence !== null && <p className="muted">AI confidence {result.confidence.toFixed(2)}</p>}
+        {result.confidence !== null && (
+          <div className="confbar" title={`AI confidence ${result.confidence.toFixed(2)}`}>
+            <span className="muted">AI confidence {Math.round(result.confidence * 100)}%</span>
+            <div className="bar"><div style={{ width: `${result.confidence * 100}%` }} /></div>
+          </div>
+        )}
         {result.detections.length > 0 && (
           <ul className="tags">{result.detections.slice(0, 10).map((d, i) => <li key={i}>{d.name} {d.conf.toFixed(2)}</li>)}</ul>
         )}
@@ -149,12 +183,12 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
 
   const nextStage: Stage = type === "cleanup" && !before ? "before" : "after";
   return (
-    <div className="card">
+    <div className="card fadein">
       <div className="eyebrow">{hi ? "कदम उठाएँ" : "Take action"}</div>
       <h2>{hi ? "आपने क्या किया?" : "What did you do?"}</h2>
       <div className="grid2">
         {ACTIONS.map((a) => (
-          <button key={a.type} className={type === a.type ? "bigbtn on" : "bigbtn"}
+          <button key={a.type} className={type === a.type ? "bigbtn on" : "bigbtn"} aria-pressed={type === a.type} disabled={!!busy}
             onClick={() => { setType(a.type); setBefore(null); setCamera(null); setError(""); }}>
             <span className="ic"><a.icon /></span>
             <span className="t">{hi ? a.hi : a.en}</span>
@@ -176,7 +210,8 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
         </div>
       )}
       {type === "cleanup" && before && !camera && <p className="ok" style={{ marginTop: 12 }}>✓ {hi ? "पहले की फ़ोटो ली गई" : "Before photo captured"}</p>}
-      {busy && <p className="muted" style={{ marginTop: 12 }}>{busy}</p>}
+      {busy && <Stepper step={busy} hi={hi} />}
+      {busy && preview && <img className="photo scanning" src={preview} alt="" />}
       {error && <p className="error" style={{ marginTop: 12 }}>{error}</p>}
       <p className="fineprint">{t(lang, "liveOnly")}</p>
     </div>

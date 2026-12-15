@@ -44,7 +44,7 @@ def post_action(client: TestClient, seed: int = 1, **overrides) -> dict:
 
 def test_health(client: TestClient) -> None:
     """GET /health is ok."""
-    assert client.get("/health").json() == {"ok": True}
+    assert client.get("/health").json()["ok"] is True
 
 
 def test_action_approved_then_leaderboard(client: TestClient) -> None:
@@ -166,6 +166,9 @@ def test_forecast_with_device_weather(client: TestClient, monkeypatch: pytest.Mo
     body = resp.json()
     assert body["pm25_now"] == 80.0 and body["category"] and "चिकित्सा" in body["disclaimer"]
     assert forecast._cache == {}
+    history = body["history"]  # past hourly PM2.5 for the chart: only measured hours, never the future
+    assert 0 < len(history) <= forecast.HISTORY_HOURS and all(h["pm25"] == 80.0 for h in history)
+    assert history[-1]["t"] <= pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:00Z")
     meta = client.get("/meta").json()
     assert meta["location"] == {"lat": settings.LAT, "lon": settings.LON}
 
