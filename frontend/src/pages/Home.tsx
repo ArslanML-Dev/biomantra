@@ -1,10 +1,11 @@
-// Home: tomorrow's PM2.5 forecast (hero card + CPCB scale), the AI brief, the reason, tip and 48-h chart, and EN/हिं.
+// Home: tomorrow's PM2.5 forecast (hero card + CPCB scale), the AI brief, best time outside, the reason, tip and 48-h chart, and EN/हिं.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, cachedForecast, type Forecast, type Lang, type User } from "../api";
 import { categoryName, t } from "../i18n";
 import { ArrowIcon, LeafIcon, RefreshIcon } from "../icons";
 import AiBrief from "../components/AiBrief";
+import OutlookCard from "../components/OutlookCard";
 import PmChart from "../components/PmChart";
 import { useCountUp } from "../components/hooks";
 
@@ -122,6 +123,8 @@ export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
       </div>
 
       {forecast && <AiBrief forecast={forecast} lang={lang} />}
+
+      {forecast && <OutlookCard forecast={forecast} lang={lang} />}
 
       {forecast && (
         <div className="card">

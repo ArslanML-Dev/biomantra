@@ -411,3 +411,19 @@ main > .card, main > .fadein > .card { transition: transform 0.2s var(--ease), b
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .confetti { display: none; }
 }
+
+/* Best time outside: hourly bars, profile chips; My submissions; Campus impact */
+.outlook { display: flex; align-items: flex-end; gap: 2px; height: 72px; margin: 14px 0 4px; }
+.outlook span { flex: 1; min-width: 3px; border-radius: 3px 3px 0 0; opacity: 0.55; }
+.outlook span.best { opacity: 1; outline: 2px solid var(--ink); outline-offset: -1px; }
+.profiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }
+.profiles button { border: 1.5px solid var(--line-2); background: transparent; color: var(--ink); border-radius: 999px;
+  padding: 6px 12px; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.profiles button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.mine { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 12px; }
+.mine li { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; }
+.mine img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; background: var(--line); }
+.mine .small { font-size: 0.8rem; margin-top: 2px; }
+.impact { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 8px; }
+.impact b { display: block; font-size: 1.6rem; font-weight: 800; color: var(--ink); }
+.impact span { font-size: 0.82rem; color: var(--muted); }

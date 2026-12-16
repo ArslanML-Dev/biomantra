@@ -1,6 +1,6 @@
 // Leaderboard: Users / Institutions tabs, ranked list and weekly goal progress bars.
 import { useEffect, useState } from "react";
-import { api, type Lang, type LeaderRow, type User } from "../api";
+import { api, type Lang, type LeaderRow, type Stats, type User } from "../api";
 import { t } from "../i18n";
 
 type Scope = "users" | "institutions";
@@ -9,6 +9,8 @@ export default function Leaderboard({ lang, user }: { lang: Lang; user: User | n
   const [scope, setScope] = useState<Scope>("institutions");
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   const [error, setError] = useState("");
+  const [stats, setStats] = useState<Stats | null>(null);
+  useEffect(() => { api.stats().then(setStats).catch(() => undefined); }, []);
 
   useEffect(() => {
     setRows(null);
@@ -19,7 +21,22 @@ export default function Leaderboard({ lang, user }: { lang: Lang; user: User | n
   /** True for the signed-in user's own row (or their institution on the institutions tab). */
   const mine = (r: LeaderRow) => !!user && (scope === "users" ? r.id === user.id : r.id === user.institution_id);
 
+  const hi = lang === "hi";
+  const impact = stats && (
+    <div className="card fadein">
+      <div className="eyebrow">{hi ? "कैंपस पर असर" : "Campus impact"}</div>
+      <div className="impact">
+        <div><b>{stats.actions.approved}</b><span>{hi ? "सत्यापित कदम" : "verified actions"}</span></div>
+        <div><b>{stats.hotspots.cleaned}/{stats.hotspots.reported}</b><span>{hi ? "हॉटस्पॉट साफ़" : "hotspots cleaned"}</span></div>
+        <div><b>{stats.median_hours_to_clean ?? "–"}{stats.median_hours_to_clean !== null && " h"}</b><span>{hi ? "सफ़ाई में औसत समय" : "median time to clean"}</span></div>
+        <div><b>{stats.active_this_week}</b><span>{hi ? "इस हफ़्ते सक्रिय" : "active this week"}</span></div>
+      </div>
+    </div>
+  );
+
   return (
+    <>
+    {impact}
     <div className="card fadein">
       <div className="eyebrow">{t(lang, "thisWeek")} · {t(lang, "goal")} 50</div>
       <h2>{t(lang, "leaderboard")}</h2>
@@ -49,5 +66,6 @@ export default function Leaderboard({ lang, user }: { lang: Lang; user: User | n
         ))}
       </ol>
     </div>
+    </>
   );
 }

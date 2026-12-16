@@ -9,12 +9,13 @@ import logging
 import os
 import re
 import time
-from collections import OrderedDict, deque
+from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
 import requests
 from pydantic import BaseModel, Field, ValidationError
 
+from app import security
 from app.forecast import CATEGORY_HI, DISCLAIMER, TIPS, pm25_to_category
 
 logger = logging.getLogger("biomantra")
@@ -57,22 +58,8 @@ class ChatTurn(BaseModel):
 
 # ---------- small helpers: cache, rate limit ----------
 _brief_cache: "OrderedDict[tuple, dict]" = OrderedDict()
-_hits: dict[tuple[str, str], deque] = {}
-
-
-def allow(client: str, bucket: str, limit: int, window_s: float = 600.0) -> bool:
-    """Sliding-window rate limit per client IP and endpoint (in memory; fine for one small server)."""
-    now = time.time()
-    hits = _hits.setdefault((client, bucket), deque())
-    while hits and now - hits[0] > window_s:
-        hits.popleft()
-    if len(hits) >= limit:
-        return False
-    hits.append(now)
-    if len(_hits) > 5000:  # forget idle clients so memory stays small
-        for key in [k for k, v in _hits.items() if not v][:1000]:
-            _hits.pop(key, None)
-    return True
+_hits = security._hits  # shared with the other rate limits
+allow = security.allow  # sliding-window limit per client IP and endpoint
 
 
 def api_key() -> str:

@@ -9,7 +9,7 @@ import requests
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import main, verify
+from app import main, security, verify
 from app.config import settings
 from tests.test_verify import make_image
 
@@ -21,6 +21,8 @@ def client(fresh_db: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """TestClient with a temp DB, temp uploads folder and a fake YOLO."""
     monkeypatch.setattr(main, "UPLOADS_DIR", fresh_db)
     monkeypatch.setattr(verify, "detect", lambda image: PLANT)
+    monkeypatch.setattr(security, "POW_REQUIRED", False)  # the bot check has its own tests below
+    security._hits.clear()
     with TestClient(main.app) as test_client:
         yield test_client
 
@@ -299,3 +301,65 @@ def test_forecast_error_hides_internal_details(client: TestClient, forecast_mod,
     resp = client.get("/forecast")
     assert resp.status_code == 503
     assert "secret.example" not in resp.text and "key=abc" not in resp.text
+
+
+def test_bot_check_required_and_single_use(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the bot check on, an upload needs a solved, unused challenge from this server."""
+    monkeypatch.setattr(security, "POW_REQUIRED", True)
+    monkeypatch.setattr(security, "POW_BITS", 8)
+    form = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+            "client_time": datetime.now(timezone.utc).isoformat()}
+    photo = {"photo": ("p.jpg", jpeg_bytes(3), "image/jpeg")}
+    missing = client.post("/actions", data=form, files=photo)
+    assert missing.status_code == 400 and "bot check" in missing.json()["detail"]
+    puzzle = client.get("/challenge").json()
+    assert puzzle["required"] is True and puzzle["bits"] == 8
+    nonce = security.solve_pow(puzzle["challenge"], puzzle["bits"])
+    solved = {**form, "pow_challenge": puzzle["challenge"], "pow_nonce": nonce}
+    assert client.post("/actions", data=solved, files=photo).status_code == 200
+    reused = client.post("/actions", data=solved, files={"photo": ("p.jpg", jpeg_bytes(4), "image/jpeg")})
+    assert reused.status_code == 400 and "already used" in reused.json()["detail"]
+    forged = {**form, "pow_challenge": puzzle["challenge"][:-4] + "abcd", "pow_nonce": nonce}
+    assert client.post("/actions", data=forged, files=photo).json()["detail"] == "bot check was not issued by this server"
+
+
+def test_upload_rate_limit_per_user(client: TestClient) -> None:
+    """One user can't flood the server: the 13th upload in an hour gets 429."""
+    for seed in range(main.ACTIONS_PER_USER_HOUR):
+        post_action(client, seed=100 + seed)
+    resp = client.post("/actions", data={"user_id": 1, "action_type": "sapling", "lat": settings.LAT,
+                                         "lon": settings.LON, "client_time": datetime.now(timezone.utc).isoformat()},
+                       files={"photo": ("p.jpg", jpeg_bytes(999), "image/jpeg")})
+    assert resp.status_code == 429
+
+
+def test_admin_lockout_after_wrong_tokens(client: TestClient) -> None:
+    """Five wrong admin tokens lock that IP out, even for the right token, for 15 minutes."""
+    for _ in range(main.ADMIN_MAX_FAILURES):
+        assert client.get("/admin/review", headers={"X-Admin-Token": "guess"}).status_code == 401
+    assert client.get("/admin/review", headers={"X-Admin-Token": settings.ADMIN_TOKEN}).status_code == 429
+
+
+def test_my_actions_stats_and_open_data(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dumping report shows in the user's history, the impact stats and the GeoJSON/CSV exports."""
+    monkeypatch.setattr(verify, "detect", lambda image: [{"name": "bottle", "conf": 0.9, "box": [0, 0, 50, 50]}] * 2)
+    report = post_action(client, seed=21, action_type="dumping_report")
+    assert report["status"] == "approved"
+    mine = client.get("/users/1/actions").json()
+    assert mine[0]["id"] == report["id"] and mine[0]["points"] == 2 and mine[0]["photo_url"].startswith("/uploads/")
+    assert client.get("/users/999/actions").status_code == 404
+    stats = client.get("/stats").json()
+    assert stats["hotspots"] == {"reported": 1, "cleaned": 0, "open": 1} and stats["actions"]["approved"] == 1
+    assert stats["active_this_week"] == 1 and stats["median_hours_to_clean"] is None
+    geo = client.get("/open-data/hotspots.geojson")
+    feature = geo.json()["features"][0]
+    assert feature["geometry"]["coordinates"] == [settings.LON, settings.LAT] and feature["properties"]["open"] is True
+    assert geo.headers["cache-control"] == "public, max-age=30"
+    csv_text = client.get("/open-data/hotspots.csv").text
+    assert csv_text.splitlines()[0] == "id,lat,lon,created_at,open,cleaned_at,photo_url" and len(csv_text.splitlines()) == 2
+
+
+def test_security_headers(client: TestClient) -> None:
+    """Every answer carries the basic security headers."""
+    resp = client.get("/health")
+    assert resp.headers["x-content-type-options"] == "nosniff" and resp.headers["x-frame-options"] == "DENY"

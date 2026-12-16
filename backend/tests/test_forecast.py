@@ -70,3 +70,16 @@ def test_future_weather_is_next_24h_mean() -> None:
     df = make_hourly()
     X, _ = build_features(df, with_future_weather=True)
     assert abs(X["fut_temp_mean24"].iloc[10] - df["temp"].iloc[11:35].mean()) < 1e-9
+
+
+def test_best_window_picks_cleanest_daytime_hours() -> None:
+    """The planner skips night hours and returns the lowest 2-hour PM2.5 stretch with its category."""
+    from app.forecast import best_window
+    # IST = UTC + 5:30. The clean night hours (02:30–04:30 IST) are skipped; 08:30–10:30 IST is the cleanest day slot.
+    values = {0: 95, 1: 90, 2: 80, 3: 40, 4: 42, 5: 85, 6: 99}  # UTC hour -> PM2.5
+    hours = [{"t": f"2026-12-16T{h:02d}:00Z", "pm25": v} for h, v in values.items()]
+    night = [{"t": "2026-12-15T21:00Z", "pm25": 5.0}, {"t": "2026-12-15T22:00Z", "pm25": 5.0}]
+    best = best_window(night + hours)
+    assert best["start"] == "2026-12-16T03:00Z" and best["end"] == "2026-12-16T05:00Z"
+    assert best["pm25"] == 41.0 and best["category"] == "Satisfactory"
+    assert best_window([]) is None

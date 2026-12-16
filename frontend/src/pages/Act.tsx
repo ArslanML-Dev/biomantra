@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
 import { api, type ActionResult, type Lang, type User } from "../api";
+import MyActions from "../components/MyActions";
 import { t } from "../i18n";
 import { AlertIcon, CameraIcon, CheckIcon, LeafIcon, RecycleIcon, SparkleIcon } from "../icons";
 import { useToast } from "../components/Toast";
@@ -183,6 +184,7 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
 
   const nextStage: Stage = type === "cleanup" && !before ? "before" : "after";
   return (
+    <>
     <div className="card fadein">
       <div className="eyebrow">{hi ? "कदम उठाएँ" : "Take action"}</div>
       <h2>{hi ? "आपने क्या किया?" : "What did you do?"}</h2>
@@ -215,5 +217,7 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
       {error && <p className="error" style={{ marginTop: 12 }}>{error}</p>}
       <p className="fineprint">{t(lang, "liveOnly")}</p>
     </div>
+    <MyActions lang={lang} user={user} />
+    </>
   );
 }

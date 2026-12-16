@@ -70,3 +70,24 @@ def leaderboard(conn: sqlite3.Connection, scope: str, now: datetime) -> list[dic
     return [{"rank": rank, **dict(r), "goal": WEEKLY_GOAL,
              "progress": round(min(1.0, r["points_week"] / WEEKLY_GOAL), 3)}
             for rank, r in enumerate(rows, 1)]
+
+
+def impact_stats(conn: sqlite3.Connection, now: datetime) -> dict:
+    """Campus totals for the Impact page: actions by status and type, hotspots and time to clean."""
+    by_status = dict(conn.execute("SELECT status, COUNT(*) FROM actions GROUP BY status").fetchall())
+    by_type = dict(conn.execute("""SELECT action_type, COUNT(*) FROM actions WHERE status = 'approved'
+                                   GROUP BY action_type""").fetchall())
+    spots = conn.execute("SELECT created_at, cleaned_at FROM hotspots").fetchall()
+    hours = sorted((datetime.fromisoformat(s["cleaned_at"]) - datetime.fromisoformat(s["created_at"]))
+                   .total_seconds() / 3600 for s in spots if s["cleaned_at"])
+    since = week_start(now).isoformat(timespec="seconds")
+    active = conn.execute("""SELECT COUNT(DISTINCT user_id) FROM actions WHERE status = 'approved'
+                             AND COALESCE(reviewed_at, server_time) >= ?""", (since,)).fetchone()[0]
+    points = conn.execute("SELECT COALESCE(SUM(points), 0) FROM actions WHERE status = 'approved'").fetchone()[0]
+    return {
+        "actions": {s: by_status.get(s, 0) for s in ("approved", "needs_review", "rejected")},
+        "approved_by_type": {t: by_type.get(t, 0) for t in POINTS},
+        "hotspots": {"reported": len(spots), "cleaned": len(hours), "open": len(spots) - len(hours)},
+        "median_hours_to_clean": round(hours[len(hours) // 2], 1) if hours else None,
+        "active_this_week": active, "points_total": points,
+    }
