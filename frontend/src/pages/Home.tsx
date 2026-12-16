@@ -6,6 +6,7 @@ import { categoryName, t } from "../i18n";
 import { ArrowIcon, LeafIcon, RefreshIcon } from "../icons";
 import AiBrief from "../components/AiBrief";
 import OutlookCard from "../components/OutlookCard";
+import Explainer from "../components/Explainer";
 import PmChart from "../components/PmChart";
 import { useCountUp } from "../components/hooks";
 
@@ -24,6 +25,12 @@ function scalePos(pm: number): number {
   }
   return 100;
 }
+
+// air motes drifting up through the hero: [left %, size px, duration s, sideways drift px, delay s]
+const MOTES: [number, number, number, number, number][] = [
+  [8, 3, 9, 30, 0], [18, 2, 12, -20, 2], [30, 4, 10, 40, 4], [44, 2, 8, -30, 1], [57, 3, 11, 25, 3],
+  [66, 5, 13, -40, 5], [74, 2, 9, 20, 2.5], [83, 3, 10, -25, 0.5], [92, 4, 12, 30, 6], [38, 2, 14, 15, 7],
+];
 
 const RETRY_SECONDS = [5, 10, 20, 30]; // automatic retries while the free server wakes up
 const REFRESH_MS = 30 * 60 * 1000; // refresh the forecast every 30 min while the tab is visible
@@ -87,6 +94,9 @@ export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
       </div>
 
       <div className="card forecast" style={forecast ? ({ "--cat": forecast.color } as React.CSSProperties) : undefined}>
+        <div className="motes" aria-hidden="true">
+          {MOTES.map(([x, sz, d, dx, delay]) => <i key={x} style={{ "--x": `${x}%`, "--s": `${sz}px`, "--d": `${d}s`, "--dx": `${dx}px`, "--delay": `${delay}s` } as React.CSSProperties} />)}
+        </div>
         <div className="spread">
           <div className="eyebrow">{t(lang, "tomorrow")}</div>
           {forecast && loading && <span className="live"><RefreshIcon /> {t(lang, "updating")}</span>}
@@ -121,6 +131,8 @@ export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
           </>
         )}
       </div>
+
+      <Explainer lang={lang} />
 
       {forecast && <AiBrief forecast={forecast} lang={lang} />}
 

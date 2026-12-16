@@ -270,3 +270,108 @@ def offline_answer(question: str, facts: Facts | None, lang: str) -> str:
     return ("AI सहायक अभी ऑफ़लाइन है। आप अंक, फ़ोटो जाँच, मास्क, कसरत या कल की हवा के बारे में पूछ सकते हैं।" if idx else
             "The AI assistant is offline right now, so I can only answer common questions: try asking about points, "
             "photo checks, masks, exercising outdoors or why tomorrow's air looks the way it does.")
+
+
+# ---------- AI review assistant (admin) ----------
+REVIEW_SYSTEM = """You help a human reviewer check eco-action photos in Bio Mantra, a campus app.
+You see the photo (and a 'before' photo for clean-ups), the claimed action and what the YOLO detector found.
+Judge ONLY what is visible. Never invent details. Be brief and neutral.
+Return JSON with exactly these keys:
+suggestion: "approve" or "reject";
+confidence: "low", "medium" or "high";
+reason: one sentence under 160 characters saying what you see and why;
+red_flags: a list of 0-3 short strings, e.g. "photo of a screen", "no plant visible", "same scene as before photo"."""
+
+ACTION_WORDS = {"sapling": "a newly planted sapling", "segregated_bin": "waste segregated into separate bins",
+                "cleanup": "a spot cleaned up (before and after photos)", "dumping_report": "illegal garbage dumping"}
+
+
+class ReviewAdvice(BaseModel):
+    """Validated shape of the assistant's answer."""
+
+    suggestion: str = Field(pattern="^(approve|reject)$")
+    confidence: str = Field(pattern="^(low|medium|high)$")
+    reason: str = Field(max_length=240)
+    red_flags: list[str] = Field(default_factory=list, max_length=3)
+
+
+def offline_review(action_type: str, confidence: float | None, detections: list[dict]) -> dict:
+    """Rule-based second opinion from the detector output when Gemini is unavailable."""
+    names = sorted({d["name"] for d in detections})
+    seen = ", ".join(names[:5]) or "nothing the detector knows"
+    leaning = "approve" if (confidence or 0) >= 0.45 else "reject"
+    return {"suggestion": leaning, "confidence": "low",
+            "reason": f"Detector saw {seen}; AI score {confidence or 0:.2f} for {ACTION_WORDS[action_type]}. Look at the photo yourself.",
+            "red_flags": [] if names else ["detector found no relevant objects"], "source": "offline", "model": None}
+
+
+def review_assist(action_type: str, confidence: float | None, detections: list[dict],
+                  photo_jpeg: bytes, before_jpeg: bytes | None) -> dict:
+    """Gemini vision second opinion on a photo in the review queue (offline rules without a key)."""
+    if not api_key():
+        return offline_review(action_type, confidence, detections)
+    import base64
+    parts: list[dict] = [{"text": json.dumps({"claimed_action": ACTION_WORDS[action_type],
+                                              "yolo_confidence": confidence,
+                                              "yolo_objects": [d["name"] for d in detections][:15]})}]
+    if before_jpeg:
+        parts += [{"text": "BEFORE photo:"}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(before_jpeg).decode()}}]
+    parts += [{"text": "Photo:"}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(photo_jpeg).decode()}}]
+    try:
+        raw = call_gemini(REVIEW_SYSTEM, [{"role": "user", "parts": parts}], want_json=True, max_tokens=300)
+        advice = ReviewAdvice.model_validate_json(strip_fences(raw))
+    except (GeminiError, ValidationError) as err:
+        logger.warning("review assist fell back to rules: %s", err)
+        return offline_review(action_type, confidence, detections)
+    return {**advice.model_dump(), "source": "gemini", "model": model_name()}
+
+
+# ---------- weekly campus digest (automation) ----------
+DIGEST_SYSTEM = """You write a short weekly impact digest for Bio Mantra, a campus air-quality and eco-action app.
+Use ONLY the JSON numbers you are given; never invent numbers or names. Warm, specific, no hype, no emoji.
+Write in the requested language. Return JSON with exactly these keys:
+title: under 70 characters;
+lines: 2-3 short sentences: what the campus did, what is still open, and one concrete goal for next week."""
+
+_digest_cache: dict[tuple, dict] = {}
+
+
+class Digest(BaseModel):
+    """Validated shape of the digest."""
+
+    title: str = Field(max_length=120)
+    lines: list[str] = Field(min_length=1, max_length=3)
+
+
+def template_digest(stats: dict, top: str | None, lang: str) -> dict:
+    """Digest written from a template when Gemini is unavailable."""
+    a, h = stats["actions"]["approved"], stats["hotspots"]
+    if lang == "hi":
+        lines = [f"अब तक {a} कदम सत्यापित हुए, इस हफ़्ते {stats['active_this_week']} लोग सक्रिय रहे।",
+                 f"{h['reported']} हॉटस्पॉट में से {h['cleaned']} साफ़ हुए, {h['open']} अभी खुले हैं।",
+                 f"अगले हफ़्ते का लक्ष्य: कम से कम एक खुला हॉटस्पॉट साफ़ करें{f' ({top} सबसे आगे है)' if top else ''}।"]
+        return {"title": "इस हफ़्ते कैंपस ने क्या किया", "lines": lines, "source": "offline", "model": None}
+    lines = [f"{a} verified actions so far, with {stats['active_this_week']} {'person' if stats['active_this_week'] == 1 else 'people'} active this week.",
+             f"{h['cleaned']} of {h['reported']} reported hotspots are cleaned; {h['open']} still open.",
+             f"Goal for next week: clean at least one open hotspot{f' ({top} leads right now)' if top else ''}."]
+    return {"title": "This week on campus", "lines": lines, "source": "offline", "model": None}
+
+
+def weekly_digest(stats: dict, top: str | None, lang: str) -> dict:
+    """Gemini-written weekly digest from the impact numbers (cached per day and numbers)."""
+    key = (datetime.now(IST).date().isoformat(), lang, json.dumps(stats, sort_keys=True), top)
+    if key in _digest_cache:
+        return _digest_cache[key]
+    if not api_key():
+        return template_digest(stats, top, lang)
+    facts = {**stats, "leading_institution": top, "language": "Hindi (Devanagari)" if lang == "hi" else "English"}
+    try:
+        raw = call_gemini(DIGEST_SYSTEM, [{"role": "user", "parts": [{"text": json.dumps(facts)}]}], True, 300)
+        result = {**Digest.model_validate_json(strip_fences(raw)).model_dump(), "source": "gemini", "model": model_name()}
+    except (GeminiError, ValidationError) as err:
+        logger.warning("digest fell back to template: %s", err)
+        return template_digest(stats, top, lang)
+    if len(_digest_cache) > 64:
+        _digest_cache.clear()
+    _digest_cache[key] = result
+    return result

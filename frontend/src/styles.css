@@ -1,23 +1,28 @@
-/* Bio Mantra: bold light theme. Deep green brand + lime accent (SPEC §10), Inter throughout.
-   High-contrast text, flat surfaces: no glows, gradients or frosted glass. */
+/* Bio Mantra: biophilic theme. Forest, fern and new-leaf greens on oat paper, a clay accent for warmth,
+   Fraunces (a soft, organic serif) for headings and numbers, Figtree for reading. Shapes borrow from leaves:
+   one sharper corner per card, leaf-shaped selection, drifting air motes on the forecast. */
 :root {
-  --ink: #0b130e;
-  --ink-2: #1f2b24;
-  --muted: #3f4b44;
-  --bg: #f3f3ef;
-  --card: #ffffff;
-  --line: #dcdfd8;
-  --line-2: #b9c0b7;
-  --brand: #0e2a1e;
-  --brand-2: #17402e;
-  --lime: #c8f169;
-  --lime-soft: #eef9d6;
-  --good: #11804a;
-  --warn: #9a6b00;
-  --bad: #c0392b;
-  --radius: 14px;
-  --shadow: 0 1px 0 rgba(11, 19, 14, 0.06);
-  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+  --ink: #1b2a1e;
+  --ink-2: #33452f;
+  --muted: #56634c;
+  --bg: #efe8d8;
+  --card: #fbf8f0;
+  --line: #e2d9c5;
+  --line-2: #c8bea6;
+  --brand: #1f3a2a;
+  --brand-2: #2a4c37;
+  --lime: #bcd96f;
+  --lime-soft: #eef0d6;
+  --good: #3b7843;
+  --warn: #9a640f;
+  --bad: #b0452a;
+  --clay: #c2683b;
+  --sky: #d7e7e1;
+  --radius: 22px;
+  --leaf: 26px 26px 26px 6px;
+  --shadow: 0 1px 0 rgba(31, 58, 42, 0.05), 0 10px 30px -18px rgba(31, 58, 42, 0.35);
+  --sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+  --serif: "Fraunces Variable", Georgia, "Noto Serif Devanagari", serif;
   color-scheme: light;
   font-family: var(--sans);
   color: var(--ink);
@@ -427,3 +432,127 @@ main > .card, main > .fadein > .card { transition: transform 0.2s var(--ease), b
 .impact { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 8px; }
 .impact b { display: block; font-size: 1.6rem; font-weight: 800; color: var(--ink); }
 .impact span { font-size: 0.82rem; color: var(--muted); }
+
+/* =====================================================================
+   Biophilic identity layer (Dec 2026): paper, leaves, air.
+   ===================================================================== */
+:root { --ai: #2f6b64; --ai-soft: #dcebe6; }
+body {
+  /* two soft canopy blobs and faint leaf veins on oat paper */
+  background:
+    radial-gradient(60vw 40vh at 105% -5%, rgba(188, 217, 111, 0.28), transparent 70%),
+    radial-gradient(50vw 50vh at -10% 110%, rgba(47, 107, 100, 0.14), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%231f3a2a' stroke-opacity='.05' stroke-width='1'%3E%3Cpath d='M10 150 C60 110 90 70 150 10'/%3E%3Cpath d='M50 118 C46 98 52 84 62 74M80 92 C96 92 108 84 116 72M96 68 C92 52 96 40 104 32'/%3E%3C/g%3E%3C/svg%3E"),
+    var(--bg);
+  background-attachment: fixed;
+}
+h1, h2, h3, .big, .stat .v, .pts b, .impact b, .brand .word, .reason {
+  font-family: var(--serif); font-optical-sizing: auto; font-variation-settings: "SOFT" 100, "WONK" 1;
+}
+h1, h2, h3 { font-weight: 650; letter-spacing: -0.015em; }
+h2 { font-size: 1.9rem; }
+.reason { font-weight: 500; font-size: 1.2rem; }
+.eyebrow { font-family: var(--sans); color: var(--good); letter-spacing: 0.14em; }
+.eyebrow::before { content: ""; display: inline-block; width: 12px; height: 8px; margin-right: 7px; vertical-align: 1px;
+  background: currentColor; border-radius: 0 100% 0 100%; opacity: 0.8; } /* a tiny leaf */
+.card { border-radius: var(--leaf); background: var(--card); border-color: var(--line); box-shadow: var(--shadow); }
+.card:nth-of-type(even) { border-radius: 26px 6px 26px 26px; }
+
+/* brand mark: a leaf, not a square */
+.brand .mono { border-radius: 4px 18px 4px 18px; background: var(--brand); color: var(--lime); transform: rotate(-6deg); }
+.brand .word { font-weight: 700; font-size: 1.35rem; letter-spacing: -0.01em; }
+.brand .word em { font-style: italic; color: var(--good); }
+.toplinks a:hover, .toplinks a.active { background: rgba(188, 217, 111, 0.3); }
+
+/* buttons: pill with a leaf tip */
+.btn { border-radius: 999px 999px 999px 10px; border-color: var(--line-2); background: var(--card); }
+.btn:hover { background: #f3efe3; }
+.btn.lime, .btn.gold { background: var(--brand); border-color: var(--brand); color: #f6f1e3; }
+.btn.lime:hover, .btn.gold:hover { background: var(--brand-2); }
+.toggle, .tabs { background: #e6dfcd; border-radius: 999px; }
+.toggle button.on, .tabs button.on { background: var(--card); border-radius: 999px; }
+.profiles button { border-radius: 999px 999px 999px 6px; border-color: var(--line-2); }
+.profiles button.on { background: var(--brand); border-color: var(--brand); color: #f6f1e3; }
+
+/* bottom nav: frosted paper, leaf-shaped active pill */
+.bottomnav { background: rgba(251, 248, 240, 0.92); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+.bottomnav a.active .ico { background: var(--lime); color: var(--brand); border-radius: 4px 999px 4px 999px; }
+
+/* forecast hero: a forest canopy with veins, a horizon of hills and air motes drifting through */
+.forecast {
+  border-radius: 30px 30px 30px 8px; border-top: none; padding-top: 26px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cpath d='M0 260 C80 220 140 250 210 228 C290 204 330 236 400 214 L400 300 L0 300Z' fill='%23ffffff' fill-opacity='.05'/%3E%3Cpath d='M0 280 C90 250 170 276 250 258 C320 242 360 262 400 252 L400 300 L0 300Z' fill='%23ffffff' fill-opacity='.05'/%3E%3Cg fill='none' stroke='%23bcd96f' stroke-opacity='.14'%3E%3Cpath d='M300 -10 C330 60 340 120 396 170'/%3E%3Cpath d='M326 50 C350 52 368 44 380 30M336 92 C356 100 376 98 392 88M318 30 C300 40 290 54 286 70'/%3E%3C/g%3E%3C/svg%3E") bottom / 100% 100% no-repeat,
+    radial-gradient(120% 80% at 100% 0%, #2c5a3d 0%, transparent 60%),
+    var(--brand);
+}
+.forecast::before { /* category colour as a soft sunrise instead of a hard bar */
+  content: ""; position: absolute; inset: -40% -20% auto auto; width: 70%; height: 90%; border-radius: 50%;
+  background: radial-gradient(circle, var(--cat, var(--lime)) 0%, transparent 65%); opacity: 0.28; pointer-events: none;
+}
+.forecast > * { position: relative; }
+.big { font-weight: 600; letter-spacing: -0.03em; }
+.stat { border-radius: 16px 16px 16px 4px; background: rgba(246, 241, 227, 0.08); }
+.motes { position: absolute !important; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.motes i { position: absolute; bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: rgba(246, 241, 227, 0.5); left: var(--x); animation: drift var(--d) linear infinite; animation-delay: var(--delay); }
+@keyframes drift { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.9; }
+  100% { transform: translate(var(--dx), -340px); opacity: 0; } }
+
+/* softer surfaces */
+.tip { background: var(--lime-soft); border-radius: 18px 18px 18px 4px; }
+.bigbtn { border-radius: 22px 22px 22px 6px; background: var(--card); }
+.bigbtn .ic { border-radius: 4px 16px 4px 16px; background: #e9e6d4; }
+.bigbtn.on { background: #f1f2df; border-color: var(--good); }
+.rank { border-radius: 4px 12px 4px 12px; background: #e9e4d3; }
+.rank.top { background: var(--brand); color: var(--lime); }
+.bar { background: #e6e0cf; }
+.bar > div { background: linear-gradient(90deg, var(--good), #7fb04f); }
+.list li.mine { background: #eff2dc; }
+.person { border-radius: 20px 20px 20px 6px; background: var(--card); }
+.person:hover { background: #f4f1e4; border-color: var(--good); }
+.status.approved { background: #e2efd9; }
+.aibrief { background: linear-gradient(180deg, #eef5f1 0%, var(--card) 65%); border-color: #c9dfd8; }
+.challenge { border-radius: 18px 18px 18px 4px; }
+.fab { background: var(--brand); box-shadow: 0 12px 26px -8px rgba(31, 58, 42, 0.55); border-radius: 999px 999px 999px 12px; }
+.mapbox { border-radius: 28px 28px 28px 8px; }
+.skel { background: linear-gradient(90deg, #e7e0cf 25%, #f4efe3 50%, #e7e0cf 75%); background-size: 200% 100%; }
+.outlook span { border-radius: 999px 999px 2px 2px; }
+
+/* "How it works" explainer: three scenes that play in a loop */
+.explainer { overflow: hidden; }
+.explainer .stage { position: relative; height: 190px; margin: 10px -4px 6px; border-radius: 20px 20px 20px 6px;
+  background: linear-gradient(180deg, var(--sky) 0%, #eef0e2 100%); overflow: hidden; }
+.explainer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.explainer .scene { opacity: 0; transition: opacity 0.6s var(--ease); }
+.explainer .scene.on { opacity: 1; }
+.explainer .steps { display: flex; gap: 6px; margin: 10px 0 4px; }
+.explainer .steps button { flex: 1; border: none; background: none; padding: 0; text-align: left; font: inherit; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+.explainer .steps button i { display: block; height: 4px; border-radius: 4px; background: #e2dbc8; margin-bottom: 6px; overflow: hidden; }
+.explainer .steps button i b { display: block; height: 100%; width: 0; background: var(--good); }
+.explainer .steps button.on { color: var(--ink); }
+.explainer .steps button.on i b { animation: grow var(--t) linear forwards; width: 100%; transform-origin: left; }
+.explainer .steps button.done i b { width: 100%; }
+.explainer .caption { min-height: 3em; margin: 6px 0 0; font-size: 0.98rem; color: var(--ink-2); }
+.sway { transform-box: fill-box; transform-origin: bottom center; animation: sway 3.2s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.rise { transform-box: fill-box; transform-origin: bottom center; animation: rise 1.4s var(--ease) both; }
+@keyframes rise { from { transform: scaleY(0.1); } to { transform: none; } }
+.float { animation: floaty 4s ease-in-out infinite; }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.wind { stroke-dasharray: 60 140; animation: windmove 3s linear infinite; }
+@keyframes windmove { from { stroke-dashoffset: 200; } to { stroke-dashoffset: 0; } }
+.flash { animation: flash 2.4s ease-in-out infinite; }
+@keyframes flash { 0%, 70%, 100% { opacity: 0; } 75% { opacity: 0.9; } }
+.pinswap { animation: pinswap 4.5s ease-in-out infinite; }
+@keyframes pinswap { 0%, 45% { fill: #b0452a; } 60%, 100% { fill: #3b7843; } }
+
+/* AI review assistant + weekly digest */
+.assist { margin: 10px 0; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: var(--ai-soft); color: var(--ink-2); font-size: 0.9rem; }
+.assist b { color: var(--ink); text-transform: capitalize; }
+.digest h3 { margin: 6px 0 8px; }
+.digest p { margin: 4px 0; color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) { .motes { display: none; } }
+.card:not(.forecast) .scalelabels { color: var(--muted); }
+.eyebrow.ai::before { display: none; }

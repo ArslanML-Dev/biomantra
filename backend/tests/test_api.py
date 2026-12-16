@@ -363,3 +363,34 @@ def test_security_headers(client: TestClient) -> None:
     """Every answer carries the basic security headers."""
     resp = client.get("/health")
     assert resp.headers["x-content-type-options"] == "nosniff" and resp.headers["x-frame-options"] == "DENY"
+
+
+def test_review_assist_offline_and_weekly_digest(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a Gemini key the review assistant and the weekly digest answer from rules/templates."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(verify, "detect", lambda image: [{"name": "potted plant", "conf": 0.4, "box": [0, 0, 9, 9]}])
+    item = post_action(client, seed=31)
+    assert item["status"] == "needs_review"
+    headers = {"X-Admin-Token": settings.ADMIN_TOKEN}
+    advice = client.post(f"/admin/review/{item['id']}/assist", headers=headers).json()
+    assert advice["source"] == "offline" and advice["suggestion"] in ("approve", "reject") and "potted plant" in advice["reason"]
+    assert client.post(f"/admin/review/{item['id']}/assist").status_code == 401
+    digest = client.get("/ai/digest", params={"lang": "hi"}).json()
+    assert digest["source"] == "offline" and len(digest["lines"]) == 3 and "हॉटस्पॉट" in digest["lines"][1]
+
+
+def test_review_assist_uses_gemini_vision_when_key_set(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With a key, the photo is sent inline and a validated suggestion comes back."""
+    from app import genai
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(verify, "detect", lambda image: [{"name": "potted plant", "conf": 0.4, "box": [0, 0, 9, 9]}])
+    item = post_action(client, seed=32)
+    sent = {}
+
+    def fake_call(system: str, contents: list, want_json: bool, max_tokens: int) -> str:
+        sent["parts"] = contents[0]["parts"]
+        return '{"suggestion": "approve", "confidence": "medium", "reason": "A small plant in fresh soil.", "red_flags": []}'
+    monkeypatch.setattr(genai, "call_gemini", fake_call)
+    advice = client.post(f"/admin/review/{item['id']}/assist", headers={"X-Admin-Token": settings.ADMIN_TOKEN}).json()
+    assert advice["source"] == "gemini" and advice["suggestion"] == "approve"
+    assert any("inline_data" in p for p in sent["parts"])

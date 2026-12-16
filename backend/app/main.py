@@ -358,6 +358,19 @@ def user_actions(user_id: int, limit: int = Query(30, ge=1, le=100)) -> list[dic
              "photo_url": f"/uploads/{r['photo_path']}"} for r in rows]
 
 
+@app.get("/ai/digest")
+def ai_digest(request: Request, lang: Literal["en", "hi"] = "en") -> dict:
+    """Weekly campus digest written from /stats (Gemini, cached per day; template offline)."""
+    if not security.allow(client_ip(request), "digest", limit=30):
+        raise HTTPException(429, "Too many requests. Please wait a few minutes.")
+    now = datetime.now(timezone.utc)
+    with get_conn() as conn:
+        numbers = scoring.impact_stats(conn, now)
+        board = scoring.leaderboard(conn, "institutions", now)
+    top = board[0]["name"] if board and board[0]["points_week"] > 0 else None
+    return genai.weekly_digest(numbers, top, lang)
+
+
 @app.get("/stats")
 def stats() -> dict:
     """Campus impact numbers: verified actions, hotspots opened/closed and how fast spots get cleaned."""
@@ -394,6 +407,19 @@ def review_queue(request: Request, x_admin_token: str | None = Header(None)) -> 
              "before_photo_url": f"/uploads/{r['before_photo_path']}" if r["before_photo_path"] else None,
              "detections": json.loads(r["detections"] or "[]"),
              "reasons": json.loads(r["reasons"])} for r in rows]
+
+
+@app.post("/admin/review/{action_id}/assist")
+def review_assist(action_id: int, request: Request, x_admin_token: str | None = Header(None)) -> dict:
+    """AI second opinion (Gemini vision, or rules offline) on one action waiting for review."""
+    require_admin(x_admin_token, request)
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "action not found")
+    before = (UPLOADS_DIR / row["before_photo_path"]).read_bytes() if row["before_photo_path"] else None
+    return genai.review_assist(row["action_type"], row["confidence"], json.loads(row["detections"] or "[]"),
+                               (UPLOADS_DIR / row["photo_path"]).read_bytes(), before)
 
 
 @app.post("/admin/review/{action_id}")

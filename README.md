@@ -2,14 +2,32 @@
   <img src="docs/assets/banner.png" width="100%" alt="Bio Mantra: tomorrow's air for my campus, explained in one line, and a way to do something about it">
 </p>
 
+<h3 align="center"><i>Read tomorrow's air. Do something real about it. Watch your campus heal.</i></h3>
+
 <p align="center">
-  <a href="https://biomantra.vercel.app"><b>Open the live app</b></a> ·
-  <a href="#how-a-photo-earns-points">The anti-fraud gate</a> ·
-  <a href="#how-the-forecast-is-made">The forecast</a> ·
-  <a href="#model-results">Model results</a> ·
-  <a href="#built-for-everyday-use">Everyday features</a> ·
-  <a href="docs/SYSTEM_DESIGN.md">System design</a> ·
-  <a href="#where-to-find-things">Code map</a>
+  <a href="https://biomantra.vercel.app"><img alt="Open the live app" src="https://img.shields.io/badge/live_app-biomantra.vercel.app-1f3a2a?style=for-the-badge&labelColor=3b7843"></a>
+  <img alt="Tests" src="https://img.shields.io/badge/tests-72_passing-bcd96f?style=for-the-badge&labelColor=1f3a2a">
+  <img alt="Forecast error" src="https://img.shields.io/badge/MAE-18.1_vs_24.3_baseline-c2683b?style=for-the-badge&labelColor=1f3a2a">
+</p>
+<p align="center">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-2f6b64?style=flat-square">
+  <img alt="LightGBM" src="https://img.shields.io/badge/LightGBM-2f6b64?style=flat-square">
+  <img alt="YOLOv8" src="https://img.shields.io/badge/YOLOv8_ONNX-2f6b64?style=flat-square">
+  <img alt="Gemini" src="https://img.shields.io/badge/Gemini-text_%2B_vision-2f6b64?style=flat-square">
+  <img alt="React" src="https://img.shields.io/badge/React_%2B_Capacitor-2f6b64?style=flat-square">
+</p>
+
+<p align="center">
+  <img src="docs/assets/how-it-works.svg" width="100%" alt="Animated: 1, read tomorrow's air; 2, act on camera with a live photo checked by a fraud gate and YOLO; 3, watch the map heal as dumping pins turn green">
+</p>
+
+<p align="center">
+  <a href="#how-a-photo-earns-points"><b>Anti-fraud gate</b></a> ·
+  <a href="#how-the-forecast-is-made"><b>The forecast</b></a> ·
+  <a href="#model-results"><b>Model results</b></a> ·
+  <a href="#built-for-everyday-use"><b>Everyday features</b></a> ·
+  <a href="docs/SYSTEM_DESIGN.md"><b>System design</b></a> ·
+  <a href="#where-to-find-things"><b>Code map</b></a>
 </p>
 
 Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
@@ -19,6 +37,21 @@ So Bio Mantra does two jobs. It forecasts **tomorrow's PM2.5 and CPCB air-qualit
 It is my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one React codebase that ships as both the website and the Android app through Capacitor.
 
 > The free backend sleeps. The first visit can take about 30 seconds to wake it up.
+
+<table>
+<tr>
+<td width="46%"><img src="docs/assets/redesign-home.png" alt="The biophilic home screen: a forest-green forecast card with drifting air motes, and the animated How it works card"></td>
+<td>
+
+### A design that grows out of the subject
+
+Oat-paper background with faint leaf veins. Every card has one sharp corner, like a leaf. The forecast sits in a forest canopy where air motes drift up through it, and the CPCB colour glows like a sunrise. Headings and numbers use **Fraunces**, a soft organic serif, and body text uses **Figtree**. The homepage opens with a 15-second animated explainer: *read the air → act on camera → watch the map heal.*
+
+<sub>Screenshot uses sample forecast numbers.</sub>
+
+</td>
+</tr>
+</table>
 
 <p align="center">
   <img src="docs/assets/app-tour.png" width="760" alt="Bio Mantra on a phone: tomorrow's forecast with the reason, the Take action screen, and the institution leaderboard">
@@ -114,6 +147,8 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 | **My submissions** | Every action you sent with its photo, status, points and the server's reasons, so a rejection is never a mystery. | `GET /users/{id}/actions`, `components/MyActions.tsx` |
 | **Civic report** | Each open hotspot has a "Send civic report" button that shares a ready-to-forward message: date, days open, an OpenStreetMap link and the photo. | `pages/MapPage.tsx` |
 | **Open data** | Verified hotspots as GeoJSON and CSV (CC BY 4.0) for city offices, NGOs and researchers. | `GET /open-data/hotspots.geojson`, `.csv` |
+| **AI second opinion for reviewers** | In the admin queue, one tap sends the photo (and the before photo) to Gemini vision, which suggests approve or reject with a reason and red flags such as "photo of a screen". Without a key, rule-based advice comes from the detector output. | `POST /admin/review/{id}/assist`, `genai.review_assist` |
+| **Weekly campus digest** | Gemini writes a 3-line weekly summary from the impact numbers (cached per day, template offline), shown on the Leaderboard. | `GET /ai/digest`, `genai.weekly_digest` |
 | **Campus impact** | Verified actions, hotspots cleaned out of reported, median hours to clean, and people active this week. | `GET /stats`, top of the Leaderboard |
 
 ## Scaling and abuse protection
