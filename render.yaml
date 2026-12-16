@@ -18,6 +18,11 @@ services:
         value: "25"
       - key: ADMIN_TOKEN
         generateValue: true
+      # Proof-of-work bot check on uploads (docs/SYSTEM_DESIGN.md). 16 bits ≈ 65k SHA-256 tries per upload.
+      - key: BOT_CHALLENGE
+        value: "on"
+      - key: BOT_POW_BITS
+        value: "16"
       # GenAI (Gemini). Paste the key in the Render dashboard; without it /ai/* answer from templates.
       - key: GEMINI_API_KEY
         sync: false

@@ -282,6 +282,31 @@ def current_row(X: pd.DataFrame, live: pd.DataFrame) -> pd.DataFrame:
     return X[ok].iloc[[-1]]
 
 
+OUTLOOK_HOURS = 36
+IST_OFFSET = pd.Timedelta(hours=5, minutes=30)
+
+
+def outlook(air: pd.DataFrame) -> list[dict]:
+    """Next 36 h of hourly PM2.5 from Open-Meteo's CAMS forecast (not our model), for the time planner."""
+    now = pd.Timestamp.now(tz="UTC").floor("h")
+    future = air["pm25"].loc[(air.index > now) & (air.index <= now + pd.Timedelta(hours=OUTLOOK_HOURS))].dropna()
+    return [{"t": ts.strftime("%Y-%m-%dT%H:00Z"), "pm25": round(float(v), 1)} for ts, v in future.items()]
+
+
+def best_window(hours: list[dict], length: int = 2, first_hour: int = 6, last_hour: int = 21) -> dict | None:
+    """Cleanest `length`-hour stretch that starts between 06:00 and 21:00 IST (when people go out)."""
+    best = None
+    for i in range(len(hours) - length + 1):
+        start = pd.Timestamp(hours[i]["t"])
+        if not first_hour <= (start + IST_OFFSET).hour <= last_hour:
+            continue
+        mean = sum(h["pm25"] for h in hours[i:i + length]) / length
+        if best is None or mean < best["pm25"]:
+            best = {"start": hours[i]["t"], "end": (start + pd.Timedelta(hours=length)).strftime("%Y-%m-%dT%H:00Z"),
+                    "pm25": round(mean, 1), "category": pm25_to_category(mean)[0]}
+    return best
+
+
 def predict_core(lat: float, lon: float, weather_hourly: dict | None = None) -> dict:
     """Predict tomorrow's PM2.5 (next-24 h mean for the current model) and its SHAP reason groups."""
     booster, features, metrics = load_model()
@@ -300,7 +325,7 @@ def predict_core(lat: float, lon: float, weather_hourly: dict | None = None) -> 
         "pm25_now": round(float(live.loc[row.index[0], "pm25"]), 1), "pm25_tomorrow": round(value, 1), "category": category,
         "tier": tier, "color": colour, "high": high,
         "groups": top_reasons(shap_row, features, high), "test_mae": metrics["lightgbm"]["mae"],
-        "target": config["target_label"],
+        "target": config["target_label"], "outlook": outlook(fetch_air(lat, lon)),
     }
 
 
@@ -353,4 +378,6 @@ def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict 
         "tip": TIPS[core["tier"]][idx], "disclaimer": DISCLAIMER[idx],
         "model": {"name": "lightgbm", "test_mae": core["test_mae"], "target": core["target"]},
         "history": core.get("history", []),
+        "outlook": core.get("outlook", []), "best_window": best_window(core.get("outlook", [])),
+        "outlook_source": "Open-Meteo CAMS hourly forecast",
     }

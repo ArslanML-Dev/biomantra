@@ -7,6 +7,8 @@
   <a href="#how-a-photo-earns-points">The anti-fraud gate</a> ·
   <a href="#how-the-forecast-is-made">The forecast</a> ·
   <a href="#model-results">Model results</a> ·
+  <a href="#built-for-everyday-use">Everyday features</a> ·
+  <a href="docs/SYSTEM_DESIGN.md">System design</a> ·
   <a href="#where-to-find-things">Code map</a>
 </p>
 
@@ -101,6 +103,23 @@ flowchart LR
 
 The target is the **mean PM2.5 over the next 24 hours**, because CPCB bands are defined on 24-hour averages. The answer is cached for 30 minutes so a classroom opening the app at once doesn't hammer the API.
 
+## Built for everyday use
+
+A forecast number on its own doesn't change anyone's day. These features turn it into decisions and close the loop on dumping:
+
+| Feature | What it gives you | Where |
+|---|---|---|
+| **Best time to be outside** | Hour-by-hour PM2.5 for the next 36 h (Open-Meteo's CAMS forecast, clearly labelled as not our model) with the cleanest 2-hour window between 6 am and 10 pm IST, for a run, a walk or the commute. | `forecast.py` `outlook`, `best_window`; `components/OutlookCard.tsx` |
+| **Advice for *you*** | Pick Everyone, Asthma/sensitive, Runner/sports or With kids/elders, and the tip changes to fit tomorrow's CPCB category, in English or Hindi. It's saved on the device, and it's awareness, not medical advice. | `components/OutlookCard.tsx` |
+| **My submissions** | Every action you sent with its photo, status, points and the server's reasons, so a rejection is never a mystery. | `GET /users/{id}/actions`, `components/MyActions.tsx` |
+| **Civic report** | Each open hotspot has a "Send civic report" button that shares a ready-to-forward message: date, days open, an OpenStreetMap link and the photo. | `pages/MapPage.tsx` |
+| **Open data** | Verified hotspots as GeoJSON and CSV (CC BY 4.0) for city offices, NGOs and researchers. | `GET /open-data/hotspots.geojson`, `.csv` |
+| **Campus impact** | Verified actions, hotspots cleaned out of reported, median hours to clean, and people active this week. | `GET /stats`, top of the Leaderboard |
+
+## Scaling and abuse protection
+
+No paid services and no extra API keys. Read traffic is cached (30 min upstream cache per ~1 km cell, 30 s `Cache-Control` on public lists), SQLite runs in WAL mode with indexes, and the cheap checks run before YOLO. Uploads are protected by per-IP and per-user rate limits plus a **proof-of-work bot check**: a signed, single-use SHA-256 puzzle that took a median of 153 ms to solve in Node 22 on the dev container. Five wrong admin tokens lock that IP out for 15 minutes, and every API response carries security headers. What breaks first and the next step for each part are in **[docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)**.
+
 ## Model results
 
 Real test-set numbers from [`backend/models/metrics.json`](backend/models/metrics.json). 37,008 hourly rows, split 70/15/15 in time order. Test period: 2026-03-08 → 2026-10-25.
@@ -127,10 +146,11 @@ My first model (PM2.5 at t+24 h, past features only) had MAE 30.02 and only tied
 
 | If you want to see… | Open |
 |---|---|
-| All API routes (`/forecast`, `/actions`, `/leaderboard`, `/hotspots`, `/admin/review`) | [`backend/app/main.py`](backend/app/main.py) |
+| All API routes (`/forecast`, `/actions`, `/leaderboard`, `/hotspots`, `/stats`, `/open-data/*`, `/admin/review`) | [`backend/app/main.py`](backend/app/main.py) |
 | Forecast, SHAP reason and EN/HI tips | [`backend/app/forecast.py`](backend/app/forecast.py) |
 | Anti-fraud gate and YOLO check | [`backend/app/verify.py`](backend/app/verify.py) |
-| Points, weekly goals, leaderboard, hotspots | [`backend/app/scoring.py`](backend/app/scoring.py) |
+| Rate limits, proof-of-work bot check, admin lockout | [`backend/app/security.py`](backend/app/security.py) |
+| Points, weekly goals, leaderboard, hotspots, impact stats | [`backend/app/scoring.py`](backend/app/scoring.py) |
 | Tables and seed data | [`backend/app/db.py`](backend/app/db.py) |
 | Model training and comparison | [`backend/scripts/train_forecast.py`](backend/scripts/train_forecast.py) (all scripts: [`backend/scripts/`](backend/scripts)) |
 | Trained model and its metrics | [`backend/models/`](backend/models) |
@@ -206,7 +226,9 @@ Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, 
 - **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. History only starts in Aug 2022. No OpenWeather key was used.
 - **COCO stand-in classes:** YOLOv8n (COCO) has no sapling or dustbin class. "potted plant" stands in for a sapling, and bottles/cups/bowls/cutlery stand in for litter. Confidence is usually low (a clear plant scored 0.421), so many actions go to human review.
 - **Fraud gate:** server time, geofence and a perceptual hash raise the bar but can't stop everything, e.g. a photo of a screen, or GPS spoofing that stays inside the geofence.
-- **Prototype scope:** demo users with no passwords, SQLite, and a single campus location.
+- **Prototype scope:** demo users with no passwords, SQLite, and a single campus location. The multi-campus path is in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
+- **Hourly outlook:** the 36-hour bars are Open-Meteo's CAMS model forecast, not our LightGBM model, which predicts only tomorrow's 24-hour mean.
+- **Bot check:** proof of work makes mass uploads expensive; it doesn't stop one determined person (the rate limits and human review handle that).
 - Health tips are **general awareness, not medical advice**.
 
 ## Credits and licences

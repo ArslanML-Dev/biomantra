@@ -84,6 +84,8 @@ export default function About() {
           <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station.</li>
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure — that is why a human reviewer checks uncertain cases.</li>
+          <li><strong>Hourly outlook:</strong> the "Best time to be outside" bars are Open-Meteo's CAMS model forecast, not our LightGBM model
+            (which predicts only tomorrow's 24-hour mean). Profile advice is general awareness, not medical advice.</li>
           <li><strong>Prototype scope:</strong> a 3-day student prototype with demo users and no passwords. Not for real-world enforcement.</li>
           <li><strong>GenAI text:</strong> the daily brief and the "Ask Bio Mantra" assistant are written by Google Gemini on the server.
             Gemini only gets the forecast number, its CPCB category and the model's reason, but AI text can still be wrong. Without a Gemini key

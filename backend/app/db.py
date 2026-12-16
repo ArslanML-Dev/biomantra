@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS hotspots (
   id INTEGER PRIMARY KEY, action_id INTEGER REFERENCES actions(id),
   lat REAL, lon REAL, created_at TEXT, cleaned_action_id INTEGER, cleaned_at TEXT
 );
+-- indexes for the queries that run on every page view or upload
+CREATE INDEX IF NOT EXISTS idx_actions_status ON actions(status);
+CREATE INDEX IF NOT EXISTS idx_actions_user ON actions(user_id, id);
+CREATE INDEX IF NOT EXISTS idx_hotspots_open ON hotspots(cleaned_action_id);
 """
 
 SEED = {
@@ -44,7 +48,7 @@ SEED = {
 @contextmanager
 def get_conn() -> Iterator[sqlite3.Connection]:
     """Open a connection with dict-like rows; commit on success and always close."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)  # wait up to 10 s for another writer instead of failing
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -56,6 +60,8 @@ def get_conn() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     """Create the tables and seed institutions/users if the database is empty."""
     with get_conn() as conn:
+        # WAL lets many readers (leaderboard, map) run while one upload writes; it is stored in the file.
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
         if conn.execute("SELECT COUNT(*) FROM institutions").fetchone()[0]:
             return

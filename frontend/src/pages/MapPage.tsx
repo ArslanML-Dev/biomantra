@@ -2,16 +2,39 @@
 import { useEffect, useState } from "react";
 import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { api, cachedForecast, type Forecast, type Hotspot, type Lang } from "../api";
+import { api, cachedForecast, openDataUrl, uploadUrl, type Forecast, type Hotspot, type Lang } from "../api";
 import { categoryName } from "../i18n";
+import { useToast } from "../components/Toast";
 
 const CAMPUS: [number, number] = [28.4725, 77.4889]; // same default as backend config LAT/LON
+
+/** Plain-text civic complaint for a hotspot, ready to forward to the municipal body or the Swachhata app. */
+function reportText(h: Hotspot): string {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(h.created_at).getTime()) / 86400000));
+  return [
+    `Garbage dumping spot reported on Bio Mantra (#${h.id}), verified by photo + GPS + AI check.`,
+    `Reported: ${new Date(h.created_at).toLocaleString("en-IN")} (${days} day${days === 1 ? "" : "s"} open).`,
+    `Location: https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=18/${h.lat}/${h.lon}`,
+    h.photo_url ? `Photo: ${uploadUrl(h.photo_url)}` : "",
+    "Please arrange a clean-up. Burning waste here worsens PM2.5 for everyone nearby.",
+  ].filter(Boolean).join("\n");
+}
+
+/** Share the report (phone share sheet) or copy it to the clipboard on a laptop. */
+async function shareReport(h: Hotspot, onCopied: () => void): Promise<void> {
+  const text = reportText(h);
+  try {
+    if (navigator.share) await navigator.share({ title: `Dumping hotspot #${h.id}`, text });
+    else { await navigator.clipboard.writeText(text); onCopied(); }
+  } catch { /* the person closed the share sheet */ }
+}
 
 export default function MapPage({ lang }: { lang: Lang }) {
   const [forecast, setForecast] = useState<Forecast | null>(() => cachedForecast(lang));
   const [showCleaned, setShowCleaned] = useState(false);
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [error, setError] = useState("");
+  const toast = useToast();
 
   useEffect(() => {
     api.forecast(lang).then(setForecast).catch((e: Error) => setError(e.message));
@@ -52,7 +75,8 @@ export default function MapPage({ lang }: { lang: Lang }) {
             <CircleMarker key={h.id} center={[h.lat, h.lon]} radius={8}
               pathOptions={{ color: "#fff", weight: 2, fillColor: "#d64532", fillOpacity: 0.95 }}>
               <Popup><b>{hi ? "कचरा हॉटस्पॉट" : "Dumping hotspot"} #{h.id}</b><br />{hi ? "रिपोर्ट" : "Reported"} {new Date(h.created_at).toLocaleString()}<br />
-                {hi ? "सत्यापित सफ़ाई होने तक खुला" : "Open until a verified clean-up"}</Popup>
+                {hi ? "सत्यापित सफ़ाई होने तक खुला" : "Open until a verified clean-up"}<br />
+                <button className="linkbtn" onClick={() => void shareReport(h, () => toast(hi ? "रिपोर्ट कॉपी हुई" : "Report copied", "good"))}>{hi ? "नगर निगम को रिपोर्ट भेजें" : "Send civic report"}</button></Popup>
             </CircleMarker>
           ))}
           {showCleaned && cleaned.map((h) => (
@@ -63,6 +87,9 @@ export default function MapPage({ lang }: { lang: Lang }) {
           ))}
         </MapContainer>
       </div>
+      <p className="fineprint">
+        {hi ? "ओपन डेटा (CC BY 4.0):" : "Open data (CC BY 4.0):"} <a href={openDataUrl("hotspots.geojson")}>GeoJSON</a> · <a href={openDataUrl("hotspots.csv")}>CSV</a>
+      </p>
       <div className="legend">
         <span><i style={{ background: "#d64532" }} />{hi ? "खुला हॉटस्पॉट" : "Open hotspot"}</span>
         <span><i style={{ background: "#11804a" }} />{hi ? "साफ़ किया गया" : "Cleaned up"}</span>

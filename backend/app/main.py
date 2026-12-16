@@ -1,4 +1,5 @@
 """Bio Mantra FastAPI app: forecast, actions, leaderboard, hotspots and admin (SPEC §9)."""
+import csv
 import io
 import json
 import logging
@@ -11,13 +12,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncIterator, Literal
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import genai, scoring, verify
+from app import genai, scoring, security, verify
 from app.config import settings
 from app.db import BACKEND_DIR, get_conn, init_db
 from app.forecast import ForecastUnavailable, get_forecast, load_model
@@ -47,12 +48,32 @@ app = FastAPI(title="Bio Mantra API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
+# Public read-only lists: browsers and CDNs may reuse them for 30 s, so a crowd opening the map at once
+# costs the server one query per 30 s per edge instead of one per person.
+CACHEABLE = ("/leaderboard", "/hotspots", "/stats", "/open-data/")
+SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                    "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), geolocation=()",
+                    "Content-Security-Policy": "default-src 'none'; img-src 'self'; frame-ancestors 'none'"}
+
+
+@app.middleware("http")
+async def headers(request: Request, call_next):  # noqa: ANN001, ANN201 (Starlette middleware signature)
+    """Add security headers to every answer and short public caching to read-only lists."""
+    response = await call_next(request)
+    for key, value in SECURITY_HEADERS.items():
+        if key == "Content-Security-Policy" and request.url.path in ("/docs", "/redoc"):
+            continue  # the interactive API docs page loads its own scripts
+        response.headers.setdefault(key, value)
+    if request.method == "GET" and response.status_code == 200 and request.url.path.startswith(CACHEABLE):
+        response.headers["Cache-Control"] = "public, max-age=30"
+    return response
+
 
 class ReviewDecision(BaseModel):
     """Body of POST /admin/review/{id}."""
 
     decision: Literal["approve", "reject"]
-    reviewer: str
+    reviewer: str = Field(min_length=1, max_length=60)
 
 
 # allowed range per Open-Meteo weather field (units as the API returns them: °C, %, km/h, degrees, mm)
@@ -210,13 +231,32 @@ def save_image(image: Image.Image) -> str:
     return name
 
 
+@app.get("/challenge")
+def challenge(request: Request) -> dict:
+    """A fresh proof-of-work puzzle; the app solves it before each upload (cheap for people, costly for bots)."""
+    if not security.allow(client_ip(request), "challenge", limit=60):
+        raise HTTPException(429, "Too many requests. Please wait a few minutes.")
+    return security.issue_challenge()
+
+
+ACTIONS_PER_IP_HOUR = 30
+ACTIONS_PER_USER_HOUR = 12
+
+
 @app.post("/actions")
-async def create_action(user_id: int = Form(...), action_type: str = Form(...),
+async def create_action(request: Request, user_id: int = Form(...), action_type: str = Form(...),
                         lat: float = Form(..., ge=-90, le=90, allow_inf_nan=False),
                         lon: float = Form(..., ge=-180, le=180, allow_inf_nan=False),
-                        client_time: str = Form(...), photo: UploadFile = File(...),
-                        before_photo: UploadFile | None = File(None)) -> dict:
-    """Verify an eco-action photo (fraud gate, then YOLO) and store the result."""
+                        client_time: str = Form(..., max_length=40), photo: UploadFile = File(...),
+                        before_photo: UploadFile | None = File(None),
+                        pow_challenge: str | None = Form(None, max_length=120),
+                        pow_nonce: str | None = Form(None, max_length=20)) -> dict:
+    """Verify an eco-action photo (rate limit, bot check, fraud gate, then YOLO) and store the result."""
+    if not security.allow(client_ip(request), "actions", ACTIONS_PER_IP_HOUR, 3600) or \
+            not security.allow(f"user:{user_id}", "actions", ACTIONS_PER_USER_HOUR, 3600):
+        raise HTTPException(429, "Too many uploads in the last hour. Please try again later.")
+    if security.POW_REQUIRED and (problem := security.check_pow(pow_challenge, pow_nonce)):
+        raise HTTPException(400, problem)
     if action_type not in ACTION_TYPES:
         raise HTTPException(400, f"action_type must be one of {sorted(ACTION_TYPES)}")
     if action_type == "cleanup" and before_photo is None:
@@ -268,25 +308,81 @@ def get_leaderboard(scope: Literal["users", "institutions"] = "institutions") ->
         return scoring.leaderboard(conn, scope, datetime.now(timezone.utc))
 
 
+def hotspot_rows() -> list[dict]:
+    """Every dumping hotspot with its report photo; open = not yet cleaned up."""
+    with get_conn() as conn:
+        rows = conn.execute("""SELECT h.*, a.photo_path FROM hotspots h
+                               LEFT JOIN actions a ON a.id = h.action_id ORDER BY h.id""").fetchall()
+    return [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "created_at": r["created_at"],
+             "open": r["cleaned_action_id"] is None, "cleaned_at": r["cleaned_at"],
+             "photo_url": f"/uploads/{r['photo_path']}" if r["photo_path"] else None} for r in rows]
+
+
 @app.get("/hotspots")
 def hotspots() -> list[dict]:
     """All dumping hotspots; open = not yet cleaned up."""
+    return hotspot_rows()
+
+
+@app.get("/open-data/hotspots.geojson")
+def hotspots_geojson() -> dict:
+    """Hotspots as GeoJSON, so a city office or researcher can load them into any map tool."""
+    features = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [h["lon"], h["lat"]]},
+                 "properties": {k: v for k, v in h.items() if k not in ("lat", "lon")}} for h in hotspot_rows()]
+    return {"type": "FeatureCollection", "features": features,
+            "license": "CC BY 4.0, Bio Mantra community data (verified reports)"}
+
+
+@app.get("/open-data/hotspots.csv")
+def hotspots_csv() -> Response:
+    """Hotspots as a CSV file for spreadsheets."""
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=["id", "lat", "lon", "created_at", "open", "cleaned_at", "photo_url"])
+    writer.writeheader()
+    writer.writerows(hotspot_rows())
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=biomantra_hotspots.csv"})
+
+
+@app.get("/users/{user_id}/actions")
+def user_actions(user_id: int, limit: int = Query(30, ge=1, le=100)) -> list[dict]:
+    """A user's own recent submissions with status, reasons and points (newest first)."""
     with get_conn() as conn:
-        rows = conn.execute("SELECT * FROM hotspots ORDER BY id").fetchall()
-    return [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "created_at": r["created_at"],
-             "open": r["cleaned_action_id"] is None, "cleaned_at": r["cleaned_at"]} for r in rows]
+        if not conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
+            raise HTTPException(404, "unknown user_id")
+        rows = conn.execute("""SELECT id, action_type, status, points, confidence, reasons, server_time,
+                                      photo_path FROM actions WHERE user_id = ? ORDER BY id DESC LIMIT ?""",
+                            (user_id, limit)).fetchall()
+    return [{"id": r["id"], "action_type": r["action_type"], "status": r["status"], "points": r["points"],
+             "confidence": r["confidence"], "reasons": json.loads(r["reasons"]), "server_time": r["server_time"],
+             "photo_url": f"/uploads/{r['photo_path']}"} for r in rows]
 
 
-def require_admin(token: str | None) -> None:
-    """Reject the request unless the X-Admin-Token header matches ADMIN_TOKEN."""
-    if not token or not secrets.compare_digest(token, settings.ADMIN_TOKEN):
+@app.get("/stats")
+def stats() -> dict:
+    """Campus impact numbers: verified actions, hotspots opened/closed and how fast spots get cleaned."""
+    with get_conn() as conn:
+        return scoring.impact_stats(conn, datetime.now(timezone.utc))
+
+
+ADMIN_MAX_FAILURES = 5
+ADMIN_LOCK_S = 15 * 60
+
+
+def require_admin(token: str | None, request: Request) -> None:
+    """Reject the request unless X-Admin-Token matches ADMIN_TOKEN; lock an IP out after 5 wrong tries."""
+    ip = client_ip(request)
+    if security.recent_count(ip, "admin_fail", ADMIN_LOCK_S) >= ADMIN_MAX_FAILURES:
+        raise HTTPException(429, "Too many wrong admin tokens. Try again in 15 minutes.")
+    if not token or not secrets.compare_digest(token.encode(), settings.ADMIN_TOKEN.encode()):
+        security.allow(ip, "admin_fail", limit=10_000, window_s=ADMIN_LOCK_S)  # records one failure
         raise HTTPException(401, "invalid admin token")
 
 
 @app.get("/admin/review")
-def review_queue(x_admin_token: str | None = Header(None)) -> list[dict]:
+def review_queue(request: Request, x_admin_token: str | None = Header(None)) -> list[dict]:
     """Actions waiting for a human reviewer, with photo URLs and detections."""
-    require_admin(x_admin_token)
+    require_admin(x_admin_token, request)
     with get_conn() as conn:
         rows = conn.execute("""SELECT a.*, u.name AS user_name FROM actions a
                                JOIN users u ON u.id = a.user_id
@@ -301,10 +397,10 @@ def review_queue(x_admin_token: str | None = Header(None)) -> list[dict]:
 
 
 @app.post("/admin/review/{action_id}")
-def review_action(action_id: int, body: ReviewDecision,
+def review_action(action_id: int, body: ReviewDecision, request: Request,
                   x_admin_token: str | None = Header(None)) -> dict:
     """Approve (points given now) or reject an action that needs review."""
-    require_admin(x_admin_token)
+    require_admin(x_admin_token, request)
     with get_conn() as conn:
         row = conn.execute("SELECT status FROM actions WHERE id = ?", (action_id,)).fetchone()
         if row is None:

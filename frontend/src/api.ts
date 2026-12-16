@@ -1,5 +1,6 @@
 // Fetch helpers for the Bio Mantra backend (SPEC §9).
 import { Capacitor } from "@capacitor/core";
+import { solvePow } from "./pow";
 
 const SERVER_KEY = "serverUrl";
 const DEPLOYED_SITE_HOST = "biomantra.vercel.app";
@@ -62,6 +63,9 @@ export type Forecast = {
   pm25_now: number; pm25_tomorrow: number; category: string; tier: number; color: string;
   reason: string; tip: string; disclaimer: string; model: { name: string; test_mae: number };
   history?: { t: string; pm25: number }[];
+  outlook?: { t: string; pm25: number }[]; // next 36 h, Open-Meteo CAMS (not our model)
+  best_window?: { start: string; end: string; pm25: number; category: string } | null;
+  outlook_source?: string;
 };
 export type Facts = { pm25_now: number; pm25_tomorrow: number; reason: string };
 export type Brief = {
@@ -91,7 +95,19 @@ export type Meta = {
 export type LeaderRow = {
   rank: number; id: number; name: string; points_total: number; points_week: number; goal: number; progress: number;
 };
-export type Hotspot = { id: number; lat: number; lon: number; created_at: string; open: boolean; cleaned_at: string | null };
+export type Hotspot = {
+  id: number; lat: number; lon: number; created_at: string; open: boolean; cleaned_at: string | null; photo_url?: string | null;
+};
+export type MyAction = {
+  id: number; action_type: string; status: ActionResult["status"]; points: number; confidence: number | null;
+  reasons: string[]; server_time: string; photo_url: string;
+};
+export type Stats = {
+  actions: Record<"approved" | "needs_review" | "rejected", number>;
+  approved_by_type: Record<string, number>;
+  hotspots: { reported: number; cleaned: number; open: number };
+  median_hours_to_clean: number | null; active_this_week: number; points_total: number;
+};
 export type Detection = { name: string; conf: number; box: number[] };
 export type ActionResult = {
   id: number; status: "approved" | "needs_review" | "rejected"; confidence: number | null;
@@ -195,7 +211,9 @@ export const api = {
   }),
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
   hotspots: () => request<Hotspot[]>("/hotspots"),
-  submitAction: (form: FormData) => request<ActionResult>("/actions", { method: "POST", body: form }),
+  submitAction,
+  myActions: (userId: number) => request<MyAction[]>(`/users/${userId}/actions`),
+  stats: () => request<Stats>("/stats"),
   reviewQueue: (token: string) => request<ReviewItem[]>("/admin/review", { headers: { "X-Admin-Token": token } }),
   review: (id: number, decision: "approve" | "reject", reviewer: string, token: string) =>
     request<{ id: number; status: string; points: number }>(`/admin/review/${id}`, {
@@ -204,6 +222,19 @@ export const api = {
       body: JSON.stringify({ decision, reviewer }),
     }),
 };
+
+/** Solve the server's bot check (a short proof of work), then upload the action. */
+async function submitAction(form: FormData): Promise<ActionResult> {
+  const puzzle = await request<{ challenge: string; bits: number; required: boolean }>("/challenge");
+  if (puzzle.required) {
+    form.set("pow_challenge", puzzle.challenge);
+    form.set("pow_nonce", await solvePow(puzzle.challenge, puzzle.bits));
+  }
+  return request<ActionResult>("/actions", { method: "POST", body: form });
+}
+
+/** Public open-data download links (GeoJSON / CSV of hotspots). */
+export const openDataUrl = (file: "hotspots.geojson" | "hotspots.csv") => `${apiUrl()}/open-data/${file}`;
 
 /** Full URL for a backend upload path like /uploads/x.jpg. */
 export const uploadUrl = (path: string) => apiUrl() + path;
