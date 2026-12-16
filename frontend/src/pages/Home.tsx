@@ -138,6 +138,15 @@ export default function Home({ lang, setLang, user, onSwitchUser }: Props) {
 
       {forecast && <OutlookCard forecast={forecast} lang={lang} />}
 
+      <Link to="/air" className="card teaser">
+        <div>
+          <div className="eyebrow">{lang === "hi" ? "नया · पूरा पर्यावरण" : "New · your whole environment"}</div>
+          <h3>{lang === "hi" ? "छह प्रदूषक, UV और गर्मी, किसी भी जगह" : "Six pollutants, UV and heat, anywhere you are"}</h3>
+          <p className="muted">{lang === "hi" ? "AI आसान शब्दों में समझाता है।" : "With AI that explains it in plain words."}</p>
+        </div>
+        <span className="teaser-go"><ArrowIcon /></span>
+      </Link>
+
       {forecast && (
         <div className="card">
           <div className="eyebrow">{lang === "hi" ? "क्यों" : "Why"}</div>

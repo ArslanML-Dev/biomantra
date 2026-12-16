@@ -143,3 +143,21 @@ def test_ask_rate_limited(client: TestClient, monkeypatch: pytest.MonkeyPatch) -
 def test_ask_rejects_bad_input(client: TestClient, body: dict) -> None:
     """Empty/too-long questions, impossible numbers and unknown languages are 422."""
     assert client.post("/ai/ask", json=body).status_code == 422
+
+
+def test_explain_env_offline_names_dominant_pollutant(monkeypatch) -> None:
+    """Without a key, the explanation names the pollutant with the highest sub-index and gives 3 actions."""
+    from fastapi.testclient import TestClient
+    from app import main
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    genai._hits.clear()
+    facts = {"aqi": 180, "band": "Moderate", "uv": 4, "feels_like": 18, "humidity": 70,
+             "readings": [{"key": "pm2_5", "value": 70, "index": 133}, {"key": "pm10", "value": 220, "index": 180},
+                          {"key": "ozone", "value": 30, "index": 30}]}
+    with TestClient(main.app) as client:
+        out = client.post("/ai/explain-env", json={"lang": "en", "facts": facts}).json()
+        assert out["source"] == "offline" and "PM10" in out["headline"] and len(out["do_now"]) == 3
+        hi = client.post("/ai/explain-env", json={"lang": "hi", "facts": facts}).json()
+        assert "PM10" in hi["headline"] and "AQI 180" in hi["points"][0]
+        bad = client.post("/ai/explain-env", json={"lang": "en", "facts": {**facts, "readings": [{"key": "x", "value": 1, "index": 1}]}})
+        assert bad.status_code == 422
