@@ -26,3 +26,20 @@ export function useCountUp(target: number, ms = 900): number {
   }, [target, ms]);
   return value;
 }
+
+/** Adds the class "in" to every `.reveal` inside the returned ref once it scrolls into view (Apple-style reveals). */
+export function useReveal<T extends HTMLElement>(deps: unknown[] = []) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const items = root.querySelectorAll<HTMLElement>(".reveal");
+    if (reducedMotion() || !("IntersectionObserver" in window)) { items.forEach((el) => el.classList.add("in")); return; }
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    }), { threshold: 0.18, rootMargin: "0px 0px -8% 0px" });
+    items.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  return ref;
+}

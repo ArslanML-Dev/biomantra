@@ -4,7 +4,7 @@ import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import type { Lang, User } from "./api";
 import { t } from "./i18n";
 import { loadUser, saveUser } from "./user";
-import { CameraIcon, GearIcon, HomeIcon, LeafIcon, MapIcon, TrophyIcon } from "./icons";
+import { CameraIcon, GearIcon, HomeIcon, LeafIcon, MapIcon, TrophyIcon, WindIcon } from "./icons";
 import Home from "./pages/Home";
 import UserPicker from "./pages/UserPicker";
 import Assistant from "./components/Assistant";
@@ -17,6 +17,7 @@ const MapPage = lazy(() => import("./pages/MapPage"));
 const Admin = lazy(() => import("./pages/Admin"));
 const About = lazy(() => import("./pages/About"));
 const Settings = lazy(() => import("./pages/Settings"));
+const Environment = lazy(() => import("./pages/Environment"));
 
 /** Shown for an unknown address instead of a blank page. */
 function NotFound({ lang }: { lang: Lang }) {
@@ -72,6 +73,7 @@ export default function App() {
                 <Route path="/act" element={<Act lang={lang} user={user!} />} />
                 <Route path="/leaderboard" element={<Leaderboard lang={lang} user={user} />} />
                 <Route path="/map" element={<MapPage lang={lang} />} />
+                <Route path="/air" element={<Environment lang={lang} />} />
                 <Route path="/admin" element={<Admin />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/settings" element={<Settings lang={lang} />} />
@@ -84,6 +86,7 @@ export default function App() {
       {!needsUser && !["/admin"].includes(path) && <Assistant lang={lang} />}
       <nav className="bottomnav">
         <NavLink to="/" end><span className="ico"><HomeIcon /></span>{t(lang, "home")}</NavLink>
+        <NavLink to="/air"><span className="ico"><WindIcon /></span>{lang === "hi" ? "हवा" : "Air"}</NavLink>
         <NavLink to="/act"><span className="ico"><CameraIcon /></span>{t(lang, "act")}</NavLink>
         <NavLink to="/leaderboard"><span className="ico"><TrophyIcon /></span>{t(lang, "leaderboard")}</NavLink>
         <NavLink to="/map"><span className="ico"><MapIcon /></span>{t(lang, "map")}</NavLink>

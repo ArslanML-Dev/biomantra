@@ -107,6 +107,11 @@ export type ReviewAdvice = {
   source: "gemini" | "offline"; model: string | null;
 };
 export type Digest = { title: string; lines: string[]; source: "gemini" | "offline"; model: string | null };
+export type EnvExplain = { headline: string; points: string[]; do_now: string[]; source: "gemini" | "offline"; model: string | null };
+export type EnvFacts = {
+  aqi: number; band: string; uv: number; feels_like: number; humidity: number; place: string;
+  readings: { key: string; value: number; index: number }[];
+};
 export type Stats = {
   actions: Record<"approved" | "needs_review" | "rejected", number>;
   approved_by_type: Record<string, number>;
@@ -219,6 +224,9 @@ export const api = {
   submitAction,
   myActions: (userId: number) => request<MyAction[]>(`/users/${userId}/actions`),
   stats: () => request<Stats>("/stats"),
+  explainEnv: (lang: Lang, facts: EnvFacts) => request<EnvExplain>("/ai/explain-env", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
+  }),
   digest: (lang: Lang) => request<Digest>(`/ai/digest?lang=${lang}`),
   assist: (id: number, token: string) =>
     request<ReviewAdvice>(`/admin/review/${id}/assist`, { method: "POST", headers: { "X-Admin-Token": token } }),

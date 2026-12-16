@@ -375,3 +375,92 @@ def weekly_digest(stats: dict, top: str | None, lang: str) -> dict:
         _digest_cache.clear()
     _digest_cache[key] = result
     return result
+
+
+# ---------- "Explain my air": all pollutants, UV and heat in plain words ----------
+class EnvReading(BaseModel):
+    """One pollutant as the app computed it (CPCB sub-index)."""
+
+    key: str = Field(pattern="^(pm2_5|pm10|nitrogen_dioxide|ozone|sulphur_dioxide|carbon_monoxide)$")
+    value: float = Field(ge=0, le=100000)
+    index: int = Field(ge=0, le=500)
+
+
+class EnvFacts(BaseModel):
+    """The numbers on the Environment page; the model sees only these."""
+
+    aqi: int = Field(ge=0, le=500)
+    band: str = Field(max_length=20)
+    readings: list[EnvReading] = Field(min_length=1, max_length=6)
+    uv: float = Field(ge=0, le=20)
+    feels_like: float = Field(ge=-60, le=70)
+    humidity: float = Field(ge=0, le=100)
+    place: str = Field("campus", max_length=40)
+
+
+class EnvExplain(BaseModel):
+    """Validated shape of the explanation."""
+
+    headline: str = Field(max_length=120)
+    points: list[str] = Field(min_length=1, max_length=3)
+    do_now: list[str] = Field(min_length=1, max_length=3)
+
+
+ENV_SYSTEM = """You explain outdoor conditions inside Bio Mantra, an air and environment app for Indian students.
+Use ONLY the JSON numbers given (CPCB AQI and sub-indices, UV index, feels-like temperature, humidity). Never invent numbers.
+Name the dominant pollutant and what usually causes it in Indian cities. Plain, calm, practical words; no emoji, no hype.
+Health text is general awareness, not medical advice. Write in the requested language. Return JSON with exactly these keys:
+headline: one line under 100 characters; points: 2-3 short sentences explaining what is going on;
+do_now: 3 short, concrete things to do today (outdoors, indoors, and one eco-action that reduces the main pollutant)."""
+
+POLLUTANT_NAMES = {"pm2_5": "PM2.5", "pm10": "PM10", "nitrogen_dioxide": "NO2", "ozone": "ozone",
+                   "sulphur_dioxide": "SO2", "carbon_monoxide": "CO"}
+CAUSES = {  # (english cause, eco-action), (hindi cause, eco-action)
+    "pm2_5": (("smoke from vehicles and burning", "Don't burn leaves or waste; report open burning."),
+              ("गाड़ियों का धुआँ और जलाना", "पत्ते या कचरा न जलाएँ; खुले में जलाने की रिपोर्ट करें।")),
+    "pm10": (("road and construction dust", "Ask for covered construction and wet sweeping; plant along dusty edges."),
+             ("सड़क और निर्माण की धूल", "निर्माण ढकने और गीली सफ़ाई की माँग करें; धूल वाली जगह पौधे लगाएँ।")),
+    "nitrogen_dioxide": (("traffic exhaust", "Walk, cycle or share a ride today."),
+                         ("गाड़ियों का धुआँ", "आज पैदल, साइकिल या साझा सवारी लें।")),
+    "ozone": (("sunlight reacting with traffic and industry gases", "Avoid idling engines and refuel after sunset."),
+              ("धूप में गाड़ियों/उद्योग की गैसों की प्रतिक्रिया", "इंजन चालू छोड़कर खड़े न रहें, शाम को ईंधन भरवाएँ।")),
+    "sulphur_dioxide": (("coal and industry", "Save electricity at peak hours."),
+                        ("कोयला और उद्योग", "पीक समय पर बिजली बचाएँ।")),
+    "carbon_monoxide": (("incomplete burning in engines and stoves", "Keep cooking areas ventilated; never burn waste."),
+                        ("इंजन और चूल्हों में अधूरा जलना", "रसोई हवादार रखें; कचरा कभी न जलाएँ।")),
+}
+
+
+def template_env(f: EnvFacts, lang: str) -> dict:
+    """Plain-language explanation from rules when Gemini is unavailable."""
+    top = max(f.readings, key=lambda r: r.index)
+    (cause, eco), (cause_hi, eco_hi) = CAUSES[top.key]
+    name = POLLUTANT_NAMES[top.key]
+    bad = f.aqi > 100
+    if lang == "hi":
+        points = [f"AQI {f.aqi} ({f.band}) है, सबसे ज़्यादा असर {name} का है, जो आम तौर पर {cause_hi} से आता है।",
+                  f"UV सूचकांक {f.uv:.0f} है और महसूस होने वाला तापमान {f.feels_like:.0f}°C है।"]
+        do = ["बाहर की कसरत कम रखें और N95 पहनें।" if bad else "बाहर का समय आराम से तय करें।",
+              "खिड़कियाँ बंद रखें और घर में धूल न उड़ाएँ।" if bad else "ताज़ी हवा के लिए खिड़कियाँ खोलें।", eco_hi]
+        return {"headline": f"आज की हवा: {f.band}, मुख्य कारण {name}", "points": points, "do_now": do,
+                "source": "offline", "model": None}
+    points = [f"AQI is {f.aqi} ({f.band}); the biggest contributor is {name}, which usually comes from {cause}.",
+              f"UV index is {f.uv:.0f} and it feels like {f.feels_like:.0f}°C at {f.humidity:.0f}% humidity."]
+    do = ["Keep outdoor exercise short and wear an N95." if bad else "Plan outdoor time freely.",
+          "Keep windows shut and avoid indoor dust and smoke." if bad else "Open windows to air out rooms.", eco]
+    return {"headline": f"Today's air: {f.band}, driven by {name}", "points": points, "do_now": do,
+            "source": "offline", "model": None}
+
+
+def explain_env(facts: EnvFacts, lang: str) -> dict:
+    """Gemini explanation of the full environment snapshot, else the rule-based one."""
+    if not api_key():
+        return template_env(facts, lang)
+    payload = {**facts.model_dump(), "language": "Hindi (Devanagari)" if lang == "hi" else "English"}
+    try:
+        raw = call_gemini(ENV_SYSTEM, [{"role": "user", "parts": [{"text": json.dumps(payload)}]}], True, 400)
+        result = EnvExplain.model_validate_json(strip_fences(raw)).model_dump()
+    except (GeminiError, ValidationError) as err:
+        logger.warning("env explain fell back to template: %s", err)
+        return template_env(facts, lang)
+    return {**result, "source": "gemini", "model": model_name()}

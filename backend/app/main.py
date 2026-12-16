@@ -358,6 +358,21 @@ def user_actions(user_id: int, limit: int = Query(30, ge=1, le=100)) -> list[dic
              "photo_url": f"/uploads/{r['photo_path']}"} for r in rows]
 
 
+class ExplainEnvRequest(BaseModel):
+    """Body of POST /ai/explain-env."""
+
+    lang: Literal["en", "hi"] = "en"
+    facts: genai.EnvFacts
+
+
+@app.post("/ai/explain-env")
+def ai_explain_env(body: ExplainEnvRequest, request: Request) -> dict:
+    """Plain-language explanation of all pollutants, UV and heat (Gemini, or rules offline)."""
+    if not security.allow(client_ip(request), "explain", limit=20):
+        raise HTTPException(429, "Too many requests. Please wait a few minutes.")
+    return genai.explain_env(body.facts, body.lang)
+
+
 @app.get("/ai/digest")
 def ai_digest(request: Request, lang: Literal["en", "hi"] = "en") -> dict:
     """Weekly campus digest written from /stats (Gemini, cached per day; template offline)."""
