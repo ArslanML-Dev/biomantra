@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" font-family="Georgia, 'Fraunces', serif">
+  <style>
+    .s { opacity: 0; animation: show 13.5s infinite; }
+    .s2 { animation-delay: 4.5s; } .s3 { animation-delay: 9s; }
+    @keyframes show { 0% { opacity: 0; } 4% { opacity: 1; } 30% { opacity: 1; } 34% { opacity: 0; } 100% { opacity: 0; } }
+    .wind { stroke-dasharray: 80 220; animation: wind 3s linear infinite; }
+    @keyframes wind { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+    .up { animation: up 4.5s ease-out infinite; transform-box: fill-box; transform-origin: bottom center; }
+    @keyframes up { 0% { transform: scaleY(.1); } 40%, 100% { transform: none; } }
+    .pin { animation: pin 13.5s infinite; }
+    @keyframes pin { 0%, 76% { fill: #b0452a; } 84%, 100% { fill: #3b7843; } }
+    .mote { animation: mote 6s linear infinite; }
+    @keyframes mote { from { transform: translateY(0); opacity: .7; } to { transform: translateY(-120px); opacity: 0; } }
+    text { fill: #1b2a1e; }
+    .cap { font: 600 15px system-ui, sans-serif; fill: #33452f; }
+  </style>
+  <rect width="960" height="300" rx="28" fill="#efe8d8"/>
+  <path d="M0 300 C200 240 420 290 620 250 C780 220 880 250 960 236 L960 300Z" fill="#3b7843" opacity=".18"/>
+  <g class="s s1">
+    <circle cx="820" cy="70" r="34" fill="#f2c14e" opacity=".85"/>
+    <path class="wind" d="M40 90 C260 60 460 120 920 80" stroke="#2f6b64" stroke-width="3" fill="none"/>
+    <path class="wind" d="M40 140 C300 110 520 170 920 130" stroke="#2f6b64" stroke-width="3" fill="none" style="animation-delay:.8s"/>
+    <g class="mote"><circle cx="120" cy="230" r="4" fill="#7a6a55"/><circle cx="300" cy="250" r="3" fill="#7a6a55"/><circle cx="520" cy="240" r="5" fill="#7a6a55"/></g>
+    <rect x="560" y="150" width="250" height="90" rx="22" fill="#1f3a2a"/>
+    <text x="586" y="210" font-size="46" font-weight="600" style="fill:#f6f1e3">104</text>
+    <text x="680" y="190" font-size="15" style="fill:#bcd96f" font-family="system-ui">PM2.5 tomorrow</text>
+    <text x="680" y="214" font-size="15" style="fill:#f6f1e3" font-family="system-ui">Poor · weak wind</text>
+    <text x="48" y="60" font-size="34" font-weight="600">1 · Read tomorrow's air</text>
+    <text class="cap" x="48" y="276">LightGBM forecast + a one-line SHAP reason, in English or Hindi</text>
+  </g>
+  <g class="s s2">
+    <rect x="600" y="40" width="150" height="230" rx="26" fill="#1f3a2a"/>
+    <rect x="612" y="58" width="126" height="184" rx="14" fill="#eef0e2"/>
+    <path d="M612 220 C650 210 700 212 738 220 L738 242 L612 242Z" fill="#8a6a45"/>
+    <g class="up"><path d="M675 220 V150" stroke="#3b7843" stroke-width="5" stroke-linecap="round"/>
+      <path d="M675 168 C648 166 636 148 640 130 C660 132 675 148 675 168Z" fill="#7fb04f"/>
+      <path d="M675 156 C700 150 712 132 708 114 C688 118 675 136 675 156Z" fill="#bcd96f"/></g>
+    <rect x="780" y="90" width="110" height="44" rx="22" fill="#bcd96f"/><text x="802" y="119" font-size="20" font-weight="700" font-family="system-ui">+4 pts</text>
+    <text x="48" y="60" font-size="34" font-weight="600">2 · Act, on camera</text>
+    <text class="cap" x="48" y="110">Live photo + GPS → time, geofence and duplicate checks</text>
+    <text class="cap" x="48" y="136">→ YOLOv8 → approved, human review, or rejected</text>
+    <text class="cap" x="48" y="276">Bots must solve a proof-of-work puzzle before every upload</text>
+  </g>
+  <g class="s s3">
+    <rect x="520" y="30" width="400" height="240" rx="26" fill="#e9eedf"/>
+    <path d="M520 220 C600 180 680 200 740 150 C800 100 860 120 920 80" stroke="#fbf8f0" stroke-width="18" fill="none"/>
+    <circle cx="600" cy="90" r="26" fill="#7fb04f" opacity=".35"/><circle cx="860" cy="220" r="30" fill="#7fb04f" opacity=".35"/>
+    <path class="pin" d="M720 70 C698 70 684 86 684 104 C684 130 720 160 720 160 C720 160 756 130 756 104 C756 86 742 70 720 70Z" fill="#b0452a"/>
+    <circle cx="720" cy="104" r="11" fill="#fbf8f0"/>
+    <text x="48" y="60" font-size="34" font-weight="600">3 · Watch the map heal</text>
+    <text class="cap" x="48" y="110">Verified dumping reports become red pins; a verified</text>
+    <text class="cap" x="48" y="136">clean-up turns them green. Open data + civic report.</text>
+    <text class="cap" x="48" y="276">Campus impact and a weekly AI digest on the leaderboard</text>
+  </g>
+</svg>

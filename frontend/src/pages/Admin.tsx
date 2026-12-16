@@ -1,6 +1,6 @@
 // Admin: enter the token (kept in sessionStorage), then approve/reject the needs_review queue.
 import { useCallback, useEffect, useState } from "react";
-import { api, uploadUrl, type ReviewItem } from "../api";
+import { api, uploadUrl, type ReviewAdvice, type ReviewItem } from "../api";
 
 // COCO classes the AI check uses for each action type (highlighted in the detection list).
 const LITTER = ["bottle", "cup", "bowl", "wine glass", "fork", "knife", "spoon"];
@@ -14,6 +14,14 @@ export default function Admin() {
   const [reviewer, setReviewer] = useState("coordinator");
   const [queue, setQueue] = useState<ReviewItem[] | null>(null);
   const [error, setError] = useState("");
+  const [advice, setAdvice] = useState<Record<number, ReviewAdvice | "loading">>({});
+
+  /** Ask the AI review assistant (Gemini vision, or rules offline) for a second opinion on one item. */
+  const assist = async (id: number) => {
+    setAdvice((a) => ({ ...a, [id]: "loading" }));
+    try { const r = await api.assist(id, token); setAdvice((a) => ({ ...a, [id]: r })); }
+    catch (e) { setError((e as Error).message); setAdvice((a) => { const { [id]: _, ...rest } = a; return rest; }); }
+  };
 
   const load = useCallback(() => {
     if (!token) return;
@@ -66,7 +74,18 @@ export default function Admin() {
                 <li key={i} className={KEY_CLASSES[item.action_type]?.includes(d.name) ? "key" : ""}>{d.name} {d.conf.toFixed(2)}</li>
               ))}
             </ul>
+            {advice[item.id] === "loading" && <div className="assist">Looking at the photo…</div>}
+            {advice[item.id] && advice[item.id] !== "loading" && (() => {
+              const a = advice[item.id] as ReviewAdvice;
+              return (
+                <div className="assist">
+                  AI suggests <b>{a.suggestion}</b> ({a.confidence} confidence, {a.source === "gemini" ? "Gemini vision" : "offline rules"}): {a.reason}
+                  {a.red_flags.length > 0 && <div>Red flags: {a.red_flags.join(", ")}</div>}
+                </div>
+              );
+            })()}
             <div className="row">
+              {!advice[item.id] && <button className="btn ghost" onClick={() => assist(item.id)}>AI second opinion</button>}
               <button className="btn lime" onClick={() => decide(item.id, "approve")}>Approve</button>
               <button className="btn" onClick={() => decide(item.id, "reject")}>Reject</button>
             </div>

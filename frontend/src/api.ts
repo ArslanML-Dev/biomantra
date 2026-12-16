@@ -102,6 +102,11 @@ export type MyAction = {
   id: number; action_type: string; status: ActionResult["status"]; points: number; confidence: number | null;
   reasons: string[]; server_time: string; photo_url: string;
 };
+export type ReviewAdvice = {
+  suggestion: "approve" | "reject"; confidence: "low" | "medium" | "high"; reason: string; red_flags: string[];
+  source: "gemini" | "offline"; model: string | null;
+};
+export type Digest = { title: string; lines: string[]; source: "gemini" | "offline"; model: string | null };
 export type Stats = {
   actions: Record<"approved" | "needs_review" | "rejected", number>;
   approved_by_type: Record<string, number>;
@@ -214,6 +219,9 @@ export const api = {
   submitAction,
   myActions: (userId: number) => request<MyAction[]>(`/users/${userId}/actions`),
   stats: () => request<Stats>("/stats"),
+  digest: (lang: Lang) => request<Digest>(`/ai/digest?lang=${lang}`),
+  assist: (id: number, token: string) =>
+    request<ReviewAdvice>(`/admin/review/${id}/assist`, { method: "POST", headers: { "X-Admin-Token": token } }),
   reviewQueue: (token: string) => request<ReviewItem[]>("/admin/review", { headers: { "X-Admin-Token": token } }),
   review: (id: number, decision: "approve" | "reject", reviewer: string, token: string) =>
     request<{ id: number; status: string; points: number }>(`/admin/review/${id}`, {
