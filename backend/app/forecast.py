@@ -260,14 +260,16 @@ def fetch_server_weather(lat: float, lon: float) -> pd.DataFrame:
         return fetch_hourly(WEATHER_URL, lat, lon, WEATHER_FIELDS)
 
 
-def fetch_live(lat: float, lon: float, weather_hourly: dict | None = None) -> pd.DataFrame:
+def fetch_live(lat: float, lon: float, weather_hourly: dict | None = None,
+               air: pd.DataFrame | None = None) -> pd.DataFrame:
     """Last ~72 h of PM2.5 + weather, plus the weather FORECAST for the next hours.
 
     weather_hourly: Open-Meteo weather sent by the phone/browser (the server's shared IP on free hosting
     can be rate-limited by Open-Meteo); when None, the server fetches the weather itself.
+    air: PM2.5 sent by the same device, for the same reason.
     PM2.5 after the current hour is blanked: only past PM2.5 is ever used (same source as training).
     """
-    air = fetch_air(lat, lon)
+    air = fetch_air(lat, lon) if air is None else air
     weather = (hourly_frame(weather_hourly, WEATHER_FIELDS) if weather_hourly is not None
                else fetch_server_weather(lat, lon))
     df = weather.join(air, how="left")
@@ -307,11 +309,12 @@ def best_window(hours: list[dict], length: int = 2, first_hour: int = 6, last_ho
     return best
 
 
-def predict_core(lat: float, lon: float, weather_hourly: dict | None = None) -> dict:
+def predict_core(lat: float, lon: float, weather_hourly: dict | None = None, air_hourly: dict | None = None) -> dict:
     """Predict tomorrow's PM2.5 (next-24 h mean for the current model) and its SHAP reason groups."""
     booster, features, metrics = load_model()
     config = metrics["model"]
-    live = fetch_live(lat, lon, weather_hourly)
+    air = fetch_air(lat, lon) if air_hourly is None else hourly_frame(air_hourly, {"pm2_5": "pm25"})
+    live = fetch_live(lat, lon, weather_hourly, air)
     X, _ = build_features(live, target=config["target"], with_future_weather=config["future_weather"])
     row = current_row(X[features], live)
     value = float(booster.predict(row)[0])
@@ -325,7 +328,7 @@ def predict_core(lat: float, lon: float, weather_hourly: dict | None = None) -> 
         "pm25_now": round(float(live.loc[row.index[0], "pm25"]), 1), "pm25_tomorrow": round(value, 1), "category": category,
         "tier": tier, "color": colour, "high": high,
         "groups": top_reasons(shap_row, features, high), "test_mae": metrics["lightgbm"]["mae"],
-        "target": config["target_label"], "outlook": outlook(fetch_air(lat, lon)),
+        "target": config["target_label"], "outlook": outlook(air),
     }
 
 
@@ -350,21 +353,22 @@ def server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
         if cached is None or time.time() - cached[0] > STALE_MAX_SECONDS:
             logger.warning("Open-Meteo request failed: %s", err)  # details stay in the server log
             raise ForecastUnavailable(
-                "The server could not get the weather from Open-Meteo right now and has no forecast of its own "
-                "from the last 6 hours. Please try again in a few minutes.") from err
+                "We could not get the air data right now. "
+                "Please try again in a few minutes.") from err
         return cached[0], cached[1], True
     _cache[key] = fresh
     return fresh[0], fresh[1], False
 
 
-def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict | None = None) -> dict:
+def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict | None = None,
+                 air_hourly: dict | None = None) -> dict:
     """Full /forecast response.
 
-    Device-sent weather (POST) is used for that one answer only: it is never cached, so one client's
+    Device-sent weather and PM2.5 (POST) are used for that one answer only: they are never cached, so one client's
     data never changes what others see. GET uses only weather the server fetched itself.
     """
     if weather_hourly is not None:
-        generated_at, core, stale = time.time(), predict_core(lat, lon, weather_hourly), False
+        generated_at, core, stale = time.time(), predict_core(lat, lon, weather_hourly, air_hourly), False
     else:
         generated_at, core, stale = server_forecast(lat, lon)
     idx = 1 if lang == "hi" else 0

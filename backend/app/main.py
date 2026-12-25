@@ -98,6 +98,33 @@ WEATHER_LIMITS = {"temperature_2m": (-60, 60), "relative_humidity_2m": (0, 100),
                   "wind_direction_10m": (0, 360), "precipitation": (0, 500)}
 
 
+def check_hours(times: list[str]) -> None:
+    """Raise ValueError unless the times are ISO 8601 hours, one after another."""
+    try:
+        stamps = [datetime.fromisoformat(t) for t in times]
+    except ValueError as err:
+        raise ValueError("time must be ISO 8601 hours") from err
+    if any(b - a != timedelta(hours=1) for a, b in zip(stamps, stamps[1:])):
+        raise ValueError("time must be consecutive hours")
+
+
+class DeviceAir(BaseModel):
+    """Open-Meteo hourly PM2.5 block fetched by the phone/browser."""
+
+    time: list[str] = Field(min_length=48, max_length=24 * 8)
+    pm2_5: list[float | None]
+
+    @model_validator(mode="after")
+    def check_values(self) -> "DeviceAir":
+        """One plausible value per hour."""
+        if len(self.pm2_5) != len(self.time):
+            raise ValueError("pm2_5 must have one value per time")
+        if any(v is not None and not (math.isfinite(v) and 0 <= v <= 2000) for v in self.pm2_5):
+            raise ValueError("pm2_5 has a value outside 0..2000")
+        check_hours(self.time)
+        return self
+
+
 class DeviceWeather(BaseModel):
     """Open-Meteo hourly weather block fetched by the phone/browser (same request the server would make)."""
 
@@ -117,12 +144,7 @@ class DeviceWeather(BaseModel):
                 raise ValueError(f"{name} must have one value per time")
             if any(v is not None and not (math.isfinite(v) and low <= v <= high) for v in values):
                 raise ValueError(f"{name} has a value outside {low}..{high}")
-        try:
-            stamps = [datetime.fromisoformat(t) for t in self.time]
-        except ValueError as err:
-            raise ValueError("time must be ISO 8601 hours") from err
-        if any(b - a != timedelta(hours=1) for a, b in zip(stamps, stamps[1:])):
-            raise ValueError("time must be consecutive hours")
+        check_hours(self.time)
         return self
 
 
@@ -133,6 +155,7 @@ class ForecastRequest(BaseModel):
     lon: float = Field(settings.LON, ge=-180, le=180)
     lang: Literal["en", "hi"] = "en"
     weather: DeviceWeather
+    air: DeviceAir | None = None  # app versions before December 2026 do not send it
 
 
 @app.get("/health")
@@ -156,12 +179,13 @@ def forecast(lat: float = settings.LAT, lon: float = settings.LON,
 
 @app.post("/forecast")
 def forecast_with_device_weather(body: ForecastRequest) -> dict:
-    """Same forecast, using weather the phone/browser fetched from Open-Meteo itself.
+    """Same forecast, using weather and PM2.5 the phone/browser fetched from Open-Meteo itself.
 
     Needed on free hosting: Open-Meteo rate-limits the shared outgoing IP of the server.
     """
     try:
-        return get_forecast(body.lat, body.lon, body.lang, body.weather.model_dump())
+        return get_forecast(body.lat, body.lon, body.lang, body.weather.model_dump(),
+                            body.air.model_dump() if body.air else None)
     except Exception as err:  # upstream air-quality failure or unusable weather data; details only in the log
         logger.exception("POST /forecast failed")
         raise HTTPException(503, FORECAST_FAILED) from err
