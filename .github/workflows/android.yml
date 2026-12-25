@@ -1,8 +1,12 @@
-# Builds the Android app (debug-signed APK, https only) and keeps it as a download on the run for 30 days.
+# Builds the Android app (debug-signed APK, https only). On master it also replaces the file on the "android" release,
+# so the download link stays the same. Each run signs with a new debug key: remove the old app before installing.
 name: android
 
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["frontend/android/**", ".github/workflows/android.yml"]
   pull_request:
     paths: ["frontend/android/**", ".github/workflows/android.yml"]
 
@@ -13,6 +17,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write # to replace the file on the release
     defaults:
       run:
         working-directory: frontend
@@ -40,3 +46,11 @@ jobs:
           name: BioMantra-apk
           path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+      - name: Put the APK on the release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk BioMantra.apk
+          gh release view android >/dev/null 2>&1 || gh release create android --title "Android app" --notes "Latest Bio Mantra app for Android. Remove an older copy before installing."
+          gh release upload android BioMantra.apk --clobber

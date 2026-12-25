@@ -253,6 +253,8 @@ cd frontend
 .\build_apk.ps1                   # npm run build + cap sync + gradle assembleDebug
 # APK: frontend\android\app\build\outputs\apk\debug\app-debug.apk
 ```
+No laptop setup is needed for the online version: `.github/workflows/android.yml` builds it, and the newest file is at [releases/tag/android](https://github.com/ArslanML-Dev/biomantra/releases/tag/android).
+
 Dev builds allow cleartext http to the laptop. For a build against an https backend, run `$env:CAP_RELEASE="1"` first.
 
 ### Deploy
