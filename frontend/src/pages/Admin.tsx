@@ -1,5 +1,5 @@
-// Admin: enter the token (kept in sessionStorage), then approve/reject the needs_review queue.
-import { useCallback, useEffect, useState } from "react";
+// Staff review: sign in once (the server keeps you signed in with a cookie), then approve/reject the queue.
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, uploadUrl, type ReviewAdvice, type ReviewItem } from "../api";
 
 // COCO classes the AI check uses for each action type (highlighted in the detection list).
@@ -9,7 +9,7 @@ const KEY_CLASSES: Record<string, string[]> = {
 };
 
 export default function Admin() {
-  const [token, setToken] = useState(() => sessionStorage.getItem("adminToken") ?? "");
+  const [signedIn, setSignedIn] = useState<boolean | null>(null); // null = still asking the server
   const [draft, setDraft] = useState("");
   const [reviewer, setReviewer] = useState("coordinator");
   const [queue, setQueue] = useState<ReviewItem[] | null>(null);
@@ -19,33 +19,49 @@ export default function Admin() {
   /** Ask the AI review assistant (Gemini vision, or rules offline) for a second opinion on one item. */
   const assist = async (id: number) => {
     setAdvice((a) => ({ ...a, [id]: "loading" }));
-    try { const r = await api.assist(id, token); setAdvice((a) => ({ ...a, [id]: r })); }
+    try { const r = await api.assist(id); setAdvice((a) => ({ ...a, [id]: r })); }
     catch (e) { setError((e as Error).message); setAdvice((a) => { const { [id]: _, ...rest } = a; return rest; }); }
   };
 
   const load = useCallback(() => {
-    if (!token) return;
     setError("");
-    api.reviewQueue(token).then(setQueue).catch((e: Error) => {
-      setError(e.message);
-      if (e.message.startsWith("401")) { sessionStorage.removeItem("adminToken"); setToken(""); }
+    api.reviewQueue().then((q) => { setQueue(q); setSignedIn(true); }).catch((e: Error) => {
+      setSignedIn(false);
+      if (!e.message.startsWith("401")) setError(e.message); // 401 only means "not signed in yet"
     });
-  }, [token]);
+  }, []);
 
   useEffect(load, [load]);
 
   /** Approve or reject one action, then reload the queue. */
   const decide = async (id: number, decision: "approve" | "reject") => {
-    try { await api.review(id, decision, reviewer, token); load(); } catch (e) { setError((e as Error).message); }
+    try { await api.review(id, decision, reviewer); load(); } catch (e) { setError((e as Error).message); }
   };
 
-  if (!token) {
+  /** Swap the token for a session cookie; the token itself is not kept in the browser. */
+  const signIn = async (e: FormEvent) => {
+    e.preventDefault();
+    try { await api.adminLogin(draft); setDraft(""); load(); } catch (err) { setError((err as Error).message); }
+  };
+
+  /** End the session on this browser. */
+  const signOut = async () => {
+    try { await api.adminLogout(); setQueue(null); setSignedIn(false); } catch (e) { setError((e as Error).message); }
+  };
+
+  if (signedIn === null) return <div className="card" aria-busy="true"><div className="skel h" /><div className="skel" /></div>;
+  if (!signedIn) {
     return (
-      <form className="card" onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem("adminToken", draft); setToken(draft); }}>
-        <h2>Admin review</h2>
-        {error && <p className="error">{error}</p>}
-        <p><input type="password" placeholder="Admin token" value={draft} onChange={(e) => setDraft(e.target.value)} /></p>
-        <button className="btn" type="submit">Open review queue</button>
+      <form className="card" onSubmit={signIn}>
+        <h2>Staff sign-in</h2>
+        <p className="muted">For campus reviewers only.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <p><input type="password" autoComplete="current-password" required aria-label="Access token" placeholder="Access token"
+          value={draft} onChange={(e) => setDraft(e.target.value)} /></p>
+        <div className="row">
+          <button className="btn gold" type="submit">Sign in</button>
+          {error && <button className="btn ghost" type="button" onClick={load}>Try again</button>}
+        </div>
       </form>
     );
   }
@@ -57,6 +73,7 @@ export default function Admin() {
         <div className="row">
           <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} aria-label="Reviewer name" placeholder="Reviewer name" />
           <button className="btn ghost" onClick={load}>Refresh</button>
+          <button className="btn ghost" onClick={signOut}>Sign out</button>
         </div>
       </div>
       {error && <p className="error">{error}</p>}

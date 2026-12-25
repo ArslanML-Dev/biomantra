@@ -7,7 +7,6 @@ const STRINGS = {
   leaderboard: { en: "Leaderboard", hi: "लीडरबोर्ड" },
   map: { en: "Map", hi: "नक्शा" },
   about: { en: "About", hi: "जानकारी" },
-  admin: { en: "Admin", hi: "एडमिन" },
   tomorrow: { en: "Tomorrow · PM2.5, 24-hour average", hi: "कल · PM2.5, 24 घंटे का औसत" },
   now: { en: "Now", hi: "अभी" },
   takeAction: { en: "Take action", hi: "कदम उठाएँ" },

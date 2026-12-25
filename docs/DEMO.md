@@ -49,7 +49,7 @@ Rebuild it in PowerShell in `frontend`. The Android SDK and JDK 21 are already i
 | 0:40 | On the phone, open **Bio Mantra** → ⚙ (top right) → **Server URL**: type the PHONE APP address from the laptop screen (e.g. `http://192.168.1.19:8000`) → **Test connection** (✓) → **Save**. | "The app talks to the laptop over Wi-Fi." |
 | 0:55 | Phone: **Home** → pick a user → **Act** → **Planted a sapling** → **Take photo & submit** → photograph a plant → allow camera and location if asked. | "Live camera only, no gallery. The server checks time, location and duplicates, then YOLOv8 checks the photo." |
 | 1:15 | Show the result screen: the status (usually **needs review**), the reasons, and what the AI saw. | "When the AI isn't sure, a human decides." |
-| 1:25 | Laptop: open **http://localhost:5173/admin** → token `change-me` (or your `ADMIN_TOKEN`) → **Approve**. | "The coordinator approves it." |
+| 1:25 | Laptop: open **http://localhost:5173/admin** → token `change-me` (or your `ADMIN_TOKEN`) → **Sign in** → **Approve**. | "The coordinator approves it." |
 | 1:40 | Laptop: click **Leaderboard** → the institution now has **+4** points. | "The approved action counts straight away." |
 | 1:50 | Optional: phone → submit the **same photo again** → **rejected (duplicate)**. Then show **Map** and **About** (real metrics and limitations). | "Anti-fraud: the same picture can't score twice." |
 
