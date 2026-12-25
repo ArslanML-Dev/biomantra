@@ -138,16 +138,20 @@ function errorText(body: string): string {
   }
 }
 
-/** Fetch JSON from the API; throw an Error with the server's message on failure. */
+/** An answer from the server that says no; the message is written for people. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+/** Fetch JSON from the API; throw an ApiError with the server's message on failure. */
 async function request<T>(path: string, init?: RequestInit, base = apiUrl()): Promise<T> {
   let resp: Response;
   try {
     resp = await fetch(base + path, { ...init, signal: AbortSignal.timeout(60000) });
   } catch {
-    throw new Error(`Cannot reach the server at ${apiUrl()}. The free server may still be waking up: try again in a minute. ` +
-      "On the phone app, also check Settings → Server URL and that the laptop is on the same Wi-Fi.");
+    throw new Error("We can't reach the server. It sleeps when nobody is using it, so please try again in a minute.");
   }
-  if (!resp.ok) throw new Error(`${resp.status}: ${errorText(await resp.text())}`);
+  if (!resp.ok) throw new ApiError(errorText(await resp.text()), resp.status);
   return resp.json() as Promise<T>;
 }
 
@@ -162,10 +166,9 @@ function admin<T>(path: string, body?: unknown): Promise<T> {
 
 const WEATHER_FIELDS = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation";
 
-/** Fetch the weather from Open-Meteo on this device: free hosting shares one server IP, which Open-Meteo rate-limits. */
-async function deviceWeather(lat: number, lon: number): Promise<unknown> {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=${WEATHER_FIELDS}` +
-    "&past_days=3&forecast_days=2&timezone=GMT";
+/** Hourly data from Open-Meteo, fetched on this device: free hosting shares one server IP, which Open-Meteo rate-limits. */
+async function openMeteo(api: string, lat: number, lon: number, fields: string): Promise<unknown> {
+  const url = `https://${api}?latitude=${lat}&longitude=${lon}&hourly=${fields}&past_days=3&forecast_days=2&timezone=GMT`;
   const resp = await fetch(url, { signal: AbortSignal.timeout(20000) });
   if (!resp.ok) throw new Error(`Open-Meteo ${resp.status}`);
   return (await resp.json()).hourly;
@@ -204,14 +207,17 @@ function forecast(lang: Lang): Promise<Forecast> {
   return p;
 }
 
-/** Forecast using weather fetched on this device; if that fails, let the server fetch the weather itself. */
+/** Forecast using weather and PM2.5 fetched on this device; if that fails, let the server fetch the weather itself. */
 async function fetchForecast(lang: Lang): Promise<Forecast> {
   try {
     const { location } = await meta();
-    const weather = await deviceWeather(location.lat, location.lon);
+    const [weather, air] = await Promise.all([
+      openMeteo("api.open-meteo.com/v1/forecast", location.lat, location.lon, WEATHER_FIELDS),
+      openMeteo("air-quality-api.open-meteo.com/v1/air-quality", location.lat, location.lon, "pm2_5"),
+    ]);
     return await request<Forecast>("/forecast", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lat: location.lat, lon: location.lon, lang, weather }),
+      body: JSON.stringify({ lat: location.lat, lon: location.lon, lang, weather, air }),
     });
   } catch {
     return request<Forecast>(`/forecast?lang=${lang}`);

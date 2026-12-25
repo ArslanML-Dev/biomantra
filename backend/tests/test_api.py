@@ -175,6 +175,20 @@ def test_forecast_with_device_weather(client: TestClient, monkeypatch: pytest.Mo
     assert meta["location"] == {"lat": settings.LAT, "lon": settings.LON}
 
 
+def test_forecast_with_device_air(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With PM2.5 from the device too, the server never has to ask Open-Meteo; bad values are refused."""
+    from app import forecast
+    monkeypatch.setattr(forecast, "fetch_hourly", lambda *a, **k: pytest.fail("server must not fetch anything"))
+    monkeypatch.setattr(forecast, "_air_cache", {})
+    weather = device_weather()
+    air = {"time": weather["time"], "pm2_5": [90.0] * len(weather["time"])}
+    resp = client.post("/forecast", json={"weather": weather, "air": air})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["pm25_now"] == 90.0 and len(resp.json()["outlook"]) == 36 and forecast._air_cache == {}
+    for bad in ({**air, "pm2_5": [-1.0] * len(air["time"])}, {**air, "pm2_5": [1.0]}):
+        assert client.post("/forecast", json={"weather": weather, "air": bad}).status_code == 422
+
+
 def test_forecast_rejects_bad_device_weather(client: TestClient) -> None:
     """Out-of-range values, wrong lengths and gaps in time are refused with 422."""
     bad_rh = device_weather()
@@ -259,7 +273,7 @@ def test_get_forecast_older_than_6h_is_clear_503(client: TestClient, forecast_mo
     resp = client.get("/forecast")
     assert resp.status_code == 503
     detail = resp.json()["detail"]
-    assert "Open-Meteo" in detail and "6 hours" in detail and "try again" in detail
+    assert "air data" in detail and "try again" in detail
 
 
 def test_posted_forecast_is_not_served_by_get(client: TestClient, forecast_mod,
@@ -270,7 +284,7 @@ def test_posted_forecast_is_not_served_by_get(client: TestClient, forecast_mod,
     assert posted.status_code == 200 and posted.json()["stale"] is False
     assert forecast_mod._cache == {}
     resp = client.get("/forecast")
-    assert resp.status_code == 503 and "Open-Meteo" in resp.json()["detail"]
+    assert resp.status_code == 503 and "air data" in resp.json()["detail"]
 
 
 @pytest.mark.parametrize("lat, lon", [("nan", "nan"), ("inf", "77.4"), ("91", "77.4")])

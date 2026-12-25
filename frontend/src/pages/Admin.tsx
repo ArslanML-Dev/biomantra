@@ -1,6 +1,6 @@
 // Staff review: sign in once (the server keeps you signed in with a cookie), then approve/reject the queue.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, uploadUrl, type ReviewAdvice, type ReviewItem } from "../api";
+import { api, ApiError, uploadUrl, type ReviewAdvice, type ReviewItem } from "../api";
 
 // COCO classes the AI check uses for each action type (highlighted in the detection list).
 const LITTER = ["bottle", "cup", "bowl", "wine glass", "fork", "knife", "spoon"];
@@ -27,7 +27,7 @@ export default function Admin() {
     setError("");
     api.reviewQueue().then((q) => { setQueue(q); setSignedIn(true); }).catch((e: Error) => {
       setSignedIn(false);
-      if (!e.message.startsWith("401")) setError(e.message); // 401 only means "not signed in yet"
+      if (!(e instanceof ApiError && e.status === 401)) setError(e.message); // 401 only means "not signed in yet"
     });
   }, []);
 
