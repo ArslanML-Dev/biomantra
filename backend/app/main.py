@@ -5,20 +5,19 @@ import json
 import logging
 import math
 import os
-import secrets
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, AsyncIterator, Literal
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Path as PathParam, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Path as PathParam, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import genai, scoring, security, verify
+from app import accounts, genai, scoring, security, staff, verify
 from app.config import settings
 from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
@@ -71,7 +70,7 @@ async def headers(request: Request, call_next):  # noqa: ANN001, ANN201 (Starlet
         response.headers.setdefault(key, value)
     if request.method == "GET" and response.status_code == 200 and request.url.path.startswith(CACHEABLE):
         response.headers["Cache-Control"] = "public, max-age=30"
-    if request.url.path.startswith("/admin"):
+    if request.url.path.startswith(("/admin", "/auth", "/me")) and request.url.path != "/meta":
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -90,7 +89,6 @@ class ReviewDecision(BaseModel):
     """Body of POST /admin/review/{id}."""
 
     decision: Literal["approve", "reject"]
-    reviewer: str = Field(min_length=1, max_length=60)
 
 
 # allowed range per Open-Meteo weather field (units as the API returns them: °C, %, km/h, degrees, mm)
@@ -207,16 +205,10 @@ class AskRequest(BaseModel):
     history: list[genai.ChatTurn] = Field(default_factory=list, max_length=12)
 
 
-def client_ip(request: Request) -> str:
-    """Caller IP for rate limiting (Render puts the real one first in X-Forwarded-For)."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
-
-
 @app.post("/ai/brief")
 def ai_brief(body: BriefRequest, request: Request) -> dict:
     """Gemini-written daily brief grounded on the forecast (template brief if Gemini is unavailable)."""
-    if not genai.allow(client_ip(request), "brief", limit=30):
+    if not genai.allow(security.client_ip(request), "brief", limit=30):
         raise HTTPException(429, "Too many requests. Please wait a few minutes.")
     return genai.generate_brief(body.facts, body.lang)
 
@@ -224,20 +216,17 @@ def ai_brief(body: BriefRequest, request: Request) -> dict:
 @app.post("/ai/ask")
 def ai_ask(body: AskRequest, request: Request) -> dict:
     """Answer a question about air quality, eco-actions or the app (offline FAQ if Gemini is unavailable)."""
-    if not genai.allow(client_ip(request), "ask", limit=20):
+    if not genai.allow(security.client_ip(request), "ask", limit=20):
         raise HTTPException(429, "You have asked a lot of questions. Please wait a few minutes.")
     return genai.answer(body.question.strip(), body.facts, body.history, body.lang)
 
 
 @app.get("/meta")
 def meta() -> dict:
-    """Users and institutions for the user picker, plus model metrics for the About page."""
+    """Departments for the sign-up form, plus model metrics for the About page."""
     with get_conn() as conn:
-        users = conn.execute("""SELECT u.id, u.name, u.institution_id, i.name AS institution
-                                FROM users u JOIN institutions i ON i.id = u.institution_id
-                                ORDER BY u.id""").fetchall()
         institutions = conn.execute("SELECT id, name FROM institutions ORDER BY id").fetchall()
-    return {"users": [dict(r) for r in users], "institutions": [dict(r) for r in institutions],
+    return {"institutions": [dict(r) for r in institutions],
             "model_metrics": load_model()[2], "location": {"lat": settings.LAT, "lon": settings.LON}}
 
 
@@ -250,9 +239,9 @@ def parse_client_time(value: str) -> datetime:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-async def read_image(upload: UploadFile) -> Image.Image:
+def read_image(upload: UploadFile) -> Image.Image:
     """Read an uploaded file as an upright RGB image, or fail with 400 (not an image) / 413 (too big)."""
-    data = await upload.read(MAX_UPLOAD_BYTES + 1)
+    data = upload.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"photo is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
     try:
@@ -298,46 +287,65 @@ def photo_file(name: str = PathParam(pattern=r"^[0-9a-f]{32}\.jpg$")) -> Respons
 @app.get("/challenge")
 def challenge(request: Request) -> dict:
     """A fresh proof-of-work puzzle; the app solves it before each upload (cheap for people, costly for bots)."""
-    if not security.allow(client_ip(request), "challenge", limit=60):
+    if not security.allow(security.client_ip(request), "challenge", limit=60):
         raise HTTPException(429, "Too many requests. Please wait a few minutes.")
     return security.issue_challenge()
 
 
-ACTIONS_PER_IP_HOUR = 30
+ACTIONS_PER_IP_HOUR = 200  # a whole campus can share one address; each person has their own limit
 ACTIONS_PER_USER_HOUR = 12
 
 
+def open_report(report_id: int) -> Any:
+    """The report a clean-up photo is for, or 409 if it is not waiting any more."""
+    with get_conn() as conn:
+        spot = conn.execute("""SELECT h.id, h.lat, h.lon, a.photo_path FROM hotspots h JOIN actions a ON a.id = h.action_id
+                               WHERE h.id = ? AND h.cleaned_action_id IS NULL AND h.removed_at IS NULL""",
+                            (report_id,)).fetchone()
+    if spot is None:
+        raise HTTPException(409, "This report is already closed.")
+    return spot
+
+
 @app.post("/actions")
-async def create_action(request: Request, user_id: int = Form(...), action_type: str = Form(...),
-                        lat: float = Form(..., ge=-90, le=90, allow_inf_nan=False),
-                        lon: float = Form(..., ge=-180, le=180, allow_inf_nan=False),
-                        client_time: str = Form(..., max_length=40), photo: UploadFile = File(...),
-                        before_photo: UploadFile | None = File(None),
-                        pow_challenge: str | None = Form(None, max_length=120),
-                        pow_nonce: str | None = Form(None, max_length=20)) -> dict:
-    """Verify an eco-action photo (rate limit, bot check, fraud gate, then YOLO) and store the result."""
-    if not security.allow(client_ip(request), "actions", ACTIONS_PER_IP_HOUR, 3600) or \
+def create_action(request: Request, user: dict = Depends(accounts.current_user),
+                  action_type: str = Form(...),
+                  lat: float = Form(..., ge=-90, le=90, allow_inf_nan=False),
+                  lon: float = Form(..., ge=-180, le=180, allow_inf_nan=False),
+                  client_time: str = Form(..., max_length=40), photo: UploadFile = File(...),
+                  before_photo: UploadFile | None = File(None),
+                  place: str = Form("", max_length=60), report_id: int | None = Form(None),
+                  pow_challenge: str | None = Form(None, max_length=120),
+                  pow_nonce: str | None = Form(None, max_length=20)) -> dict:
+    """Verify a photo (rate limit, bot check, fraud gate, then YOLO) and store the result.
+
+    A clean-up of a known report (report_id) is compared with that report's own photo.
+    """
+    user_id = user["id"]
+    if not security.allow(security.client_ip(request), "actions", ACTIONS_PER_IP_HOUR, 3600) or \
             not security.allow(f"user:{user_id}", "actions", ACTIONS_PER_USER_HOUR, 3600):
         raise HTTPException(429, "Too many uploads in the last hour. Please try again later.")
     if security.POW_REQUIRED and (problem := security.check_pow(pow_challenge, pow_nonce)):
         raise HTTPException(400, problem)
     if action_type not in ACTION_TYPES:
         raise HTTPException(400, f"action_type must be one of {sorted(ACTION_TYPES)}")
-    if action_type == "cleanup" and before_photo is None:
+    spot = open_report(report_id) if action_type == "cleanup" and report_id is not None else None
+    if action_type == "cleanup" and before_photo is None and spot is None:
         raise HTTPException(400, "cleanup needs a before_photo")
-    image = await read_image(photo)
-    before_image = await read_image(before_photo) if action_type == "cleanup" else None
+    image = read_image(photo)
+    before_image = None
+    if action_type == "cleanup":
+        before_image = read_image(before_photo) if spot is None else Image.open(io.BytesIO(load_photo(spot["photo_path"])))
     server_now = datetime.now(timezone.utc)
     phash = verify.compute_phash(image)
 
     with get_conn() as conn:
-        if not conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
-            raise HTTPException(404, "unknown user_id")
         stored = [r[0] for r in conn.execute("SELECT phash FROM actions").fetchall()]
         reasons = [r for r in (
             verify.check_clock(parse_client_time(client_time), server_now, settings.MAX_CLOCK_SKEW_MIN),
             verify.check_geofence(lat, lon, settings.LAT, settings.LON, settings.GEOFENCE_RADIUS_KM),
             verify.check_duplicate(phash, stored, settings.PHASH_MAX_DISTANCE),
+            verify.check_near(lat, lon, spot["lat"], spot["lon"], scoring.HOTSPOT_CLOSE_KM) if spot else None,
         ) if r]
 
         detections: list[dict] = []
@@ -352,12 +360,13 @@ async def create_action(request: Request, user_id: int = Form(...), action_type:
 
         action_id = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, before_photo_path, lat, lon,
-              client_time, server_time, phash, status, reasons, confidence, detections, model_version)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", (
+              client_time, server_time, phash, status, reasons, confidence, detections, model_version, place, hotspot_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", (
             user_id, action_type, save_image(conn, image),
-            save_image(conn, before_image) if before_image else None, lat, lon, client_time,
+            spot["photo_path"] if spot else save_image(conn, before_image) if before_image else None, lat, lon, client_time,
             server_now.isoformat(timespec="seconds"), phash, status, json.dumps(reasons),
-            confidence, json.dumps(detections), verify.MODEL_VERSION)).fetchone()[0]
+            confidence, json.dumps(detections), verify.MODEL_VERSION, " ".join(place.split()) or None,
+            spot["id"] if spot else None)).fetchone()[0]
         points = scoring.apply_approval(conn, action_id) if status == "approved" else 0
     if status == "approved" and action_type == "sapling":
         reasons.append(scoring.SAPLING_NOTE)
@@ -373,13 +382,9 @@ def get_leaderboard(scope: Literal["users", "institutions"] = "institutions") ->
 
 
 def hotspot_rows() -> list[dict]:
-    """Every dumping hotspot with its report photo; open = not yet cleaned up."""
+    """Every dumping report with its steps and photos; open = not yet proven clean."""
     with get_conn() as conn:
-        rows = conn.execute("""SELECT h.*, a.photo_path FROM hotspots h
-                               LEFT JOIN actions a ON a.id = h.action_id ORDER BY h.id""").fetchall()
-    return [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "created_at": r["created_at"],
-             "open": r["cleaned_action_id"] is None, "cleaned_at": r["cleaned_at"],
-             "photo_url": f"/uploads/{r['photo_path']}" if r["photo_path"] else None} for r in rows]
+        return scoring.report_rows(conn)
 
 
 @app.get("/hotspots")
@@ -397,28 +402,38 @@ def hotspots_geojson() -> dict:
             "license": "CC BY 4.0, Bio Mantra community data (verified reports)"}
 
 
+CSV_FIELDS = ["id", "place", "lat", "lon", "created_at", "assigned_to", "assigned_at", "fixed_at", "open", "cleaned_at",
+              "photo_url", "proof_url"]
+
+
+def sheet_safe(value: Any) -> Any:
+    """Stop typed text such as =HYPERLINK(...) from running as a formula in a spreadsheet."""
+    return f"'{value}" if isinstance(value, str) and value[:1] in ("=", "+", "-", "@") else value
+
+
 @app.get("/open-data/hotspots.csv")
 def hotspots_csv() -> Response:
     """Hotspots as a CSV file for spreadsheets."""
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=["id", "lat", "lon", "created_at", "open", "cleaned_at", "photo_url"])
+    writer = csv.DictWriter(out, fieldnames=CSV_FIELDS, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(hotspot_rows())
+    writer.writerows({k: sheet_safe(v) for k, v in row.items()} for row in hotspot_rows())
     return Response(out.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": "attachment; filename=biomantra_hotspots.csv"})
 
 
-@app.get("/users/{user_id}/actions")
-def user_actions(user_id: int, limit: int = Query(30, ge=1, le=100)) -> list[dict]:
-    """A user's own recent submissions with status, reasons and points (newest first)."""
+@app.get("/me/actions")
+def my_actions(user: dict = Depends(accounts.current_user), limit: int = Query(30, ge=1, le=100)) -> list[dict]:
+    """The signed-in person's own recent photos with status, reasons and points (newest first)."""
     with get_conn() as conn:
-        if not conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
-            raise HTTPException(404, "unknown user_id")
-        rows = conn.execute("""SELECT id, action_type, status, points, confidence, reasons, server_time,
-                                      photo_path FROM actions WHERE user_id = ? ORDER BY id DESC LIMIT ?""",
-                            (user_id, limit)).fetchall()
+        rows = conn.execute("""SELECT a.id, a.action_type, a.status, a.points, a.confidence, a.reasons, a.server_time,
+                                      a.photo_path, a.place, h.id AS report_id
+                               FROM actions a LEFT JOIN hotspots h ON h.action_id = a.id AND h.removed_at IS NULL
+                               WHERE a.user_id = ? ORDER BY a.id DESC LIMIT ?""",
+                            (user["id"], limit)).fetchall()
     return [{"id": r["id"], "action_type": r["action_type"], "status": r["status"], "points": r["points"],
              "confidence": r["confidence"], "reasons": json.loads(r["reasons"]), "server_time": r["server_time"],
+             "place": r["place"], "report_id": r["report_id"],
              "photo_url": f"/uploads/{r['photo_path']}"} for r in rows]
 
 
@@ -432,7 +447,7 @@ class ExplainEnvRequest(BaseModel):
 @app.post("/ai/explain-env")
 def ai_explain_env(body: ExplainEnvRequest, request: Request) -> dict:
     """Plain-language explanation of all pollutants, UV and heat (Gemini, or rules offline)."""
-    if not security.allow(client_ip(request), "explain", limit=20):
+    if not security.allow(security.client_ip(request), "explain", limit=20):
         raise HTTPException(429, "Too many requests. Please wait a few minutes.")
     return genai.explain_env(body.facts, body.lang)
 
@@ -440,7 +455,7 @@ def ai_explain_env(body: ExplainEnvRequest, request: Request) -> dict:
 @app.get("/ai/digest")
 def ai_digest(request: Request, lang: Literal["en", "hi"] = "en") -> dict:
     """Weekly campus digest written from /stats (Gemini, cached per day; template offline)."""
-    if not security.allow(client_ip(request), "digest", limit=30):
+    if not security.allow(security.client_ip(request), "digest", limit=30):
         raise HTTPException(429, "Too many requests. Please wait a few minutes.")
     now = datetime.now(timezone.utc)
     with get_conn() as conn:
@@ -457,58 +472,7 @@ def stats() -> dict:
         return scoring.impact_stats(conn, datetime.now(timezone.utc))
 
 
-ADMIN_MAX_FAILURES = 5
-ADMIN_LOCK_S = 15 * 60
-
-
-ADMIN_COOKIE = "biomantra_admin"
-
-
-def check_admin_token(token: str | None, request: Request) -> None:
-    """Reject the request unless the token matches ADMIN_TOKEN; lock an IP out after 5 wrong tries."""
-    if os.getenv("RENDER") and settings.ADMIN_TOKEN == "change-me":
-        raise HTTPException(503, "Admin is off until ADMIN_TOKEN is set on the server.")
-    ip = client_ip(request)
-    if security.recent_count(ip, "admin_fail", ADMIN_LOCK_S) >= ADMIN_MAX_FAILURES:
-        raise HTTPException(429, "Too many wrong admin tokens. Try again in 15 minutes.")
-    if not token or not secrets.compare_digest(token.encode(), settings.ADMIN_TOKEN.encode()):
-        security.allow(ip, "admin_fail", limit=10_000, window_s=ADMIN_LOCK_S)  # records one failure
-        raise HTTPException(401, "invalid admin token")
-
-
-def require_admin(request: Request, x_admin_token: str | None = Header(None)) -> None:
-    """Allow a signed-in reviewer (session cookie) or a script that sends X-Admin-Token."""
-    if x_admin_token is not None:
-        check_admin_token(x_admin_token, request)
-    elif not security.valid_admin_session(request.cookies.get(ADMIN_COOKIE), settings.ADMIN_TOKEN):
-        raise HTTPException(401, "Please sign in.")
-
-
-class AdminLogin(BaseModel):
-    """Body of POST /admin/login."""
-
-    token: str = Field(min_length=1, max_length=200)
-
-
-@app.post("/admin/login")
-def admin_login(body: AdminLogin, request: Request, response: Response) -> dict:
-    """Swap the admin token for an 8-hour cookie that page scripts cannot read."""
-    check_admin_token(body.token, request)
-    # The website calls this through its own address (/api/admin/...), so the cookie is first-party.
-    response.set_cookie(ADMIN_COOKIE, security.new_admin_session(settings.ADMIN_TOKEN),
-                        max_age=security.ADMIN_SESSION_S, path="/", httponly=True, samesite="strict",
-                        secure=bool(os.getenv("RENDER")))
-    return {"ok": True}
-
-
-@app.post("/admin/logout")
-def admin_logout(response: Response) -> dict:
-    """Remove the reviewer's cookie."""
-    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, samesite="strict", secure=bool(os.getenv("RENDER")))
-    return {"ok": True}
-
-
-@app.get("/admin/review", dependencies=[Depends(require_admin)])
+@app.get("/admin/review", dependencies=[Depends(staff.require_staff)])
 def review_queue() -> list[dict]:
     """Actions waiting for a human reviewer, with photo URLs and detections."""
     with get_conn() as conn:
@@ -518,13 +482,14 @@ def review_queue() -> list[dict]:
     return [{"id": r["id"], "user_id": r["user_id"], "user_name": r["user_name"],
              "action_type": r["action_type"], "confidence": r["confidence"],
              "server_time": r["server_time"], "lat": r["lat"], "lon": r["lon"],
+             "place": r["place"], "report_id": r["hotspot_id"],
              "photo_url": f"/uploads/{r['photo_path']}",
              "before_photo_url": f"/uploads/{r['before_photo_path']}" if r["before_photo_path"] else None,
              "detections": json.loads(r["detections"] or "[]"),
              "reasons": json.loads(r["reasons"])} for r in rows]
 
 
-@app.post("/admin/review/{action_id}/assist", dependencies=[Depends(require_admin)])
+@app.post("/admin/review/{action_id}/assist", dependencies=[Depends(staff.require_staff)])
 def review_assist(action_id: int) -> dict:
     """AI second opinion (Gemini vision, or rules offline) on one action waiting for review."""
     with get_conn() as conn:
@@ -536,20 +501,26 @@ def review_assist(action_id: int) -> dict:
                                load_photo(row["photo_path"]), before)
 
 
-@app.post("/admin/review/{action_id}", dependencies=[Depends(require_admin)])
-def review_action(action_id: int, body: ReviewDecision) -> dict:
+@app.post("/admin/review/{action_id}")
+def review_action(action_id: int, body: ReviewDecision, actor: dict = Depends(staff.require_staff)) -> dict:
     """Approve (points given now) or reject an action that needs review."""
     with get_conn() as conn:
-        row = conn.execute("SELECT status FROM actions WHERE id = ?", (action_id,)).fetchone()
+        row = conn.execute("SELECT status, user_id FROM actions WHERE id = ?", (action_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "action not found")
+        if row["user_id"] == actor["id"]:
+            raise HTTPException(403, "Someone else has to check your own photo.")
         if row["status"] != "needs_review":
             raise HTTPException(409, f"action is already {row['status']}")
         status = "approved" if body.decision == "approve" else "rejected"
         changed = conn.execute("""UPDATE actions SET status = ?, reviewed_by = ?, reviewed_at = ?
                                   WHERE id = ? AND status = 'needs_review'""",
-                               (status, body.reviewer, scoring.now_iso(), action_id)).rowcount
+                               (status, actor["name"], scoring.now_iso(), action_id)).rowcount
         if not changed:  # another reviewer decided in the same moment
             raise HTTPException(409, "action was just reviewed by someone else")
         points = scoring.apply_approval(conn, action_id) if status == "approved" else 0
     return {"id": action_id, "status": status, "points": points}
+
+
+app.include_router(accounts.router)
+app.include_router(staff.router)

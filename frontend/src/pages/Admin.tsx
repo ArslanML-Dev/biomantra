@@ -1,6 +1,9 @@
-// Staff review: sign in once (the server keeps you signed in with a cookie), then approve/reject the queue.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, uploadUrl, type ReviewAdvice, type ReviewItem } from "../api";
+// Staff page: photos to check, reports to follow until they are fixed, and (for admins) who is staff.
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { dayMonth } from "../air";
+import { api, ApiError, uploadUrl, type Hotspot, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
+import { placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
 
 // COCO classes the AI check uses for each action type (highlighted in the detection list).
 const LITTER = ["bottle", "cup", "bowl", "wine glass", "fork", "knife", "spoon"];
@@ -8,107 +11,198 @@ const KEY_CLASSES: Record<string, string[]> = {
   sapling: ["potted plant"], segregated_bin: LITTER, cleanup: LITTER, dumping_report: LITTER,
 };
 
-export default function Admin() {
-  const [signedIn, setSignedIn] = useState<boolean | null>(null); // null = still asking the server
-  const [draft, setDraft] = useState("");
-  const [reviewer, setReviewer] = useState("coordinator");
-  const [queue, setQueue] = useState<ReviewItem[] | null>(null);
+const TYPES: Record<string, string> = { sapling: "Sapling", segregated_bin: "Sorted waste", cleanup: "Clean-up", dumping_report: "Dumped waste" };
+
+/** Loads a list and reloads it after each change; shows the server's message when something is refused. */
+function useList<T>(load: () => Promise<T[]>): { list: T[] | null; error: string; act: (job: Promise<unknown>) => void } {
+  const [list, setList] = useState<T[] | null>(null);
   const [error, setError] = useState("");
-  const [advice, setAdvice] = useState<Record<number, ReviewAdvice | "loading">>({});
+  const reload = useCallback(() => load().then(setList), [load]);
+  const fail = (e: Error) => setError(e.message);
+  useEffect(() => { reload().catch(fail); }, [reload]);
+  const act = (job: Promise<unknown>) => { setError(""); job.then(reload).catch(fail); };
+  return { list, error, act };
+}
 
-  /** Ask the AI review assistant (Gemini vision, or rules offline) for a second opinion on one item. */
-  const assist = async (id: number) => {
-    setAdvice((a) => ({ ...a, [id]: "loading" }));
-    try { const r = await api.assist(id); setAdvice((a) => ({ ...a, [id]: r })); }
-    catch (e) { setError((e as Error).message); setAdvice((a) => { const { [id]: _, ...rest } = a; return rest; }); }
+/** What every list shows while loading, when empty and after an error. */
+function ListState({ error, list, empty }: { error: string; list: unknown[] | null; empty: string }): ReactNode {
+  if (error) return <p className="bad" role="alert">{error}</p>;
+  if (!list) return <div className="skel" aria-busy="true" />;
+  return list.length ? null : <p>{empty}</p>;
+}
+
+/** One photo the model was not sure about. */
+function ReviewCard({ item, onDecide }: { item: ReviewItem; onDecide: (decision: "approve" | "reject") => void }) {
+  const [advice, setAdvice] = useState<ReviewAdvice | "loading" | null>(null);
+  const [error, setError] = useState("");
+  /** Ask the AI review assistant (Gemini vision, or rules offline) for a second opinion. */
+  const assist = () => {
+    setAdvice("loading");
+    api.assist(item.id).then(setAdvice).catch((e: Error) => { setError(e.message); setAdvice(null); });
   };
+  return (
+    <div className="item">
+      <div className="spread"><h3>{TYPES[item.action_type]}</h3><span className="note">{item.user_name}</span></div>
+      {item.before_photo_url && <figure><img className="photo" src={uploadUrl(item.before_photo_url)} alt="Before" /><figcaption>Before</figcaption></figure>}
+      <figure><img className="photo" src={uploadUrl(item.photo_url)} alt="Photo to check" />{item.before_photo_url && <figcaption>After</figcaption>}</figure>
+      {item.place && <p>{item.place}</p>}
+      <p className="note">Model confidence {item.confidence?.toFixed(2)}, {new Date(item.server_time).toLocaleString()}</p>
+      <ul className="tags">
+        {item.detections.map((d, i) => <li key={i} className={KEY_CLASSES[item.action_type]?.includes(d.name) ? "key" : ""}>{d.name} {d.conf.toFixed(2)}</li>)}
+      </ul>
+      {advice === "loading" && <p className="assist">Looking at the photo…</p>}
+      {advice && advice !== "loading" && (
+        <div className="assist">
+          Suggests <b>{advice.suggestion}</b> ({advice.confidence} confidence, {advice.source === "gemini" ? "Gemini" : "simple rules"}): {advice.reason}
+          {advice.red_flags.length > 0 && <div>Watch out for: {advice.red_flags.join(", ")}</div>}
+        </div>
+      )}
+      {error && <p className="bad" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn" onClick={() => onDecide("approve")}>Approve</button>
+        <button className="btn quiet" onClick={() => onDecide("reject")}>Reject</button>
+        {!advice && <button className="plain" onClick={assist}>Second opinion</button>}
+      </div>
+    </div>
+  );
+}
 
+function Photos() {
+  const { list, error, act } = useList(api.reviewQueue);
+  return (
+    <>
+      <ListState error={error} list={list} empty="Nothing is waiting to be checked." />
+      <div className="reviewgrid">{list?.map((item) => <ReviewCard key={item.id} item={item} onDecide={(d) => act(api.review(item.id, d))} />)}</div>
+    </>
+  );
+}
+
+/** One report with the next step to take. */
+function ReportCard({ spot, onMove }: { spot: Hotspot; onMove: (change: ReportStep) => void }) {
+  const assign = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const field = new FormData(e.currentTarget);
+    onMove({ step: "assign", team: String(field.get("team")), days: Number(field.get("days")), place: String(field.get("place")) });
+  };
+  const late = spot.open && !spot.fixed_at && spot.due_at && new Date(spot.due_at) < new Date();
+  return (
+    <div className="item">
+      <div className="spread"><h3>{placeName(spot, "en")}</h3><span className={spot.open ? "bad" : "good"}>{late ? "Late" : stepText(spot, "en")}</span></div>
+      <StepBar done={stepOf(spot)} />
+      {spot.photo_url && <img className="photo" src={uploadUrl(spot.photo_url)} alt="Reported waste" loading="lazy" />}
+      <p className="note">Reported {dayMonth(spot.created_at, "en")}{spot.assigned_to && `. ${spot.assigned_to}${spot.due_at ? `, due ${dayMonth(spot.due_at, "en")}` : ""}`}</p>
+      {spot.typed_place && <p className="note">The sender wrote: {spot.typed_place}</p>}
+      {spot.open && !spot.fixed_at && (
+        <form onSubmit={assign} key={spot.assigned_at}>
+          <label>Public place name<input name="place" maxLength={60} defaultValue={spot.place ?? spot.typed_place ?? ""} /></label>
+          <div className="pairform">
+            <label>Who will clean it<input name="team" required maxLength={60} defaultValue={spot.assigned_to ?? ""} /></label>
+            <label>Days<input name="days" type="number" required min={1} max={60} defaultValue={3} /></label>
+          </div>
+          <div className="row">
+            <button className={spot.assigned_to ? "btn quiet" : "btn"}>{spot.assigned_to ? "Change" : "Assign"}</button>
+            {spot.assigned_to && <button type="button" className="btn" onClick={() => onMove({ step: "fixed" })}>Mark as fixed</button>}
+          </div>
+        </form>
+      )}
+      {spot.open && spot.fixed_at && <p>Fixed. It closes when someone sends a proof photo from the spot.</p>}
+      <div className="row">
+        {spot.open && spot.fixed_at && <Link className="btn" to={`/act?report=${spot.id}`}>Send proof photo</Link>}
+        {(!spot.open || spot.fixed_at) && <button className="plain" onClick={() => onMove({ step: "reopen" })}>Reopen</button>}
+        <button className="plain" onClick={() => window.confirm("Take this report down? Its points are removed too.") && onMove({ step: "remove" })}>Take down</button>
+      </div>
+    </div>
+  );
+}
+
+function StaffReports() {
+  const { list, error, act } = useList(api.staffReports);
+  const sorted = [...(list ?? [])].sort((a, b) => stepOf(a) - stepOf(b) || a.id - b.id);
+  return (
+    <>
+      <ListState error={error} list={list} empty="No reports yet." />
+      <div className="reviewgrid">{sorted.map((s) => <ReportCard key={s.id} spot={s} onMove={(change) => act(api.moveReport(s.id, change))} />)}</div>
+    </>
+  );
+}
+
+function People() {
+  const { list, error, act } = useList(api.people);
+  const [code, setCode] = useState<{ id: number; code: string } | null>(null);
+  const newCode = (p: User) => act(api.changePerson(p.id, { new_code: true }).then((r) => r.recovery_code && setCode({ id: p.id, code: r.recovery_code })));
+  return (
+    <>
+      <p className="note">Staff can check photos and move reports. Admins can also change this list.</p>
+      <ListState error={error} list={list} empty="Nobody has an account yet." />
+      <div className="tablewrap">
+        <table>
+          <tbody>
+            {list?.map((p) => (
+              <tr key={p.id}>
+                <td><strong>{p.name}</strong><br /><span className="note">{p.username}, {p.institution}</span></td>
+                <td><select aria-label={`Role of ${p.username}`} value={p.role} onChange={(e) => act(api.changePerson(p.id, { role: e.target.value as Role }))}>
+                  <option value="member">Member</option><option value="staff">Staff</option><option value="admin">Admin</option></select></td>
+                <td>{code?.id === p.id ? <strong>{code.code}</strong> : <button className="plain" onClick={() => newCode(p)}>New recovery code</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+const TABS = { photos: "Photos to check", reports: "Reports", people: "People" } as const;
+
+export default function Admin() {
+  const [me, setMe] = useState<{ name: string; role: Role } | null | undefined>(undefined); // undefined = still asking
+  const [tab, setTab] = useState<keyof typeof TABS>("photos");
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
   const load = useCallback(() => {
-    setError("");
-    api.reviewQueue().then((q) => { setQueue(q); setSignedIn(true); }).catch((e: Error) => {
-      setSignedIn(false);
-      if (!(e instanceof ApiError && e.status === 401)) setError(e.message); // 401 only means "not signed in yet"
+    api.whoami().then(setMe).catch((e: Error) => {
+      setMe(null);
+      if (!(e instanceof ApiError && [401, 403].includes(e.status))) setError(e.message); // these only mean "not staff yet"
     });
   }, []);
-
   useEffect(load, [load]);
 
-  /** Approve or reject one action, then reload the queue. */
-  const decide = async (id: number, decision: "approve" | "reject") => {
-    try { await api.review(id, decision, reviewer); load(); } catch (e) { setError((e as Error).message); }
-  };
-
-  /** Swap the token for a session cookie; the token itself is not kept in the browser. */
+  /** Swap the owner's token for a session cookie; the token itself is not kept in the browser. */
   const signIn = async (e: FormEvent) => {
     e.preventDefault();
+    setError("");
     try { await api.adminLogin(draft); setDraft(""); load(); } catch (err) { setError((err as Error).message); }
   };
 
-  /** End the session on this browser. */
-  const signOut = async () => {
-    try { await api.adminLogout(); setQueue(null); setSignedIn(false); } catch (e) { setError((e as Error).message); }
-  };
-
-  if (signedIn === null) return <div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div>;
-  if (!signedIn) {
+  if (me === undefined) return <div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div>;
+  if (!me) {
     return (
-      <form className="page narrow" onSubmit={signIn}>
-        <h1>Staff sign-in</h1>
-        <p className="note">For campus reviewers only.</p>
+      <form className="page narrow" onSubmit={(e) => void signIn(e)}>
+        <h1>Campus staff</h1>
+        <p>Staff use their normal account. An admin has to give it staff access first.</p>
+        <div className="row"><Link className="btn" to="/account">Go to your account</Link></div>
+        <label>Owner access token
+          <input type="password" autoComplete="off" required value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
         {error && <p className="bad" role="alert">{error}</p>}
-        <p><input type="password" autoComplete="current-password" required aria-label="Access token" placeholder="Access token"
-          value={draft} onChange={(e) => setDraft(e.target.value)} /></p>
-        <div className="row">
-          <button className="btn" type="submit">Sign in</button>
-          {error && <button className="btn quiet" type="button" onClick={load}>Try again</button>}
-        </div>
+        <div className="row"><button className="btn quiet">Sign in as owner</button></div>
       </form>
     );
   }
-
   return (
     <div className="page">
       <div className="adminhead">
-        <h1>{queue?.length ?? "…"} waiting for a check</h1>
+        <h1>Campus staff</h1>
         <div className="row">
-          <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} aria-label="Reviewer name" placeholder="Reviewer name" />
-          <button className="btn quiet" onClick={load}>Refresh</button>
-          <button className="btn quiet" onClick={signOut}>Sign out</button>
+          <span>{me.name}</span>
+          {me.name === "Owner" && <button className="plain" onClick={() => void api.adminLogout().then(() => { setTab("photos"); load(); })}>Sign out</button>}
         </div>
       </div>
-      {error && <p className="bad">{error}</p>}
-      {queue?.length === 0 && <p className="note">Nothing waiting for review.</p>}
-      <div className="reviewgrid">
-        {queue?.map((item) => (
-          <div className="item" key={item.id}>
-            <div className="spread"><strong>#{item.id} {item.action_type}</strong><span className="note">{item.user_name}</span></div>
-            {item.before_photo_url && <><div className="note">Before</div><img className="photo" src={uploadUrl(item.before_photo_url)} alt="before" /></>}
-            {item.before_photo_url && <div className="note">After</div>}
-            <img className="photo" src={uploadUrl(item.photo_url)} alt="submitted" />
-            <p className="note">AI confidence <strong>{item.confidence?.toFixed(2)}</strong>, {new Date(item.server_time).toLocaleString()}</p>
-            <ul className="tags">
-              {item.detections.map((d, i) => (
-                <li key={i} className={KEY_CLASSES[item.action_type]?.includes(d.name) ? "key" : ""}>{d.name} {d.conf.toFixed(2)}</li>
-              ))}
-            </ul>
-            {advice[item.id] === "loading" && <div className="assist">Looking at the photo…</div>}
-            {advice[item.id] && advice[item.id] !== "loading" && (() => {
-              const a = advice[item.id] as ReviewAdvice;
-              return (
-                <div className="assist">
-                  AI suggests <b>{a.suggestion}</b> ({a.confidence} confidence, {a.source === "gemini" ? "Gemini vision" : "offline rules"}): {a.reason}
-                  {a.red_flags.length > 0 && <div>Red flags: {a.red_flags.join(", ")}</div>}
-                </div>
-              );
-            })()}
-            <div className="row">
-              {!advice[item.id] && <button className="btn quiet" onClick={() => assist(item.id)}>AI second opinion</button>}
-              <button className="btn" onClick={() => decide(item.id, "approve")}>Approve</button>
-              <button className="btn quiet" onClick={() => decide(item.id, "reject")}>Reject</button>
-            </div>
-          </div>
+      <div className="tabs" role="group" aria-label="Staff work">
+        {(Object.keys(TABS) as (keyof typeof TABS)[]).filter((k) => k !== "people" || me.role === "admin").map((k) => (
+          <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{TABS[k]}</button>
         ))}
       </div>
+      <div className="staffbody">{tab === "photos" ? <Photos /> : tab === "reports" ? <StaffReports /> : <People />}</div>
     </div>
   );
 }

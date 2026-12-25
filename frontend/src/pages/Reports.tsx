@@ -5,7 +5,7 @@ import { dateTime, dayMonth } from "../air";
 import { api, openDataUrl, uploadUrl, type Hotspot, type Lang } from "../api";
 import { t } from "../i18n";
 import Stage from "../components/Stage";
-import { STEPS, StepBar, placeName, stepOf, stepText } from "../components/ReportSteps";
+import { STEPS, StepBar, placeName, stepNote, stepOf, stepText } from "../components/ReportSteps";
 import { useToast } from "../components/Toast";
 import { CloseIcon } from "../icons";
 
@@ -16,6 +16,7 @@ function reportText(h: Hotspot): string {
   return [
     `Dumped waste reported on Bio Mantra (#${h.id}). The photo, time and place were checked.`,
     `Reported: ${dateTime(h.created_at, "en")}.`,
+    h.place ? `Place: ${h.place}` : "",
     `Location: https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=18/${h.lat}/${h.lon}`,
     h.photo_url ? `Photo: ${uploadUrl(h.photo_url)}` : "",
     "Please arrange a clean-up. Burning waste here makes the air worse for everyone nearby.",
@@ -27,7 +28,6 @@ function Detail({ spot, lang }: { spot: Hotspot; lang: Lang }) {
   const hi = lang === "hi" ? 1 : 0;
   const toast = useToast();
   const done = stepOf(spot);
-  const when = [null, spot.created_at, null, null, spot.cleaned_at];
   const share = async () => {
     const text = reportText(spot);
     try {
@@ -38,14 +38,18 @@ function Detail({ spot, lang }: { spot: Hotspot; lang: Lang }) {
   return (
     <>
       <h2>{placeName(spot, lang)}</h2>
-      {spot.photo_url && <img className="photo" src={uploadUrl(spot.photo_url)} alt={hi ? "रिपोर्ट की फ़ोटो" : "Photo sent with the report"} />}
+      <div className={spot.proof_url ? "pair" : undefined}>
+        {spot.photo_url && <figure><img className="photo" src={uploadUrl(spot.photo_url)} alt={hi ? "रिपोर्ट की फ़ोटो" : "Photo sent with the report"} />{spot.proof_url && <figcaption>{hi ? "पहले" : "Before"}</figcaption>}</figure>}
+        {spot.proof_url && <figure><img className="photo" src={uploadUrl(spot.proof_url)} alt={hi ? "सफ़ाई के बाद की फ़ोटो" : "Photo after the clean-up"} /><figcaption>{hi ? "बाद में" : "After"}</figcaption></figure>}
+      </div>
       <ol className="steps">
         {STEPS.map((s, i) => (
-          <li key={s[0]} className={i < done ? "y" : ""}><strong>{s[hi]}</strong>{i < done ? (when[i] ? dateTime(when[i]!, lang) : "") : hi ? "बाकी है" : "Waiting"}</li>
+          <li key={s[0]} className={i < done ? "y" : ""}><strong>{s[hi]}</strong>{i < done ? stepNote(spot, i + 1, lang) : hi ? "बाकी है" : "Waiting"}</li>
         ))}
       </ol>
       <div className="row">
-        {spot.open && <button className="btn" onClick={() => void share()}>{hi ? "नगर निगम को भेजें" : "Send to the city office"}</button>}
+        {spot.open && <Link className="btn" to={`/act?report=${spot.id}`}>{hi ? "सफ़ाई की फ़ोटो भेजें" : "It's clean now, send proof"}</Link>}
+        {spot.open && <button className="plain" onClick={() => void share()}>{hi ? "नगर निगम को भेजें" : "Send to the city office"}</button>}
         <a className="plain" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lon}#map=18/${spot.lat}/${spot.lon}`}>{hi ? "जगह खोलें" : "Open the location"}</a>
       </div>
     </>

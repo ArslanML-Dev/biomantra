@@ -20,6 +20,7 @@ MIN_LITTER_CONF = 0.25
 
 REASON_CLOCK = "photo time does not match server time"
 REASON_GEOFENCE = "outside the allowed area"
+REASON_FAR = "too far from the reported spot"
 REASON_DUPLICATE = "this photo (or a near copy) was already submitted"
 REASON_APPROVED = "AI confirmed the action"
 REASON_REVIEW = "AI is not fully sure — sent to a coordinator"
@@ -44,6 +45,11 @@ def check_geofence(lat: float, lon: float, centre_lat: float, centre_lon: float,
                    radius_km: float) -> str | None:
     """Reject if the photo location is outside the allowed radius around the campus."""
     return REASON_GEOFENCE if haversine_km(lat, lon, centre_lat, centre_lon) > radius_km else None
+
+
+def check_near(lat: float, lon: float, spot_lat: float, spot_lon: float, radius_km: float) -> str | None:
+    """Reject a proof photo that was not taken at the reported spot."""
+    return REASON_FAR if haversine_km(lat, lon, spot_lat, spot_lon) > radius_km else None
 
 
 def compute_phash(image: Image.Image) -> str:

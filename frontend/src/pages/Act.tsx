@@ -2,12 +2,13 @@
 // App: native camera (Capacitor). Website: live browser camera preview (getUserMedia), no file picker.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
-import { api, type ActionResult, type Lang, type User } from "../api";
+import { api, uploadUrl, type ActionResult, type Hotspot, type Lang, type User } from "../api";
 import MyActions from "../components/MyActions";
+import { placeName } from "../components/ReportSteps";
 import { CameraIcon, CheckIcon } from "../icons";
 
 type ActionType = "sapling" | "segregated_bin" | "cleanup" | "dumping_report";
@@ -102,8 +103,12 @@ const STATUS: Record<ActionResult["status"], [string, string]> = {
   approved: ["Counted", "मंज़ूर"], needs_review: ["A person will check it", "कोई व्यक्ति जाँचेगा"], rejected: ["Not counted", "मंज़ूर नहीं"],
 };
 
-export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: User; onSwitchUser: () => void }) {
-  const [type, setType] = useState<ActionType | null>(null);
+export default function Act({ lang, user }: { lang: Lang; user: User }) {
+  const [params, setParams] = useSearchParams();
+  const reportId = Number(params.get("report")) || null; // set when someone sends the proof for a known report
+  const [spot, setSpot] = useState<Hotspot | null>(null);
+  const [place, setPlace] = useState("");
+  const [type, setType] = useState<ActionType | null>(reportId ? "cleanup" : null);
   const [before, setBefore] = useState<Blob | null>(null);
   const [camera, setCamera] = useState<Stage | null>(null);
   const [busy, setBusy] = useState<Step | "">("");
@@ -112,7 +117,16 @@ export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: Us
   const [preview, setPreview] = useState("");
   const hi = lang === "hi";
 
-  const reset = () => { setType(null); setBefore(null); setCamera(null); setResult(null); setError(""); setPreview(""); };
+  useEffect(() => {
+    if (!reportId) return;
+    api.hotspots().then((all) => {
+      const found = all.find((h) => h.id === reportId && h.open);
+      if (found) setSpot(found);
+      else { setParams({}, { replace: true }); setType(null); setError(hi ? "यह रिपोर्ट पहले ही बंद हो चुकी है।" : "That report is already closed."); }
+    }).catch((e: Error) => setError(e.message));
+  }, [reportId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const reset = () => { setParams({}, { replace: true }); setSpot(null); setPlace(""); setType(null); setBefore(null); setCamera(null); setResult(null); setError(""); setPreview(""); };
 
   /** Read GPS, then POST the photo (and the before photo for a cleanup) to /actions. */
   const submit = async (photo: Blob) => {
@@ -123,13 +137,14 @@ export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: Us
       setBusy("locate");
       const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
       const form = new FormData();
-      form.append("user_id", String(user.id));
       form.append("action_type", type);
       form.append("lat", String(pos.coords.latitude));
       form.append("lon", String(pos.coords.longitude));
       form.append("client_time", new Date().toISOString());
       form.append("photo", photo, "photo.jpg");
       if (type === "cleanup" && before) form.append("before_photo", before, "before.jpg");
+      if (type === "cleanup" && spot) form.append("report_id", String(spot.id));
+      if (type === "dumping_report" && place.trim()) form.append("place", place.trim());
       setBusy("upload");
       const verifying = setTimeout(() => setBusy("verify"), 900); // upload of a ~1 MB photo, then the server checks
       setResult(await api.submitAction(form).finally(() => clearTimeout(verifying)));
@@ -175,14 +190,15 @@ export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: Us
     );
   }
 
-  const nextStage: Stage = type === "cleanup" && !before ? "before" : "after";
+  const nextStage: Stage = type === "cleanup" && !before && !spot ? "before" : "after";
   return (
     <>
       <div className="page two">
         <div>
-          <h1>{hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?"}</h1>
-          <p>{user.name}, {user.institution}. <button className="plain" onClick={onSwitchUser}>{hi ? "नाम बदलें" : "Not you?"}</button></p>
-          <ul className="rows" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
+          <h1>{spot ? (hi ? "सफ़ाई का सबूत" : "Proof that it is clean") : (hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?")}</h1>
+          <p>{spot ? (hi ? `${placeName(spot, lang)}: उसी जगह खड़े होकर एक फ़ोटो लें।` : `${placeName(spot, lang)}: stand at the same spot and take one photo.`)
+            : (hi ? `अंक ${user.name} के नाम जुड़ेंगे।` : `Points go to ${user.name}, ${user.institution}.`)}</p>
+          {!spot && !reportId && <ul className="rows" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
             {ACTIONS.map((a) => (
               <li key={a.type}>
                 <button role="radio" aria-checked={type === a.type} disabled={!!busy}
@@ -192,13 +208,18 @@ export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: Us
                 </button>
               </li>
             ))}
-          </ul>
+          </ul>}
+          {type === "dumping_report" && !busy && (
+            <label>{hi ? "यह कहाँ है? (ज़रूरी नहीं)" : "Where is it? (optional)"}
+              <input value={place} maxLength={60} onChange={(e) => setPlace(e.target.value)} placeholder={hi ? "जैसे कैंटीन के पीछे" : "For example, behind the canteen"} />
+            </label>
+          )}
           {type && camera && <WebCamera hi={hi} onCapture={(b) => handlePhoto(camera, b)} onCancel={() => setCamera(null)} />}
           {before && !busy && <p className="good">{hi ? "पहले की फ़ोटो ली गई। अब सफ़ाई के बाद की लें।" : "The first photo is saved. Now take one after cleaning."}</p>}
           {!busy && (
-            <button className="btn wide" disabled={!type} onClick={() => open(nextStage)}><CameraIcon />
+            <button className="btn wide" disabled={!type || (!!reportId && !spot)} onClick={() => open(nextStage)}><CameraIcon />
               {!type ? (hi ? "ऊपर से एक चुनें" : "Choose one above")
-                : type !== "cleanup" ? (hi ? "फ़ोटो लें और भेजें" : "Take the photo and send")
+                : type !== "cleanup" || spot ? (hi ? "फ़ोटो लें और भेजें" : "Take the photo and send")
                   : nextStage === "before" ? (hi ? "पहले की फ़ोटो लें" : "Take the photo before cleaning")
                     : (hi ? "बाद की फ़ोटो लें और भेजें" : "Take the photo after and send")}
             </button>
@@ -207,6 +228,7 @@ export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: Us
           {error && <p className="bad" role="alert">{error}</p>}
         </div>
         <aside>
+          {spot?.photo_url && !busy && <figure className="before"><img className="photo" src={uploadUrl(spot.photo_url)} alt={hi ? "रिपोर्ट की फ़ोटो" : "Photo sent with the report"} /><figcaption>{hi ? "रिपोर्ट के समय" : "When it was reported"}</figcaption></figure>}
           {busy && preview ? <img className="photo" src={preview} alt={hi ? "आपकी फ़ोटो" : "Your photo"} /> : (
             <>
               <h2>{hi ? "हर फ़ोटो की जाँच" : "How each photo is checked"}</h2>
@@ -216,7 +238,7 @@ export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: Us
           )}
         </aside>
       </div>
-      <MyActions lang={lang} user={user} />
+      <MyActions lang={lang} />
     </>
   );
 }

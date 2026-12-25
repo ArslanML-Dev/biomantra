@@ -17,6 +17,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.config import settings  # noqa: E402
 
 
+SESSION = requests.Session()  # keeps the sign-in cookie
+
+
+def sign_up(url: str) -> None:
+    """Create a throwaway account on the server under test and stay signed in."""
+    name = f"fraud{int(datetime.now().timestamp())}"
+    SESSION.post(f"{url}/auth/register", timeout=60, json={
+        "username": name, "password": f"{name}-pass", "name": "Fraud test", "institution_id": 1}).raise_for_status()
+
+
 def submit(url: str, action_type: str, photo: str, before: str | None = None,
            lat: float = settings.LAT, lon: float = settings.LON, age_min: float = 0) -> dict:
     """POST one action like the app does; return the JSON response."""
@@ -24,8 +34,8 @@ def submit(url: str, action_type: str, photo: str, before: str | None = None,
     files = {"photo": open(photo, "rb")}
     if before:
         files["before_photo"] = open(before, "rb")
-    resp = requests.post(f"{url}/actions", files=files, timeout=120, data={
-        "user_id": 1, "action_type": action_type, "lat": lat, "lon": lon, "client_time": client_time})
+    resp = SESSION.post(f"{url}/actions", files=files, timeout=120, data={
+        "action_type": action_type, "lat": lat, "lon": lon, "client_time": client_time})
     return resp.json() if resp.ok else {"status": f"HTTP {resp.status_code}", "reasons": [resp.text]}
 
 
@@ -36,6 +46,7 @@ def main() -> None:
         p.add_argument(f"--{name}")
     p.add_argument("--url", default="http://localhost:8000")
     a = p.parse_args()
+    sign_up(a.url)
     # Case 8 runs before 4/5 because those reuse the wall photo (its hash is stored even when rejected).
     cases = [
         (1, "Live photo of a potted plant", "approved or needs_review",

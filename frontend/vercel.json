@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/admin/:path*", "destination": "https://biomantra-api.onrender.com/admin/:path*" },
+    { "source": "/api/:path*", "destination": "https://biomantra-api.onrender.com/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

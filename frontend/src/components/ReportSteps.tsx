@@ -1,4 +1,5 @@
 // How far a report has come: photo sent, photo checked, assigned, fixed, proof photo.
+import { dateTime, dayMonth } from "../air";
 import type { Hotspot, Lang } from "../api";
 
 export const STEPS: [string, string][] = [
@@ -7,7 +8,7 @@ export const STEPS: [string, string][] = [
 ];
 
 /** Number of steps done, 1 to 5. A report is only listed after its photo was checked, so it starts at 2. */
-export const stepOf = (h: Hotspot): number => (h.open ? 2 : 5);
+export const stepOf = (h: Hotspot): number => (!h.open ? 5 : h.fixed_at ? 4 : h.assigned_to ? 3 : 2);
 
 /** "Clean", or the last step done. */
 export const stepText = (h: Hotspot, lang: Lang): string => {
@@ -16,7 +17,22 @@ export const stepText = (h: Hotspot, lang: Lang): string => {
 };
 
 /** What to call the spot. */
-export const placeName = (h: Hotspot, lang: Lang): string => (lang === "hi" ? `रिपोर्ट ${h.id}` : `Report ${h.id}`);
+export const placeName = (h: Hotspot, lang: Lang): string => h.place || (lang === "hi" ? `रिपोर्ट ${h.id}` : `Report ${h.id}`);
+
+/** One line for a step that is done: who and when. Empty if there is nothing to add. */
+export function stepNote(h: Hotspot, step: number, lang: Lang): string {
+  const hi = lang === "hi";
+  const at = (iso: string | null) => (iso ? dateTime(iso, lang) : "");
+  if (step === 1) return at(h.sent_at);
+  if (step === 2) return at(h.created_at);
+  if (step === 3) {
+    if (!h.assigned_to) return hi ? "किसी स्वयंसेवक ने साफ़ किया" : "A volunteer cleaned it";
+    return h.due_at && h.open && !h.fixed_at
+      ? (hi ? `${h.assigned_to}, ${dayMonth(h.due_at, lang)} तक` : `${h.assigned_to}, due by ${dayMonth(h.due_at, lang)}`)
+      : h.assigned_to;
+  }
+  return at(step === 4 ? h.fixed_at : h.cleaned_at);
+}
 
 /** Five short bars, filled up to the last step done. */
 export const StepBar = ({ done }: { done: number }) => (

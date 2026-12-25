@@ -11,6 +11,8 @@ def add_action(action_type: str, lat: float = 28.4725, lon: float = 77.4889,
                when: str = "2026-10-28T09:00:00+00:00", user_id: int = 1) -> int:
     """Insert an approved action row and apply its points; return its id."""
     with get_conn() as conn:
+        conn.execute("""INSERT INTO users (id, name, institution_id, username) VALUES (?, 'Test', 1, ?)
+                        ON CONFLICT (id) DO NOTHING""", (user_id, f"user{user_id}"))
         action_id = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, lat, lon, client_time,
               server_time, phash, status, reasons)

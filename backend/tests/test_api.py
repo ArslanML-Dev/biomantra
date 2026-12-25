@@ -9,8 +9,9 @@ import requests
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import main, security, verify
+from app import main, security, staff, verify
 from app.config import settings
+from app.db import get_conn
 from tests.test_verify import make_image
 
 PLANT = [{"name": "potted plant", "conf": 0.9, "box": [10, 20, 200, 300]}]
@@ -24,7 +25,22 @@ def client(fresh_db: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(security, "POW_REQUIRED", False)  # the bot check has its own tests below
     security._hits.clear()
     with TestClient(main.app) as test_client:
+        sign_up(test_client)
         yield test_client
+
+
+PASSWORD = "monsoon-lamp-42"
+
+
+def sign_up(client: TestClient, username: str = "aarav", institution_id: int = 1, role: str = "member") -> dict:
+    """Create an account with the given role; this client is then signed in as that person."""
+    resp = client.post("/auth/register", json={"username": username, "password": PASSWORD, "name": username.title(),
+                                               "institution_id": institution_id})
+    assert resp.status_code == 200, resp.text
+    if role != "member":
+        with get_conn() as conn:
+            conn.execute("UPDATE users SET role = ? WHERE username = ?", (role, username))
+    return resp.json()
 
 
 def jpeg_bytes(seed: int) -> bytes:
@@ -36,7 +52,7 @@ def jpeg_bytes(seed: int) -> bytes:
 
 def post_action(client: TestClient, seed: int = 1, **overrides) -> dict:
     """POST /actions with sensible defaults; overrides replace form fields."""
-    data = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+    data = {"action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
             "client_time": datetime.now(timezone.utc).isoformat()}
     data.update(overrides)
     resp = client.post("/actions", data=data, files={"photo": ("p.jpg", jpeg_bytes(seed), "image/jpeg")})
@@ -57,7 +73,7 @@ def test_action_approved_then_leaderboard(client: TestClient) -> None:
     board = client.get("/leaderboard", params={"scope": "institutions"}).json()
     assert board[0]["name"] == "CSE-DS" and board[0]["points_week"] == 4
     users = client.get("/leaderboard", params={"scope": "users"}).json()
-    assert users[0]["id"] == 1 and len(users) == 10
+    assert users[0]["id"] == 1 and len(users) == 1
 
 
 def test_duplicate_and_fraud_rejected(client: TestClient) -> None:
@@ -77,12 +93,12 @@ def test_review_then_admin_approve(client: TestClient, monkeypatch: pytest.Monke
     monkeypatch.setattr(verify, "detect", lambda image: litter)
     result = post_action(client, action_type="dumping_report")
     assert result["status"] == "needs_review" and result["points"] == 0
-    assert client.get("/admin/review").status_code == 401
+    assert client.get("/admin/review").status_code == 403  # signed in, but not staff
     headers = {"X-Admin-Token": settings.ADMIN_TOKEN}
     queue = client.get("/admin/review", headers=headers).json()
     assert [q["id"] for q in queue] == [result["id"]]
     done = client.post(f"/admin/review/{result['id']}", headers=headers,
-                       json={"decision": "approve", "reviewer": "coordinator"}).json()
+                       json={"decision": "approve"}).json()
     assert done == {"id": result["id"], "status": "approved", "points": 2}
     assert client.get("/hotspots").json()[0]["open"] is True
 
@@ -100,7 +116,7 @@ def test_cleanup_before_after_flow(client: TestClient, monkeypatch: pytest.Monke
     monkeypatch.setattr(verify, "detect", lambda image: next(calls))
     files = {"photo": ("after.jpg", jpeg_bytes(21), "image/jpeg"),
              "before_photo": ("before.jpg", jpeg_bytes(22), "image/jpeg")}
-    data = {"user_id": 3, "action_type": "cleanup", "lat": settings.LAT + 0.0005, "lon": settings.LON,
+    data = {"action_type": "cleanup", "lat": settings.LAT + 0.0005, "lon": settings.LON,
             "client_time": datetime.now(timezone.utc).isoformat()}
     clean = client.post("/actions", data=data, files=files).json()
     assert clean["status"] == "approved" and clean["points"] == 5
@@ -115,7 +131,7 @@ def test_cleanup_before_after_flow(client: TestClient, monkeypatch: pytest.Monke
 
 def test_cleanup_without_before_photo_is_400(client: TestClient) -> None:
     """A cleanup must include the before photo."""
-    resp = client.post("/actions", data={"user_id": 1, "action_type": "cleanup", "lat": settings.LAT,
+    resp = client.post("/actions", data={"action_type": "cleanup", "lat": settings.LAT,
                                          "lon": settings.LON, "client_time": datetime.now(timezone.utc).isoformat()},
                        files={"photo": ("p.jpg", jpeg_bytes(41), "image/jpeg")})
     assert resp.status_code == 400
@@ -129,7 +145,7 @@ def test_phone_photo_exif_rotation_is_applied(client: TestClient, monkeypatch: p
     exif[0x0112] = 6  # Orientation: rotate 90° clockwise to display
     buf = io.BytesIO()
     make_image(3).resize((400, 200)).save(buf, "JPEG", exif=exif)
-    data = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+    data = {"action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
             "client_time": datetime.now(timezone.utc).isoformat()}
     resp = client.post("/actions", data=data, files={"photo": ("p.jpg", buf.getvalue(), "image/jpeg")})
     assert resp.status_code == 200, resp.text
@@ -139,7 +155,7 @@ def test_phone_photo_exif_rotation_is_applied(client: TestClient, monkeypatch: p
 def test_too_large_upload_is_413(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """Uploads above the size limit are refused before decoding."""
     monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 1000)
-    data = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+    data = {"action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
             "client_time": datetime.now(timezone.utc).isoformat()}
     resp = client.post("/actions", data=data, files={"photo": ("p.jpg", jpeg_bytes(4), "image/jpeg")})
     assert resp.status_code == 413
@@ -290,7 +306,7 @@ def test_posted_forecast_is_not_served_by_get(client: TestClient, forecast_mod,
 @pytest.mark.parametrize("lat, lon", [("nan", "nan"), ("inf", "77.4"), ("91", "77.4")])
 def test_invalid_coordinates_are_400(client: TestClient, lat: str, lon: str) -> None:
     """NaN, infinite or out-of-range GPS cannot slip past the geofence."""
-    data = {"user_id": 1, "action_type": "sapling", "lat": lat, "lon": lon,
+    data = {"action_type": "sapling", "lat": lat, "lon": lon,
             "client_time": datetime.now(timezone.utc).isoformat()}
     resp = client.post("/actions", data=data, files={"photo": ("p.jpg", jpeg_bytes(3), "image/jpeg")})
     assert resp.status_code in (400, 422), resp.text
@@ -300,7 +316,7 @@ def test_huge_pixel_count_is_413(client: TestClient) -> None:
     """A small file that decodes to a giant image (decompression bomb) is refused before decoding."""
     buf = io.BytesIO()
     Image.new("1", (8000, 8000)).save(buf, "PNG")  # ~10 KB on disk, 64 million pixels
-    data = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+    data = {"action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
             "client_time": datetime.now(timezone.utc).isoformat()}
     resp = client.post("/actions", data=data, files={"photo": ("big.png", buf.getvalue(), "image/png")})
     assert resp.status_code == 413, resp.text
@@ -321,7 +337,7 @@ def test_bot_check_required_and_single_use(client: TestClient, monkeypatch: pyte
     """With the bot check on, an upload needs a solved, unused challenge from this server."""
     monkeypatch.setattr(security, "POW_REQUIRED", True)
     monkeypatch.setattr(security, "POW_BITS", 8)
-    form = {"user_id": 1, "action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
+    form = {"action_type": "sapling", "lat": settings.LAT, "lon": settings.LON,
             "client_time": datetime.now(timezone.utc).isoformat()}
     photo = {"photo": ("p.jpg", jpeg_bytes(3), "image/jpeg")}
     missing = client.post("/actions", data=form, files=photo)
@@ -341,7 +357,7 @@ def test_upload_rate_limit_per_user(client: TestClient) -> None:
     """One user can't flood the server: the 13th upload in an hour gets 429."""
     for seed in range(main.ACTIONS_PER_USER_HOUR):
         post_action(client, seed=100 + seed)
-    resp = client.post("/actions", data={"user_id": 1, "action_type": "sapling", "lat": settings.LAT,
+    resp = client.post("/actions", data={"action_type": "sapling", "lat": settings.LAT,
                                          "lon": settings.LON, "client_time": datetime.now(timezone.utc).isoformat()},
                        files={"photo": ("p.jpg", jpeg_bytes(999), "image/jpeg")})
     assert resp.status_code == 429
@@ -349,7 +365,7 @@ def test_upload_rate_limit_per_user(client: TestClient) -> None:
 
 def test_admin_lockout_after_wrong_tokens(client: TestClient) -> None:
     """Five wrong admin tokens lock that IP out, even for the right token, for 15 minutes."""
-    for _ in range(main.ADMIN_MAX_FAILURES):
+    for _ in range(staff.ADMIN_MAX_FAILURES):
         assert client.get("/admin/review", headers={"X-Admin-Token": "guess"}).status_code == 401
     assert client.get("/admin/review", headers={"X-Admin-Token": settings.ADMIN_TOKEN}).status_code == 429
 
@@ -359,9 +375,8 @@ def test_my_actions_stats_and_open_data(client: TestClient, monkeypatch: pytest.
     monkeypatch.setattr(verify, "detect", lambda image: [{"name": "bottle", "conf": 0.9, "box": [0, 0, 50, 50]}] * 2)
     report = post_action(client, seed=21, action_type="dumping_report")
     assert report["status"] == "approved"
-    mine = client.get("/users/1/actions").json()
+    mine = client.get("/me/actions").json()
     assert mine[0]["id"] == report["id"] and mine[0]["points"] == 2 and mine[0]["photo_url"].startswith("/uploads/")
-    assert client.get("/users/999/actions").status_code == 404
     stats = client.get("/stats").json()
     assert stats["hotspots"] == {"reported": 1, "cleaned": 0, "open": 1} and stats["actions"]["approved"] == 1
     assert stats["active_this_week"] == 1 and stats["median_hours_to_clean"] is None
@@ -370,7 +385,7 @@ def test_my_actions_stats_and_open_data(client: TestClient, monkeypatch: pytest.
     assert feature["geometry"]["coordinates"] == [settings.LON, settings.LAT] and feature["properties"]["open"] is True
     assert geo.headers["cache-control"] == "public, max-age=30"
     csv_text = client.get("/open-data/hotspots.csv").text
-    assert csv_text.splitlines()[0] == "id,lat,lon,created_at,open,cleaned_at,photo_url" and len(csv_text.splitlines()) == 2
+    assert csv_text.splitlines()[0] == ",".join(main.CSV_FIELDS) and len(csv_text.splitlines()) == 2
 
 
 def test_security_headers(client: TestClient) -> None:
@@ -388,7 +403,7 @@ def test_review_assist_offline_and_weekly_digest(client: TestClient, monkeypatch
     headers = {"X-Admin-Token": settings.ADMIN_TOKEN}
     advice = client.post(f"/admin/review/{item['id']}/assist", headers=headers).json()
     assert advice["source"] == "offline" and advice["suggestion"] in ("approve", "reject") and "potted plant" in advice["reason"]
-    assert client.post(f"/admin/review/{item['id']}/assist").status_code == 401
+    assert client.post(f"/admin/review/{item['id']}/assist").status_code == 403
     digest = client.get("/ai/digest", params={"lang": "hi"}).json()
     assert digest["source"] == "offline" and len(digest["lines"]) == 3 and "हॉटस्पॉट" in digest["lines"][1]
 
@@ -413,14 +428,14 @@ def test_review_assist_uses_gemini_vision_when_key_set(client: TestClient, monke
 def test_admin_cookie_session(client: TestClient) -> None:
     """Signing in sets an HttpOnly strict cookie that opens the queue; signing out closes it again."""
     assert client.post("/admin/login", json={"token": "wrong"}).status_code == 401
-    assert client.get("/admin/review").status_code == 401
+    assert client.get("/admin/review").status_code == 403
     login = client.post("/admin/login", json={"token": settings.ADMIN_TOKEN})
     cookie = login.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and settings.ADMIN_TOKEN not in cookie
     queue = client.get("/admin/review")
     assert queue.status_code == 200 and queue.headers["cache-control"] == "no-store"
     assert client.post("/admin/logout").status_code == 200
-    assert client.get("/admin/review").status_code == 401
+    assert client.get("/admin/review").status_code == 403
 
 
 def test_admin_session_forged_or_expired(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -438,5 +453,5 @@ def test_admin_session_forged_or_expired(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_admin_off_with_default_token_on_render(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """A deployed server that still has the default token refuses every admin sign-in."""
     monkeypatch.setenv("RENDER", "true")
-    monkeypatch.setattr(main, "settings", type(settings)(ADMIN_TOKEN="change-me"))
+    monkeypatch.setattr(staff, "settings", type(settings)(ADMIN_TOKEN="change-me"))
     assert client.post("/admin/login", json={"token": "change-me"}).status_code == 503

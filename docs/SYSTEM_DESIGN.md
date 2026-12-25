@@ -27,11 +27,14 @@ flowchart LR
 
 | Threat | Defence | Limit |
 |---|---|---|
-| Upload spam from one device | Sliding-window rate limit per IP and per user | 30 uploads/IP/h, 12/user/h → `429` |
+| Upload spam from one device | Sliding-window rate limit per IP and per user | 200 uploads/IP/h (a campus shares one address), 12/user/h → `429` |
 | Scripted bots | **Proof of work:** `GET /challenge` returns an HMAC-signed, 10-minute puzzle. The app must find a nonce so `sha256(challenge:nonce)` starts with 16 zero bits, and each puzzle works once. That's nothing for one person and expensive for a bot sending thousands. | Solving takes a median of **153 ms** (p90 333 ms) in Node 22 on the dev container, measured over 40 puzzles with `frontend/src/pow.ts`. A phone is slower but still well under the photo upload time. |
 | Forged or replayed puzzles | The HMAC key is random per server start, and used puzzles are remembered until they expire | |
-| Guessing the admin token | Constant-time compare. After 5 wrong tokens from an IP, that IP is locked out for 15 min, even with the right token. | |
-| Visitors finding or stealing admin access | `/admin` is not linked anywhere and is not in the phone app. Signing in swaps the token for an 8-hour signed cookie (`HttpOnly`, `SameSite=Strict`, `Secure`), so page scripts never see it. Changing `ADMIN_TOKEN` signs everyone out, and a deployed server with the default token refuses admin. | `main.py` `require_admin` |
+| Guessing the admin token | Constant-time compare. After 5 wrong tokens from an IP, that IP is locked out for 15 min, even with the right token. 60 wrong tokens from all addresses together lock everyone out, because a forwarded address can be faked. | `staff.py` |
+| Visitors finding or stealing admin access | `/admin` is not linked anywhere and is not in the phone app. Signing in swaps the token for an 8-hour signed cookie (`HttpOnly`, `SameSite=Strict`, `Secure`), so page scripts never see it. Changing `ADMIN_TOKEN` signs everyone out, and a deployed server with the default token refuses admin. | `staff.py` |
+| Stolen or guessed passwords | scrypt hashes with a salt each; only hashes of session tokens and recovery codes are stored; 8 failures lock a username for 15 min; unknown names and wrong passwords get the same answer | `accounts.py` |
+| Someone acting as another person | The person comes from the session, never from the form. Roles are read from the database on every request, so removing staff access works at once. Staff cannot approve their own photos. | `accounts.py`, `staff.py` |
+| Rude text on public pages | What a sender types about a place is shown only to staff; the public name is the one staff confirm | `scoring.py` `report_rows` |
 | Faked photos | Server time vs phone time, geofence, perceptual-hash duplicate check, then YOLO and human review | `verify.py` |
 | Decompression bombs / huge files | 15 MB and 30 MP caps before decoding | `main.py` `read_image` |
 | Clickjacking, MIME sniffing | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, a strict CSP on API responses | `main.py` |

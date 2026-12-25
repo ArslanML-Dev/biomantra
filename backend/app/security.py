@@ -6,6 +6,8 @@ import secrets
 import time
 from collections import deque
 
+from fastapi import Request
+
 _hits: dict[tuple[str, str], deque] = {}
 _used_challenges: dict[str, float] = {}
 
@@ -29,6 +31,12 @@ def allow(client: str, bucket: str, limit: int, window_s: float = 600.0) -> bool
         for key in [k for k, v in _hits.items() if not v][:1000]:
             _hits.pop(key, None)
     return True
+
+
+def client_ip(request: Request) -> str:
+    """Caller IP for rate limiting (Vercel and Render put the visitor's own first in X-Forwarded-For)."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
 
 def recent_count(client: str, bucket: str, window_s: float) -> int:
