@@ -1,7 +1,6 @@
 // App layout: header (with the main links on tablets and laptops), routes, footer, and the bottom bar on phones.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Capacitor } from "@capacitor/core";
 import { api, canSetServer, type Lang, type User } from "./api";
 import { t } from "./i18n";
 import { AirIcon, AskIcon, ModeIcon, PersonIcon, PointsIcon, ReportsIcon, TodayIcon } from "./icons";
@@ -21,7 +20,6 @@ const AccountForm = lazy(() => import("./components/AccountForm"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Environment = lazy(() => import("./pages/Environment"));
 
-const native = Capacitor.isNativePlatform();
 
 const ACCOUNT_KEY = "account"; // the last signed-in profile, so the page does not wait for a sleeping server
 
@@ -101,8 +99,8 @@ export default function App() {
               <Route path="/reports" element={<Reports lang={lang} />} />
               <Route path="/map" element={<Reports lang={lang} startOnMap />} />
               <Route path="/air" element={<Environment lang={lang} />} />
-              {/* Staff only: not linked anywhere, needs a sign-in, and not part of the phone app. */}
-              {!native && <Route path="/admin" element={<Admin />} />}
+              {/* Staff only: linked from the account page of staff, and the server checks the role on every request. */}
+              <Route path="/admin" element={<Admin />} />
               <Route path="/about" element={<About />} />
               {canSetServer && <Route path="/settings" element={<Settings lang={lang} />} />}
               <Route path="*" element={<NotFound lang={lang} />} />
