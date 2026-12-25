@@ -1,9 +1,12 @@
 // Staff page: photos to check, reports to follow until they are fixed, and (for admins) who is staff.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Link } from "react-router-dom";
 import { dayMonth } from "../air";
 import { api, ApiError, uploadUrl, type Hotspot, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
 import { placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
+
+const native = Capacitor.isNativePlatform(); // the owner sign-in needs the website's cookie
 
 // COCO classes the AI check uses for each action type (highlighted in the detection list).
 const LITTER = ["bottle", "cup", "bowl", "wine glass", "fork", "knife", "spoon"];
@@ -181,10 +184,12 @@ export default function Admin() {
         <h1>Campus staff</h1>
         <p>Staff use their normal account. An admin has to give it staff access first.</p>
         <div className="row"><Link className="btn" to="/account">Go to your account</Link></div>
+        {!native && <>
         <label>Owner access token
           <input type="password" autoComplete="off" required value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
         {error && <p className="bad" role="alert">{error}</p>}
         <div className="row"><button className="btn quiet">Sign in as owner</button></div>
+        </>}
       </form>
     );
   }
