@@ -19,11 +19,10 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="card fadein">
-        <div className="eyebrow">Something went wrong</div>
-        <h2>This screen hit an error</h2>
-        <p className="muted">The rest of the app still works. Reloading usually fixes it.</p>
-        <button className="btn gold" onClick={() => location.reload()}>Reload</button>
+      <div className="page">
+        <h1>This page stopped working</h1>
+        <p>The rest of the app still works. Reloading usually fixes it.</p>
+        <button className="btn" onClick={() => location.reload()}>Reload</button>
       </div>
     );
   }

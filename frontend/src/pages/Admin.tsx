@@ -49,43 +49,43 @@ export default function Admin() {
     try { await api.adminLogout(); setQueue(null); setSignedIn(false); } catch (e) { setError((e as Error).message); }
   };
 
-  if (signedIn === null) return <div className="card" aria-busy="true"><div className="skel h" /><div className="skel" /></div>;
+  if (signedIn === null) return <div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div>;
   if (!signedIn) {
     return (
-      <form className="card" onSubmit={signIn}>
-        <h2>Staff sign-in</h2>
-        <p className="muted">For campus reviewers only.</p>
-        {error && <p className="error" role="alert">{error}</p>}
+      <form className="page narrow" onSubmit={signIn}>
+        <h1>Staff sign-in</h1>
+        <p className="note">For campus reviewers only.</p>
+        {error && <p className="bad" role="alert">{error}</p>}
         <p><input type="password" autoComplete="current-password" required aria-label="Access token" placeholder="Access token"
           value={draft} onChange={(e) => setDraft(e.target.value)} /></p>
         <div className="row">
-          <button className="btn gold" type="submit">Sign in</button>
-          {error && <button className="btn ghost" type="button" onClick={load}>Try again</button>}
+          <button className="btn" type="submit">Sign in</button>
+          {error && <button className="btn quiet" type="button" onClick={load}>Try again</button>}
         </div>
       </form>
     );
   }
 
   return (
-    <>
+    <div className="page">
       <div className="adminhead">
-        <h2>Review queue ({queue?.length ?? "…"})</h2>
+        <h1>{queue?.length ?? "…"} waiting for a check</h1>
         <div className="row">
           <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} aria-label="Reviewer name" placeholder="Reviewer name" />
-          <button className="btn ghost" onClick={load}>Refresh</button>
-          <button className="btn ghost" onClick={signOut}>Sign out</button>
+          <button className="btn quiet" onClick={load}>Refresh</button>
+          <button className="btn quiet" onClick={signOut}>Sign out</button>
         </div>
       </div>
-      {error && <p className="error">{error}</p>}
-      {queue?.length === 0 && <p className="muted">Nothing waiting for review.</p>}
+      {error && <p className="bad">{error}</p>}
+      {queue?.length === 0 && <p className="note">Nothing waiting for review.</p>}
       <div className="reviewgrid">
         {queue?.map((item) => (
-          <div className="card" key={item.id}>
-            <div className="spread"><strong>#{item.id} {item.action_type}</strong><span className="muted">{item.user_name}</span></div>
-            {item.before_photo_url && <><div className="muted">Before</div><img className="photo" src={uploadUrl(item.before_photo_url)} alt="before" /></>}
-            {item.before_photo_url && <div className="muted">After</div>}
+          <div className="item" key={item.id}>
+            <div className="spread"><strong>#{item.id} {item.action_type}</strong><span className="note">{item.user_name}</span></div>
+            {item.before_photo_url && <><div className="note">Before</div><img className="photo" src={uploadUrl(item.before_photo_url)} alt="before" /></>}
+            {item.before_photo_url && <div className="note">After</div>}
             <img className="photo" src={uploadUrl(item.photo_url)} alt="submitted" />
-            <p className="muted">AI confidence <strong>{item.confidence?.toFixed(2)}</strong> · {new Date(item.server_time).toLocaleString()}</p>
+            <p className="note">AI confidence <strong>{item.confidence?.toFixed(2)}</strong>, {new Date(item.server_time).toLocaleString()}</p>
             <ul className="tags">
               {item.detections.map((d, i) => (
                 <li key={i} className={KEY_CLASSES[item.action_type]?.includes(d.name) ? "key" : ""}>{d.name} {d.conf.toFixed(2)}</li>
@@ -102,13 +102,13 @@ export default function Admin() {
               );
             })()}
             <div className="row">
-              {!advice[item.id] && <button className="btn ghost" onClick={() => assist(item.id)}>AI second opinion</button>}
-              <button className="btn lime" onClick={() => decide(item.id, "approve")}>Approve</button>
-              <button className="btn" onClick={() => decide(item.id, "reject")}>Reject</button>
+              {!advice[item.id] && <button className="btn quiet" onClick={() => assist(item.id)}>AI second opinion</button>}
+              <button className="btn" onClick={() => decide(item.id, "approve")}>Approve</button>
+              <button className="btn quiet" onClick={() => decide(item.id, "reject")}>Reject</button>
             </div>
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -4,16 +4,17 @@ import { useMemo, useState, type PointerEvent } from "react";
 import type { Lang } from "../api";
 
 type Point = { t: string; pm25: number };
-type Props = { history: Point[]; tomorrow: number; color: string; lang: Lang };
+type Props = { history: Point[]; tomorrow: number; lang: Lang };
 
-const W = 340, H = 150, PAD_L = 30, PAD_R = 46, PAD_T = 10, PAD_B = 22;
+const wide = window.innerWidth >= 760;
+const W = wide ? 900 : 340, H = wide ? 240 : 170, PAD_L = 34, PAD_R = 78, PAD_T = 10, PAD_B = 24;
 const CPCB: [number, string][] = [[30, "#00B050"], [60, "#92D050"], [90, "#FFFF00"], [120, "#FF9900"], [250, "#FF0000"], [9999, "#C00000"]];
 
 /** "Tue 6 PM" in India time. */
 const hourLabel = (iso: string, lang: Lang) =>
   new Date(iso).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN", { weekday: "short", hour: "numeric", timeZone: "Asia/Kolkata" });
 
-export default function PmChart({ history, tomorrow, color, lang }: Props) {
+export default function PmChart({ history, tomorrow, lang }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const { path, area, xs, y, top } = useMemo(() => {
     const top = Math.max(60, ...history.map((p) => p.pm25), tomorrow) * 1.12;
@@ -46,7 +47,7 @@ export default function PmChart({ history, tomorrow, color, lang }: Props) {
         aria-label={`PM2.5 over the last ${history.length} hours, ending at ${history[history.length - 1].pm25} µg/m³; tomorrow's forecast ${tomorrow.toFixed(0)} µg/m³`}>
         {CPCB.map(([hi, c]) => {
           const band = lo < top && <rect key={hi} x={PAD_L} width={W - PAD_L - PAD_R / 2 + 10} y={y(Math.min(hi, top))}
-            height={Math.max(0, y(lo) - y(Math.min(hi, top)))} fill={c} opacity={0.09} />;
+            height={Math.max(0, y(lo) - y(Math.min(hi, top)))} fill={c} opacity={0.12} />;
           lo = hi;
           return band;
         })}
@@ -59,8 +60,8 @@ export default function PmChart({ history, tomorrow, color, lang }: Props) {
         <path d={area} className="area" />
         <path d={path} className="line" pathLength={1} />
         <line x1={lastX} x2={fx} y1={y(history[history.length - 1].pm25)} y2={y(tomorrow)} className="dash" />
-        <circle cx={fx} cy={y(tomorrow)} r={6} fill={color} stroke="#fff" strokeWidth={2.5} className="pulse" />
-        <text x={fx} y={H - 6} className="axis strong" textAnchor="middle">{lang === "hi" ? "कल" : "Tmrw"}</text>
+        <circle cx={fx} cy={y(tomorrow)} r={6} className="next" />
+        <text x={fx} y={H - 6} className="axis strong" textAnchor="middle">{lang === "hi" ? "कल" : "Next day"}</text>
         <text x={PAD_L} y={H - 6} className="axis">{hourLabel(history[0].t, lang)}</text>
         <text x={lastX} y={H - 6} className="axis" textAnchor="end">{lang === "hi" ? "अभी" : "Now"}</text>
         {shown && hover !== null && (
@@ -70,8 +71,8 @@ export default function PmChart({ history, tomorrow, color, lang }: Props) {
           </g>
         )}
       </svg>
-      <figcaption className="muted">
-        {shown ? <><b>{shown.pm25.toFixed(0)} µg/m³</b> · {hourLabel(shown.t, lang)}</>
+      <figcaption className="note">
+        {shown ? <><b>{shown.pm25.toFixed(0)} µg/m³</b>, {hourLabel(shown.t, lang)}</>
           : (lang === "hi" ? "किसी भी घंटे को देखने के लिए चार्ट पर उँगली रखें" : "Touch or hover the chart to read any hour")}
       </figcaption>
     </figure>

@@ -1,44 +1,46 @@
 // Act: pick an action, take a LIVE camera photo (never the gallery) + GPS, submit, show the result.
 // App: native camera (Capacitor). Website: live browser camera preview (getUserMedia), no file picker.
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
 import { api, type ActionResult, type Lang, type User } from "../api";
 import MyActions from "../components/MyActions";
-import { t } from "../i18n";
-import { AlertIcon, CameraIcon, CheckIcon, LeafIcon, RecycleIcon, SparkleIcon } from "../icons";
-import { useToast } from "../components/Toast";
+import { CameraIcon, CheckIcon } from "../icons";
 
 type ActionType = "sapling" | "segregated_bin" | "cleanup" | "dumping_report";
 type Stage = "before" | "after";
 type Step = "locate" | "upload" | "verify";
 const STEPS: { key: Step; en: string; hi: string }[] = [
-  { key: "locate", en: "Location", hi: "स्थान" },
-  { key: "upload", en: "Upload", hi: "अपलोड" },
-  { key: "verify", en: "Fraud gate + AI check", hi: "धोखा-जाँच + AI" },
+  { key: "locate", en: "Finding where you are", hi: "आपकी जगह देखी जा रही है" },
+  { key: "upload", en: "Sending the photo", hi: "फ़ोटो भेजी जा रही है" },
+  { key: "verify", en: "Checking the photo", hi: "फ़ोटो जाँची जा रही है" },
+];
+// What every photo has to pass before it counts.
+const CHECKS: [[string, string], [string, string]][] = [
+  [["Taken just now", "अभी ली गई"], ["The photo time matches our clock", "फ़ोटो का समय हमारी घड़ी से मिलता है"]],
+  [["On or near campus", "कैंपस पर या पास"], ["Your phone was at the spot", "आपका फ़ोन उसी जगह था"]],
+  [["Not used before", "पहले इस्तेमाल नहीं हुई"], ["No earlier photo looks the same", "कोई पुरानी फ़ोटो ऐसी नहीं है"]],
+  [["Shows what you say", "वही दिखाती है"], ["The photo model agrees, or a person decides", "फ़ोटो मॉडल सहमत है, या कोई व्यक्ति तय करता है"]],
 ];
 
-/** Three-step progress shown while an action is being submitted. */
-function Stepper({ step, hi }: { step: Step; hi: boolean }) {
+/** The three things that happen after the shutter, ticked as they finish. */
+function Progress({ step, hi }: { step: Step; hi: boolean }) {
   const at = STEPS.findIndex((s) => s.key === step);
   return (
-    <ol className="stepper" aria-live="polite">
-      {STEPS.map((s, i) => (
-        <li key={s.key} className={i < at ? "done" : i === at ? "now" : ""}>
-          <span className="node">{i < at ? <CheckIcon /> : i + 1}</span>{hi ? s.hi : s.en}
-        </li>
-      ))}
+    <ol className="steps" aria-live="polite">
+      {STEPS.map((s, i) => <li key={s.key} className={i < at ? "y" : i === at ? "now" : ""}><strong>{hi ? s.hi : s.en}</strong></li>)}
     </ol>
   );
 }
 
-const ACTIONS: { type: ActionType; en: string; hi: string; icon: () => ReactElement }[] = [
-  { type: "sapling", en: "Planted a sapling", hi: "पौधा लगाया", icon: LeafIcon },
-  { type: "segregated_bin", en: "Segregated waste", hi: "कचरा अलग किया", icon: RecycleIcon },
-  { type: "cleanup", en: "Cleaned up a spot", hi: "जगह साफ़ की", icon: SparkleIcon },
-  { type: "dumping_report", en: "Report dumping", hi: "कचरा फेंकने की रिपोर्ट", icon: AlertIcon },
+const ACTIONS: { type: ActionType; en: string; hi: string; how: [string, string] }[] = [
+  { type: "dumping_report", en: "Report dumped waste", hi: "फेंके हुए कचरे की रिपोर्ट", how: ["One photo of the waste.", "कचरे की एक फ़ोटो।"] },
+  { type: "cleanup", en: "I cleaned a spot", hi: "मैंने जगह साफ़ की", how: ["A photo before and a photo after.", "पहले और बाद की फ़ोटो।"] },
+  { type: "segregated_bin", en: "I sorted my waste", hi: "मैंने कचरा अलग किया", how: ["One photo of the sorted waste.", "अलग किए कचरे की एक फ़ोटो।"] },
+  { type: "sapling", en: "I planted a sapling", hi: "मैंने पौधा लगाया", how: ["One photo of the plant.", "पौधे की एक फ़ोटो।"] },
 ];
 
 // Points when approved (SPEC §8; backend scoring.py is the source of truth).
@@ -86,22 +88,25 @@ function WebCamera({ hi, onCapture, onCancel }: { hi: boolean; onCapture: (b: Bl
   // Rendered on <body>: a parent with backdrop-filter would otherwise trap this full-screen layer.
   return createPortal(
     <div className="camera">
-      {error ? <p className="error" style={{ padding: 16 }}>{error}</p> : <video ref={video} playsInline muted />}
+      {error ? <p className="problem" role="alert">{error}</p> : <video ref={video} playsInline muted />}
       <div className="row">
-        <button className="btn ghost" onClick={onCancel}>{hi ? "रद्द करें" : "Cancel"}</button>
-        {!error && <button className="btn gold" onClick={capture}><CameraIcon /> {hi ? "फ़ोटो लें" : "Capture"}</button>}
+        <button className="btn quiet" onClick={onCancel}>{hi ? "रद्द करें" : "Cancel"}</button>
+        {!error && <button className="btn" onClick={capture}><CameraIcon /> {hi ? "फ़ोटो लें" : "Take photo"}</button>}
       </div>
     </div>,
     document.body,
   );
 }
 
-export default function Act({ lang, user }: { lang: Lang; user: User }) {
+const STATUS: Record<ActionResult["status"], [string, string]> = {
+  approved: ["Counted", "मंज़ूर"], needs_review: ["A person will check it", "कोई व्यक्ति जाँचेगा"], rejected: ["Not counted", "मंज़ूर नहीं"],
+};
+
+export default function Act({ lang, user, onSwitchUser }: { lang: Lang; user: User; onSwitchUser: () => void }) {
   const [type, setType] = useState<ActionType | null>(null);
   const [before, setBefore] = useState<Blob | null>(null);
   const [camera, setCamera] = useState<Stage | null>(null);
   const [busy, setBusy] = useState<Step | "">("");
-  const toast = useToast();
   const [error, setError] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [preview, setPreview] = useState("");
@@ -127,16 +132,12 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
       if (type === "cleanup" && before) form.append("before_photo", before, "before.jpg");
       setBusy("upload");
       const verifying = setTimeout(() => setBusy("verify"), 900); // upload of a ~1 MB photo, then the server checks
-      const res = await api.submitAction(form).finally(() => clearTimeout(verifying));
-      setResult(res);
-      toast(res.status === "approved" ? (hi ? `मंज़ूर! +${res.points} अंक` : `Approved! +${res.points} points`)
-        : res.status === "needs_review" ? (hi ? "समीक्षा के लिए भेजा गया" : "Sent to a human reviewer")
-          : (hi ? "मंज़ूर नहीं हुआ" : "Not approved this time"),
-        res.status === "approved" ? "good" : res.status === "needs_review" ? "warn" : "bad");
+      setResult(await api.submitAction(form).finally(() => clearTimeout(verifying)));
+      window.scrollTo(0, 0);
     } catch (e) {
       const msg = (e as Error).message || "";
       setError(/denied|permission/i.test(msg)
-        ? (hi ? "कृपया स्थान (location) की अनुमति दें।" : "Please allow location access, then try again.")
+        ? (hi ? "कृपया स्थान की अनुमति दें और फिर से कोशिश करें।" : "Please allow location access, then try again.")
         : msg);
     } finally {
       setBusy("");
@@ -159,25 +160,17 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
 
   if (result) {
     return (
-      <div className={`card result fadein ${result.status}`}>
-        {result.status === "approved" && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>}
-        <div className="eyebrow">{hi ? "नतीजा" : "Verification result"}</div>
-        <div className="spread" style={{ margin: "6px 0 14px" }}>
-          <span className={`status pop ${result.status}`}>{result.status.replace("_", " ")}</span>
-          <span className="pts pop"><b>+{result.points}</b>{hi ? "अंक" : "points"}</span>
-        </div>
-        {preview && <img className="photo" src={preview} alt="" />}
-        <ul className="reasons">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-        {result.confidence !== null && (
-          <div className="confbar" title={`AI confidence ${result.confidence.toFixed(2)}`}>
-            <span className="muted">AI confidence {Math.round(result.confidence * 100)}%</span>
-            <div className="bar"><div style={{ width: `${result.confidence * 100}%` }} /></div>
+      <div className="page two">
+        <div>
+          <h1>{STATUS[result.status][hi ? 1 : 0]}</h1>
+          {result.points > 0 && <p className="lead">{hi ? `${result.points} अंक जुड़े।` : `${result.points} points added.`}</p>}
+          <ul className="lines">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          <div className="row">
+            <button className="btn" onClick={reset}>{hi ? "एक और भेजें" : "Send another"}</button>
+            <Link className="plain" to="/reports">{hi ? "सभी रिपोर्टें" : "See all reports"}</Link>
           </div>
-        )}
-        {result.detections.length > 0 && (
-          <ul className="tags">{result.detections.slice(0, 10).map((d, i) => <li key={i}>{d.name} {d.conf.toFixed(2)}</li>)}</ul>
-        )}
-        <button className="btn gold" style={{ width: "100%", marginTop: 8 }} onClick={reset}>{hi ? "एक और" : "Record another"}</button>
+        </div>
+        {preview && <img className="photo" src={preview} alt={hi ? "आपकी फ़ोटो" : "Your photo"} />}
       </div>
     );
   }
@@ -185,39 +178,45 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
   const nextStage: Stage = type === "cleanup" && !before ? "before" : "after";
   return (
     <>
-    <div className="card fadein">
-      <div className="eyebrow">{hi ? "कदम उठाएँ" : "Take action"}</div>
-      <h2>{hi ? "आपने क्या किया?" : "What did you do?"}</h2>
-      <div className="grid2">
-        {ACTIONS.map((a) => (
-          <button key={a.type} className={type === a.type ? "bigbtn on" : "bigbtn"} aria-pressed={type === a.type} disabled={!!busy}
-            onClick={() => { setType(a.type); setBefore(null); setCamera(null); setError(""); }}>
-            <span className="ic"><a.icon /></span>
-            <span className="t">{hi ? a.hi : a.en}</span>
-            <span className="p">+{POINTS[a.type]} {hi ? "अंक" : "points"}</span>
-          </button>
-        ))}
-      </div>
-      {type && camera && <WebCamera hi={hi} onCapture={(b) => handlePhoto(camera, b)} onCancel={() => setCamera(null)} />}
-      {type && !camera && (
-        <div className="row" style={{ marginTop: 20 }}>
-          <button className="btn gold" disabled={!!busy} onClick={() => open(nextStage)}>
-            <CameraIcon />
-            {nextStage === "before"
-              ? (hi ? "1. पहले की फ़ोटो" : "1 · Photo before cleaning")
-              : type === "cleanup"
-                ? (hi ? "2. बाद की फ़ोटो और जमा करें" : "2 · Photo after & submit")
-                : (hi ? "फ़ोटो लें और जमा करें" : "Take photo & submit")}
-          </button>
+      <div className="page two">
+        <div>
+          <h1>{hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?"}</h1>
+          <p>{user.name}, {user.institution}. <button className="plain" onClick={onSwitchUser}>{hi ? "नाम बदलें" : "Not you?"}</button></p>
+          <ul className="rows" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
+            {ACTIONS.map((a) => (
+              <li key={a.type}>
+                <button role="radio" aria-checked={type === a.type} disabled={!!busy}
+                  onClick={() => { setType(a.type); setBefore(null); setCamera(null); setError(""); }}>
+                  <strong>{hi ? a.hi : a.en}</strong><span>{POINTS[a.type]} {hi ? "अंक" : "points"}</span>
+                  <small>{a.how[hi ? 1 : 0]}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {type && camera && <WebCamera hi={hi} onCapture={(b) => handlePhoto(camera, b)} onCancel={() => setCamera(null)} />}
+          {before && !busy && <p className="good">{hi ? "पहले की फ़ोटो ली गई। अब सफ़ाई के बाद की लें।" : "The first photo is saved. Now take one after cleaning."}</p>}
+          {!busy && (
+            <button className="btn wide" disabled={!type} onClick={() => open(nextStage)}><CameraIcon />
+              {!type ? (hi ? "ऊपर से एक चुनें" : "Choose one above")
+                : type !== "cleanup" ? (hi ? "फ़ोटो लें और भेजें" : "Take the photo and send")
+                  : nextStage === "before" ? (hi ? "पहले की फ़ोटो लें" : "Take the photo before cleaning")
+                    : (hi ? "बाद की फ़ोटो लें और भेजें" : "Take the photo after and send")}
+            </button>
+          )}
+          {busy && <Progress step={busy} hi={hi} />}
+          {error && <p className="bad" role="alert">{error}</p>}
         </div>
-      )}
-      {type === "cleanup" && before && !camera && <p className="ok" style={{ marginTop: 12 }}>✓ {hi ? "पहले की फ़ोटो ली गई" : "Before photo captured"}</p>}
-      {busy && <Stepper step={busy} hi={hi} />}
-      {busy && preview && <img className="photo scanning" src={preview} alt="" />}
-      {error && <p className="error" style={{ marginTop: 12 }}>{error}</p>}
-      <p className="fineprint">{t(lang, "liveOnly")}</p>
-    </div>
-    <MyActions lang={lang} user={user} />
+        <aside>
+          {busy && preview ? <img className="photo" src={preview} alt={hi ? "आपकी फ़ोटो" : "Your photo"} /> : (
+            <>
+              <h2>{hi ? "हर फ़ोटो की जाँच" : "How each photo is checked"}</h2>
+              <ul className="checks">{CHECKS.map(([name, how]) => <li key={name[0]}><CheckIcon /><span><b>{name[hi ? 1 : 0]}</b><br />{how[hi ? 1 : 0]}</span></li>)}</ul>
+              <p className="note">{hi ? "केवल लाइव कैमरा चलता है, गैलरी नहीं।" : "Only the live camera works here, not your gallery."}</p>
+            </>
+          )}
+        </aside>
+      </div>
+      <MyActions lang={lang} user={user} />
     </>
   );
 }

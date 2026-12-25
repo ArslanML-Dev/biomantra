@@ -14,8 +14,8 @@ export default function Settings({ lang }: { lang: Lang }) {
     const ok = await testServer(url);
     setBusy(false);
     setMessage(ok
-      ? { ok, text: hi ? `✓ जुड़ गया: ${normalizeServerUrl(url)}` : `✓ Connected to ${normalizeServerUrl(url)}` }
-      : { ok, text: hi ? "✗ सर्वर नहीं मिला। पता, Wi-Fi और लैपटॉप पर start_demo.ps1 जाँचें।" : "✗ No answer. Check the address, that the phone is on the same Wi-Fi, and that start_demo.ps1 is running." });
+      ? { ok, text: hi ? `जुड़ गया: ${normalizeServerUrl(url)}` : `Connected to ${normalizeServerUrl(url)}` }
+      : { ok, text: hi ? "सर्वर नहीं मिला। पता, Wi-Fi और लैपटॉप पर start_demo.ps1 जाँचें।" : "No answer. Check the address, that the phone is on the same Wi-Fi, and that start_demo.ps1 is running." });
   };
 
   /** Save the address on this device. */
@@ -37,20 +37,20 @@ export default function Settings({ lang }: { lang: Lang }) {
   };
 
   return (
-    <div className="card">
-      <h2>{hi ? "सेटिंग्स" : "Settings"}</h2>
-      <label htmlFor="server" className="muted">{hi ? "सर्वर URL" : "Server URL"}</label>
+    <div className="page narrow">
+      <h1>{hi ? "सेटिंग्स" : "Settings"}</h1>
+      <label htmlFor="server" className="note">{hi ? "सर्वर URL" : "Server URL"}</label>
       <input id="server" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
         placeholder="http://192.168.1.19:8000" value={url} onChange={(e) => { setUrl(e.target.value); setMessage(null); }} />
-      <p className="muted">{hi
+      <p className="note">{hi
         ? "लैपटॉप पर start_demo.ps1 चलाएँ और वहाँ दिखाया गया पता यहाँ लिखें।"
         : "Run start_demo.ps1 on the laptop and type the address it shows here."}</p>
       <div className="row">
-        <button className="btn ghost" disabled={busy || !url.trim()} onClick={test}>{busy ? "…" : hi ? "कनेक्शन जाँचें" : "Test connection"}</button>
+        <button className="btn quiet" disabled={busy || !url.trim()} onClick={test}>{busy ? "…" : hi ? "कनेक्शन जाँचें" : "Test connection"}</button>
         <button className="btn" disabled={!url.trim()} onClick={save}>{hi ? "सेव करें" : "Save"}</button>
       </div>
-      {message && <p className={message.ok ? "ok" : "error"}>{message.text}</p>}
-      <button className="linkbtn" onClick={reset}>{hi ? "डिफ़ॉल्ट पर लौटें" : "Reset to default"}</button>
+      {message && <p className={message.ok ? "good" : "bad"}>{message.text}</p>}
+      <button className="plain" onClick={reset}>{hi ? "डिफ़ॉल्ट पर लौटें" : "Reset to default"}</button>
     </div>
   );
 }
