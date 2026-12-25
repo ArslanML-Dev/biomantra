@@ -139,7 +139,9 @@ Always add: **"This is general awareness, not medical advice."** (Hindi: "यह
 - Build exactly one feature row with the **same function** used in training (`build_features`).
 - Cache the result for 30 minutes.
 
-## 6. Database (SQLite, `backend/biomantra.db`)
+## 6. Database (Postgres on the live server through `DATABASE_URL`; SQLite `backend/biomantra.db` locally)
+
+Both use the schema in `backend/app/db.py`. Photos are stored in the `photos` table, resized to at most 1600 px, and served at `/uploads/{name}`.
 ```sql
 CREATE TABLE institutions (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, institution_id INTEGER REFERENCES institutions(id));

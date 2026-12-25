@@ -18,7 +18,7 @@ You are helping a B.Tech CSE (Data Science) student build a **3-day prototype** 
 4. **Website:** the same React code serves the map, leaderboard, admin review and About page.
 
 ## Stack (don't change without asking)
-- **Backend:** Python 3.11, FastAPI, SQLite, pandas, LightGBM, SHAP, Ultralytics YOLOv8n (pretrained), imagehash.
+- **Backend:** Python 3.11, FastAPI, Postgres on the live server (SQLite for local demos), pandas, LightGBM, SHAP, Ultralytics YOLOv8n (pretrained), imagehash.
 - **Frontend:** React + Vite + TypeScript, packaged with Capacitor (camera, geolocation) for Android, and deployed as a website.
 - **Data:** OpenWeather Air Pollution API, with Open-Meteo as a free fallback, and Open-Meteo for weather.
 
