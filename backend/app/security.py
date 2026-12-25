@@ -89,3 +89,25 @@ def solve_pow(challenge: str, bits: int) -> str:
     while leading_zero_bits(hashlib.sha256(f"{challenge}:{nonce}".encode()).digest()) < bits:
         nonce += 1
     return str(nonce)
+
+
+ADMIN_SESSION_S = 8 * 3600  # a reviewer signs in again after one working day
+
+
+def _sign_session(body: str, admin_token: str) -> str:
+    """HMAC keyed by the admin token, so changing ADMIN_TOKEN signs every reviewer out at once."""
+    return hmac.new(admin_token.encode(), f"admin-session:{body}".encode(), hashlib.sha256).hexdigest()
+
+
+def new_admin_session(admin_token: str) -> str:
+    """Cookie value for a signed-in reviewer: expiry, random part and signature (never the token itself)."""
+    body = f"{int(time.time()) + ADMIN_SESSION_S}.{secrets.token_hex(8)}"
+    return f"{body}.{_sign_session(body, admin_token)}"
+
+
+def valid_admin_session(value: str | None, admin_token: str) -> bool:
+    """True if this cookie was signed by us and has not expired."""
+    body, _, signature = (value or "").rpartition(".")
+    if not body or not hmac.compare_digest(signature.encode(), _sign_session(body, admin_token).encode()):
+        return False
+    return int(body.split(".")[0]) > time.time()

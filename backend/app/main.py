@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncIterator, Literal
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -43,7 +43,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Bio Mantra API", lifespan=lifespan)
-# No cookies/credentials are used (admin sends a header token), so allowing any origin is safe here;
+# Credentials are not allowed cross-origin (the admin cookie only works through the website's own /api path),
+# so allowing any origin is safe here;
 # this covers the website, capacitor://localhost and http://localhost.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
@@ -66,6 +67,8 @@ async def headers(request: Request, call_next):  # noqa: ANN001, ANN201 (Starlet
         response.headers.setdefault(key, value)
     if request.method == "GET" and response.status_code == 200 and request.url.path.startswith(CACHEABLE):
         response.headers["Cache-Control"] = "public, max-age=30"
+    if request.url.path.startswith("/admin"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 
@@ -397,8 +400,13 @@ ADMIN_MAX_FAILURES = 5
 ADMIN_LOCK_S = 15 * 60
 
 
-def require_admin(token: str | None, request: Request) -> None:
-    """Reject the request unless X-Admin-Token matches ADMIN_TOKEN; lock an IP out after 5 wrong tries."""
+ADMIN_COOKIE = "biomantra_admin"
+
+
+def check_admin_token(token: str | None, request: Request) -> None:
+    """Reject the request unless the token matches ADMIN_TOKEN; lock an IP out after 5 wrong tries."""
+    if os.getenv("RENDER") and settings.ADMIN_TOKEN == "change-me":
+        raise HTTPException(503, "Admin is off until ADMIN_TOKEN is set on the server.")
     ip = client_ip(request)
     if security.recent_count(ip, "admin_fail", ADMIN_LOCK_S) >= ADMIN_MAX_FAILURES:
         raise HTTPException(429, "Too many wrong admin tokens. Try again in 15 minutes.")
@@ -407,10 +415,41 @@ def require_admin(token: str | None, request: Request) -> None:
         raise HTTPException(401, "invalid admin token")
 
 
-@app.get("/admin/review")
-def review_queue(request: Request, x_admin_token: str | None = Header(None)) -> list[dict]:
+def require_admin(request: Request, x_admin_token: str | None = Header(None)) -> None:
+    """Allow a signed-in reviewer (session cookie) or a script that sends X-Admin-Token."""
+    if x_admin_token is not None:
+        check_admin_token(x_admin_token, request)
+    elif not security.valid_admin_session(request.cookies.get(ADMIN_COOKIE), settings.ADMIN_TOKEN):
+        raise HTTPException(401, "Please sign in.")
+
+
+class AdminLogin(BaseModel):
+    """Body of POST /admin/login."""
+
+    token: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/admin/login")
+def admin_login(body: AdminLogin, request: Request, response: Response) -> dict:
+    """Swap the admin token for an 8-hour cookie that page scripts cannot read."""
+    check_admin_token(body.token, request)
+    # The website calls this through its own address (/api/admin/...), so the cookie is first-party.
+    response.set_cookie(ADMIN_COOKIE, security.new_admin_session(settings.ADMIN_TOKEN),
+                        max_age=security.ADMIN_SESSION_S, path="/", httponly=True, samesite="strict",
+                        secure=bool(os.getenv("RENDER")))
+    return {"ok": True}
+
+
+@app.post("/admin/logout")
+def admin_logout(response: Response) -> dict:
+    """Remove the reviewer's cookie."""
+    response.delete_cookie(ADMIN_COOKIE, path="/", httponly=True, samesite="strict", secure=bool(os.getenv("RENDER")))
+    return {"ok": True}
+
+
+@app.get("/admin/review", dependencies=[Depends(require_admin)])
+def review_queue() -> list[dict]:
     """Actions waiting for a human reviewer, with photo URLs and detections."""
-    require_admin(x_admin_token, request)
     with get_conn() as conn:
         rows = conn.execute("""SELECT a.*, u.name AS user_name FROM actions a
                                JOIN users u ON u.id = a.user_id
@@ -424,10 +463,9 @@ def review_queue(request: Request, x_admin_token: str | None = Header(None)) -> 
              "reasons": json.loads(r["reasons"])} for r in rows]
 
 
-@app.post("/admin/review/{action_id}/assist")
-def review_assist(action_id: int, request: Request, x_admin_token: str | None = Header(None)) -> dict:
+@app.post("/admin/review/{action_id}/assist", dependencies=[Depends(require_admin)])
+def review_assist(action_id: int) -> dict:
     """AI second opinion (Gemini vision, or rules offline) on one action waiting for review."""
-    require_admin(x_admin_token, request)
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
     if row is None:
@@ -437,11 +475,9 @@ def review_assist(action_id: int, request: Request, x_admin_token: str | None = 
                                (UPLOADS_DIR / row["photo_path"]).read_bytes(), before)
 
 
-@app.post("/admin/review/{action_id}")
-def review_action(action_id: int, body: ReviewDecision, request: Request,
-                  x_admin_token: str | None = Header(None)) -> dict:
+@app.post("/admin/review/{action_id}", dependencies=[Depends(require_admin)])
+def review_action(action_id: int, body: ReviewDecision) -> dict:
     """Approve (points given now) or reject an action that needs review."""
-    require_admin(x_admin_token, request)
     with get_conn() as conn:
         row = conn.execute("SELECT status FROM actions WHERE id = ?", (action_id,)).fetchone()
         if row is None:

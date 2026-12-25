@@ -1,6 +1,7 @@
 // App layout: top bar, user picker gate, routes and the floating bottom nav (Home · Act · Leaderboard · Map).
 import { lazy, Suspense, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import type { Lang, User } from "./api";
 import { t } from "./i18n";
 import { loadUser, saveUser } from "./user";
@@ -60,7 +61,6 @@ export default function App() {
         </Link>
         <nav className="toplinks">
           <NavLink to="/about">{t(lang, "about")}</NavLink>
-          <NavLink to="/admin">{t(lang, "admin")}</NavLink>
           <NavLink to="/settings" className="gear" aria-label={t(lang, "settings")} title={t(lang, "settings")}><GearIcon /></NavLink>
         </nav>
       </header>
@@ -74,7 +74,8 @@ export default function App() {
                 <Route path="/leaderboard" element={<Leaderboard lang={lang} user={user} />} />
                 <Route path="/map" element={<MapPage lang={lang} />} />
                 <Route path="/air" element={<Environment lang={lang} />} />
-                <Route path="/admin" element={<Admin />} />
+                {/* Staff only: not linked anywhere, needs a sign-in, and not part of the phone app. */}
+                {!Capacitor.isNativePlatform() && <Route path="/admin" element={<Admin />} />}
                 <Route path="/about" element={<About />} />
                 <Route path="/settings" element={<Settings lang={lang} />} />
                 <Route path="*" element={<NotFound lang={lang} />} />

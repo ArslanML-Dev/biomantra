@@ -139,16 +139,25 @@ function errorText(body: string): string {
 }
 
 /** Fetch JSON from the API; throw an Error with the server's message on failure. */
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, base = apiUrl()): Promise<T> {
   let resp: Response;
   try {
-    resp = await fetch(apiUrl() + path, { ...init, signal: AbortSignal.timeout(60000) });
+    resp = await fetch(base + path, { ...init, signal: AbortSignal.timeout(60000) });
   } catch {
     throw new Error(`Cannot reach the server at ${apiUrl()}. The free server may still be waking up: try again in a minute. ` +
       "On the phone app, also check Settings → Server URL and that the laptop is on the same Wi-Fi.");
   }
   if (!resp.ok) throw new Error(`${resp.status}: ${errorText(await resp.text())}`);
   return resp.json() as Promise<T>;
+}
+
+/** Admin calls go through the website's own address (/api/admin → backend, see vercel.json and vite.config.ts),
+ *  so the sign-in cookie is first-party and page scripts can never read it. */
+function admin<T>(path: string, body?: unknown): Promise<T> {
+  const init = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  return request<T>(`/admin${path}`, init, "/api");
 }
 
 const WEATHER_FIELDS = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation";
@@ -228,15 +237,12 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
   }),
   digest: (lang: Lang) => request<Digest>(`/ai/digest?lang=${lang}`),
-  assist: (id: number, token: string) =>
-    request<ReviewAdvice>(`/admin/review/${id}/assist`, { method: "POST", headers: { "X-Admin-Token": token } }),
-  reviewQueue: (token: string) => request<ReviewItem[]>("/admin/review", { headers: { "X-Admin-Token": token } }),
-  review: (id: number, decision: "approve" | "reject", reviewer: string, token: string) =>
-    request<{ id: number; status: string; points: number }>(`/admin/review/${id}`, {
-      method: "POST",
-      headers: { "X-Admin-Token": token, "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, reviewer }),
-    }),
+  adminLogin: (token: string) => admin<{ ok: boolean }>("/login", { token }),
+  adminLogout: () => admin<{ ok: boolean }>("/logout", {}),
+  assist: (id: number) => admin<ReviewAdvice>(`/review/${id}/assist`, {}),
+  reviewQueue: () => admin<ReviewItem[]>("/review"),
+  review: (id: number, decision: "approve" | "reject", reviewer: string) =>
+    admin<{ id: number; status: string; points: number }>(`/review/${id}`, { decision, reviewer }),
 };
 
 /** Solve the server's bot check (a short proof of work), then upload the action. */

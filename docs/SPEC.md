@@ -231,7 +231,9 @@ Order matters: run the cheap checks first, AI last.
 
 `GET /hotspots` → `[{"id":3,"lat":..,"lon":..,"created_at":"..","open":true}]`
 
-`GET /admin/review` (header `X-Admin-Token`) → the list of `needs_review` actions, with a photo URL and detections.
+`POST /admin/login` with body `{"token":"…"}` sets an 8-hour HttpOnly, SameSite=Strict session cookie; `POST /admin/logout` removes it. The website calls these through its own address (`/api/admin/*`, proxied by `vercel.json`), so the cookie is first-party.
+
+`GET /admin/review` (session cookie, or header `X-Admin-Token` for scripts) → the list of `needs_review` actions, with a photo URL and detections.
 
 `POST /admin/review/{id}` with body `{"decision":"approve"|"reject","reviewer":"name"}`.
 

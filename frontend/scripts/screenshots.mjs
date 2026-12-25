@@ -22,7 +22,10 @@ const PAGES = [
   ["06_leaderboard_users", "/leaderboard", { user: USER }, (p) => p.getByRole("button", { name: "Users" }).click()],
   ["07_map", "/map", { user: USER }],
   ["08_admin_login", "/admin", { user: USER }],
-  ["09_admin_queue", "/admin", { user: USER, adminToken: TOKEN }],
+  ["09_admin_queue", "/admin", { user: USER }, async (p) => {
+    await p.getByLabel("Access token").fill(TOKEN);
+    await p.getByRole("button", { name: "Sign in" }).click();
+  }],
   ["10_about", "/about", { user: USER }],
   ["11_settings", "/settings", { user: USER }],
 ];
@@ -37,7 +40,6 @@ async function shoot(browser, size, [name, path, storage, step]) {
     sessionStorage.clear();
     if (s.user) localStorage.setItem("user", JSON.stringify(s.user));
     if (s.lang) localStorage.setItem("lang", s.lang);
-    if (s.adminToken) sessionStorage.setItem("adminToken", s.adminToken);
   }, storage);
   const page = await context.newPage();
   const errors = [];

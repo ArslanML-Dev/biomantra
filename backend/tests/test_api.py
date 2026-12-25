@@ -394,3 +394,35 @@ def test_review_assist_uses_gemini_vision_when_key_set(client: TestClient, monke
     advice = client.post(f"/admin/review/{item['id']}/assist", headers={"X-Admin-Token": settings.ADMIN_TOKEN}).json()
     assert advice["source"] == "gemini" and advice["suggestion"] == "approve"
     assert any("inline_data" in p for p in sent["parts"])
+
+
+def test_admin_cookie_session(client: TestClient) -> None:
+    """Signing in sets an HttpOnly strict cookie that opens the queue; signing out closes it again."""
+    assert client.post("/admin/login", json={"token": "wrong"}).status_code == 401
+    assert client.get("/admin/review").status_code == 401
+    login = client.post("/admin/login", json={"token": settings.ADMIN_TOKEN})
+    cookie = login.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie and settings.ADMIN_TOKEN not in cookie
+    queue = client.get("/admin/review")
+    assert queue.status_code == 200 and queue.headers["cache-control"] == "no-store"
+    assert client.post("/admin/logout").status_code == 200
+    assert client.get("/admin/review").status_code == 401
+
+
+def test_admin_session_forged_or_expired(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Edited, foreign, malformed and expired session cookies are all refused."""
+    good = security.new_admin_session("token")
+    assert security.valid_admin_session(good, "token")
+    for bad in (None, "", "x", "a.b.c", "9999999999" + good[10:], good[:-1] + "é"):
+        assert not security.valid_admin_session(bad, "token")
+    assert not security.valid_admin_session(good, "changed-token")
+    later = security.time.time() + security.ADMIN_SESSION_S + 1
+    monkeypatch.setattr(security.time, "time", lambda: later)
+    assert not security.valid_admin_session(good, "token")
+
+
+def test_admin_off_with_default_token_on_render(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deployed server that still has the default token refuses every admin sign-in."""
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setattr(main, "settings", type(settings)(ADMIN_TOKEN="change-me"))
+    assert client.post("/admin/login", json={"token": "change-me"}).status_code == 503
