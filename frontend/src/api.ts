@@ -17,6 +17,10 @@ export function isPrivateAddress(url: string): boolean {
     /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
 }
 
+const BUILT_IN = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+/** The server address can be changed only when running the project on a laptop, or in an app built for one. */
+export const canSetServer = import.meta.env.DEV || (Capacitor.isNativePlatform() && isPrivateAddress(BUILT_IN));
+
 /** True if this saved/typed server address is ignored here: the public website never uses a LAN address. */
 export const ignoredHere = (url: string): boolean =>
   location.hostname === DEPLOYED_SITE_HOST && isPrivateAddress(url);
@@ -25,9 +29,9 @@ export const ignoredHere = (url: string): boolean =>
  *  else (laptop dev website) same host on port 8000, else VITE_API_URL. */
 export function apiUrl(): string {
   const saved = localStorage.getItem(SERVER_KEY);
-  if (saved && !ignoredHere(saved)) return saved;
+  if (canSetServer && saved && !ignoredHere(saved)) return saved;
   if (import.meta.env.DEV && !Capacitor.isNativePlatform()) return `${location.protocol}//${location.hostname}:8000`;
-  return (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+  return BUILT_IN;
 }
 
 /** Clean up a typed server address: add http:// if missing, drop a trailing slash. */
@@ -74,7 +78,11 @@ export type Brief = {
 };
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 export type AskReply = { answer: string; source: "gemini" | "offline"; model: string | null };
-export type User = { id: number; name: string; institution_id: number; institution: string };
+export type Role = "member" | "staff" | "admin";
+export type User = { id: number; name: string; username: string; role: Role; institution_id: number; institution: string };
+/** What signing up, signing in or recovering answers; token only for the phone app. */
+export type SignedIn = { user: User; token?: string; recovery_code?: string };
+export type SignUpForm = { username: string; password: string; name: string; institution_id: number };
 export type ModelScores = {
   mae: number; rmse: number; r2: number; acc_cat: number; macro_f1: number; recall_poor_plus: number;
 };
@@ -89,7 +97,7 @@ export type Metrics = {
   persistence: ModelScores; linear: ModelScores; lightgbm: ModelScores; experiments: Experiment[];
 };
 export type Meta = {
-  users: User[]; institutions: { id: number; name: string }[]; model_metrics: Metrics;
+  institutions: { id: number; name: string }[]; model_metrics: Metrics;
   location: { lat: number; lon: number };
 };
 export type LeaderRow = {
@@ -97,8 +105,14 @@ export type LeaderRow = {
 };
 export type Hotspot = {
   id: number; lat: number; lon: number; created_at: string; open: boolean; cleaned_at: string | null; photo_url?: string | null;
+  place: string | null; assigned_to: string | null; assigned_at: string | null; due_at: string | null;
+  fixed_at: string | null; sent_at: string | null; proof_url: string | null; typed_place?: string | null; // typed_place: staff only
+};
+export type ReportStep = {
+  step: "assign" | "fixed" | "reopen" | "rename" | "remove"; team?: string; days?: number; place?: string;
 };
 export type MyAction = {
+  place: string | null; report_id: number | null;
   id: number; action_type: string; status: ActionResult["status"]; points: number; confidence: number | null;
   reasons: string[]; server_time: string; photo_url: string;
 };
@@ -124,6 +138,7 @@ export type ActionResult = {
   points: number; reasons: string[]; detections: Detection[];
 };
 export type ReviewItem = {
+  place: string | null;
   id: number; user_name: string; action_type: string; confidence: number; server_time: string;
   photo_url: string; before_photo_url: string | null; detections: Detection[]; reasons: string[];
 };
@@ -155,13 +170,27 @@ async function request<T>(path: string, init?: RequestInit, base = apiUrl()): Pr
   return resp.json() as Promise<T>;
 }
 
-/** Admin calls go through the website's own address (/api/admin → backend, see vercel.json and vite.config.ts),
- *  so the sign-in cookie is first-party and page scripts can never read it. */
-function admin<T>(path: string, body?: unknown): Promise<T> {
-  const init = body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  };
-  return request<T>(`/admin${path}`, init, "/api");
+const TOKEN_KEY = "session"; // phone app only; the website uses a cookie that page scripts cannot read
+const native = Capacitor.isNativePlatform();
+
+/** Calls that need to know who you are. The website uses its own address (/api, see vercel.json and vite.config.ts),
+ *  so the sign-in cookie is first-party; the phone app sends its token. */
+function signed<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!native) return request<T>(path, init, "/api");
+  const token = localStorage.getItem(TOKEN_KEY);
+  return request<T>(path, token ? { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } } : init);
+}
+
+/** Send JSON as the signed-in person. */
+const send = <T,>(path: string, body: unknown) => signed<T>(path, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+/** Sign up, sign in or recover; the phone app keeps the token it gets. */
+async function enter(path: string, body: object): Promise<SignedIn> {
+  const answer = await send<SignedIn>(`/auth/${path}`, { ...body, client: native ? "app" : "web" });
+  if (answer.token) localStorage.setItem(TOKEN_KEY, answer.token);
+  return answer;
 }
 
 const WEATHER_FIELDS = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation";
@@ -237,28 +266,41 @@ export const api = {
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
   hotspots: () => request<Hotspot[]>("/hotspots"),
   submitAction,
-  myActions: (userId: number) => request<MyAction[]>(`/users/${userId}/actions`),
+  me: () => signed<{ user: User | null }>("/me"),
+  register: async (form: SignUpForm) => enter("register", { ...form, ...await botCheck() }),
+  login: (username: string, password: string) => enter("login", { username, password }),
+  recover: (username: string, code: string, password: string) => enter("recover", { username, code, password }),
+  logout: () => send("/auth/logout", {}).finally(() => localStorage.removeItem(TOKEN_KEY)),
+  deleteAccount: (password: string) => send("/me/delete", { password }).then(() => localStorage.removeItem(TOKEN_KEY)),
+  myActions: () => signed<MyAction[]>("/me/actions"),
   stats: () => request<Stats>("/stats"),
   explainEnv: (lang: Lang, facts: EnvFacts) => request<EnvExplain>("/ai/explain-env", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
   }),
   digest: (lang: Lang) => request<Digest>(`/ai/digest?lang=${lang}`),
-  adminLogin: (token: string) => admin<{ ok: boolean }>("/login", { token }),
-  adminLogout: () => admin<{ ok: boolean }>("/logout", {}),
-  assist: (id: number) => admin<ReviewAdvice>(`/review/${id}/assist`, {}),
-  reviewQueue: () => admin<ReviewItem[]>("/review"),
-  review: (id: number, decision: "approve" | "reject", reviewer: string) =>
-    admin<{ id: number; status: string; points: number }>(`/review/${id}`, { decision, reviewer }),
+  adminLogin: (token: string) => send("/admin/login", { token }),
+  adminLogout: () => send("/admin/logout", {}),
+  whoami: () => signed<{ name: string; role: Role }>("/admin/whoami"),
+  assist: (id: number) => send<ReviewAdvice>(`/admin/review/${id}/assist`, {}),
+  reviewQueue: () => signed<ReviewItem[]>("/admin/review"),
+  review: (id: number, decision: "approve" | "reject") => send(`/admin/review/${id}`, { decision }),
+  staffReports: () => signed<Hotspot[]>("/admin/reports"),
+  moveReport: (id: number, change: ReportStep) => send(`/admin/reports/${id}`, change),
+  people: () => signed<User[]>("/admin/people"),
+  changePerson: (id: number, change: { role?: Role; new_code?: boolean }) =>
+    send<{ recovery_code: string | null }>(`/admin/people/${id}`, change),
 };
 
-/** Solve the server's bot check (a short proof of work), then upload the action. */
-async function submitAction(form: FormData): Promise<ActionResult> {
+/** Solve the server's bot check: a short proof of work, so no picture puzzles and no outside service. */
+async function botCheck(): Promise<{ pow_challenge?: string; pow_nonce?: string }> {
   const puzzle = await request<{ challenge: string; bits: number; required: boolean }>("/challenge");
-  if (puzzle.required) {
-    form.set("pow_challenge", puzzle.challenge);
-    form.set("pow_nonce", await solvePow(puzzle.challenge, puzzle.bits));
-  }
-  return request<ActionResult>("/actions", { method: "POST", body: form });
+  return puzzle.required ? { pow_challenge: puzzle.challenge, pow_nonce: await solvePow(puzzle.challenge, puzzle.bits) } : {};
+}
+
+/** Pass the bot check, then upload the photo. */
+async function submitAction(form: FormData): Promise<ActionResult> {
+  Object.entries(await botCheck()).forEach(([key, value]) => form.set(key, value));
+  return signed<ActionResult>("/actions", { method: "POST", body: form });
 }
 
 /** Public open-data download links (GeoJSON / CSV of hotspots). */

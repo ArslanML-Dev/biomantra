@@ -7,24 +7,24 @@ import { mkdirSync } from "node:fs";
 const BASE = "http://localhost:5173";
 const OUT = process.argv[2] ?? "../docs/evidence/screens";
 const TOKEN = process.argv[3] ?? "change-me";
-const USER = { id: 1, name: "Aarav Sharma", institution_id: 1, institution: "CSE-DS" };
+const USER = null; // pages are taken signed out
 const SIZES = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   laptop: { viewport: { width: 1366, height: 768 } },
 };
 // [file name, path, localStorage to set, extra step]
 const PAGES = [
-  ["01_user_picker", "/", {}],
+  ["01_account", "/account", {}],
   ["02_home_en", "/", { user: USER, lang: "en" }],
   ["03_home_hi", "/", { user: USER, lang: "hi" }],
   ["04_act_website", "/act", { user: USER }],
   ["05_leaderboard_institutions", "/leaderboard", { user: USER }],
-  ["06_leaderboard_users", "/leaderboard", { user: USER }, (p) => p.getByRole("button", { name: "Users" }).click()],
+  ["06_leaderboard_users", "/leaderboard", { user: USER }, (p) => p.getByRole("button", { name: "People" }).click()],
   ["07_map", "/map", { user: USER }],
   ["08_admin_login", "/admin", { user: USER }],
   ["09_admin_queue", "/admin", { user: USER }, async (p) => {
-    await p.getByLabel("Access token").fill(TOKEN);
-    await p.getByRole("button", { name: "Sign in" }).click();
+    await p.getByLabel("Owner access token").fill(TOKEN);
+    await p.getByRole("button", { name: "Sign in as owner" }).click();
   }],
   ["10_about", "/about", { user: USER }],
   ["11_settings", "/settings", { user: USER }],

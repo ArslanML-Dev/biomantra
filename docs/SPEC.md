@@ -218,7 +218,8 @@ Order matters: run the cheap checks first, AI last.
 ```
 
 `POST /actions` (multipart/form-data)
-- Fields: `user_id`, `action_type`, `lat`, `lon`, `client_time` (ISO 8601), `photo` (file), `before_photo` (file, cleanup only).
+- Needs a signed-in person (see Accounts below), who gets the points.
+- Fields: `action_type`, `lat`, `lon`, `client_time` (ISO 8601), `photo` (file), `before_photo` (file, cleanup only), `place` (optional, dumping reports), `report_id` (cleanup of a known report: its own photo is the "before", and the new photo must be taken within 150 m of it).
 - Response:
 ```json
 {"id":17,"status":"needs_review","confidence":0.48,"points":0,
@@ -231,15 +232,25 @@ Order matters: run the cheap checks first, AI last.
 [{"rank":1,"id":2,"name":"CSE-DS","points_total":40,"points_week":22,"goal":50,"progress":0.44}]
 ```
 
-`GET /hotspots` → `[{"id":3,"lat":..,"lon":..,"created_at":"..","open":true}]`
+`GET /hotspots` → one row per checked dumping report: `id`, `lat`, `lon`, `place`, `sent_at`, `created_at` (checked), `assigned_to`, `assigned_at`, `due_at`, `fixed_at`, `open`, `cleaned_at`, `photo_url`, `proof_url`.
 
-`POST /admin/login` with body `{"token":"…"}` sets an 8-hour HttpOnly, SameSite=Strict session cookie; `POST /admin/logout` removes it. The website calls these through its own address (`/api/admin/*`, proxied by `vercel.json`), so the cookie is first-party.
+**Accounts** (`backend/app/accounts.py`). No email is needed; a recovery code is shown once at sign-up.
+- `POST /auth/register` `{username, password, name, institution_id, pow_challenge, pow_nonce}`, `POST /auth/login` `{username, password}`, `POST /auth/recover` `{username, code, password}`, `POST /auth/logout`.
+- The website gets an HttpOnly, SameSite=Strict cookie for 30 days. The phone app sends `"client":"app"` and gets a token for the `Authorization: Bearer` header.
+- `GET /me`, `GET /me/actions`, `POST /me/delete` `{password}`.
+- Roles: `member`, `staff` (checks photos, moves reports), `admin` (also gives roles). The first admin is made by signing in on `/admin` with `ADMIN_TOKEN` and changing the role under People.
+
+**Staff** (`backend/app/staff.py`; staff or admin account, owner cookie, or header `X-Admin-Token`)
+- `GET /admin/reports`, `POST /admin/reports/{id}` `{"step":"assign","team":"..","days":3,"place":".."}`. Other steps: `fixed`, `reopen`, `rename`, `remove`. Each step is kept in `report_log` with who did it.
+- `GET /admin/people`, `POST /admin/people/{id}` `{"role":".."}` or `{"new_code":true}` (admin only).
+
+`POST /admin/login` with body `{"token":"…"}` sets an 8-hour HttpOnly, SameSite=Strict session cookie; `POST /admin/logout` removes it. The website calls these through its own address (`/api/*`, proxied by `vercel.json`), so the cookie is first-party.
 
 `GET /admin/review` (session cookie, or header `X-Admin-Token` for scripts) → the list of `needs_review` actions, with a photo URL and detections.
 
-`POST /admin/review/{id}` with body `{"decision":"approve"|"reject","reviewer":"name"}`.
+`POST /admin/review/{id}` with body `{"decision":"approve"|"reject"}`. The reviewer is the signed-in person, who cannot decide on their own photo.
 
-`GET /meta` → `{"users":[...],"institutions":[...],"model_metrics":{...}}`. This feeds the app's user picker and About page.
+`GET /meta` → `{"institutions":[...],"model_metrics":{...}}`. This feeds the sign-up form and the About page.
 
 Static files: `/uploads/{file}`.
 
@@ -272,7 +283,7 @@ Static files: `/uploads/{file}`.
    - The "COCO stand-in classes" note.
    - The no-medical-advice note.
 
-**User picker:** the first launch asks "Who are you?" from `/meta` users, stored in `localStorage` (prototype, no passwords).
+**`/account`:** sign up, sign in, recovery code, what you have sent, delete the account. Reading the site never needs an account; sending a photo does.
 
 ## 11. Android (Capacitor)
 - `npx cap init "Bio Mantra" in.biomantra.app --web-dir=dist`, then `npx cap add android`.

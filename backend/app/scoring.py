@@ -28,15 +28,37 @@ def close_nearest_hotspot(conn: Any, action_id: int, lat: float, lon: float,
                           when: str) -> int | None:
     """Close the nearest open hotspot within 150 m of a cleanup; return its id."""
     open_spots = conn.execute(
-        "SELECT id, lat, lon FROM hotspots WHERE cleaned_action_id IS NULL").fetchall()
+        "SELECT id, lat, lon FROM hotspots WHERE cleaned_action_id IS NULL AND removed_at IS NULL").fetchall()
     near = [(haversine_km(lat, lon, s["lat"], s["lon"]), s["id"]) for s in open_spots]
     near = [n for n in near if n[0] <= HOTSPOT_CLOSE_KM]
     if not near:
         return None
-    spot_id = min(near)[1]
-    conn.execute("UPDATE hotspots SET cleaned_action_id = ?, cleaned_at = ? WHERE id = ?",
-                 (action_id, when, spot_id))
-    return spot_id
+    close_hotspot(conn, min(near)[1], action_id, when)
+    return min(near)[1]
+
+
+def close_hotspot(conn: Any, spot_id: int, action_id: int, when: str) -> None:
+    """Mark a spot clean, with the clean-up photo as proof. A volunteer's clean-up also counts as the fix."""
+    conn.execute("""UPDATE hotspots SET cleaned_action_id = ?, cleaned_at = ?, fixed_at = COALESCE(fixed_at, ?)
+                    WHERE id = ? AND cleaned_action_id IS NULL AND removed_at IS NULL""", (action_id, when, when, spot_id))
+
+
+def report_rows(conn: Any, for_staff: bool = False) -> list[dict]:
+    """Every dumping report that is not taken down, with how far it has come and its photos.
+
+    What the sender typed about the place is shown to staff only; the public sees the name staff confirmed.
+    """
+    rows = conn.execute("""SELECT h.*, a.photo_path, a.server_time, a.place AS typed_place, c.photo_path AS proof_path FROM hotspots h
+                           LEFT JOIN actions a ON a.id = h.action_id
+                           LEFT JOIN actions c ON c.id = h.cleaned_action_id
+                           WHERE h.removed_at IS NULL ORDER BY h.id""").fetchall()
+    return [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "place": r["place"] or None,
+             "sent_at": r["server_time"], "created_at": r["created_at"],
+             "assigned_to": r["assigned_to"], "assigned_at": r["assigned_at"], "due_at": r["due_at"],
+             "fixed_at": r["fixed_at"], "open": r["cleaned_action_id"] is None, "cleaned_at": r["cleaned_at"],
+             "photo_url": f"/uploads/{r['photo_path']}" if r["photo_path"] else None,
+             "proof_url": f"/uploads/{r['proof_path']}" if r["proof_path"] else None,
+             **({"typed_place": r["typed_place"]} if for_staff else {})} for r in rows]
 
 
 def apply_approval(conn: Any, action_id: int) -> int:
@@ -48,7 +70,9 @@ def apply_approval(conn: Any, action_id: int) -> int:
     if action["action_type"] == "dumping_report":
         conn.execute("INSERT INTO hotspots (action_id, lat, lon, created_at) VALUES (?, ?, ?, ?)",
                      (action_id, action["lat"], action["lon"], when))
-    if action["action_type"] == "cleanup":
+    if action["action_type"] == "cleanup" and action["hotspot_id"]:
+        close_hotspot(conn, action["hotspot_id"], action_id, when)
+    elif action["action_type"] == "cleanup":
         close_nearest_hotspot(conn, action_id, action["lat"], action["lon"], when)
     return points
 
@@ -63,8 +87,9 @@ def leaderboard(conn: Any, scope: str, now: datetime) -> list[dict]:
                COALESCE(SUM(CASE WHEN COALESCE(a.reviewed_at, a.server_time) >= ?
                                  THEN a.points END), 0) AS points_week
         FROM institutions i
-        JOIN users u ON u.institution_id = i.id
+        LEFT JOIN users u ON u.institution_id = i.id
         LEFT JOIN actions a ON a.user_id = u.id AND a.status = 'approved'
+        {"WHERE u.username IS NOT NULL OR a.id IS NOT NULL" if scope == "users" else ""}
         GROUP BY {t}.id
         ORDER BY points_week DESC, points_total DESC, name""", (since,)).fetchall()
     return [{"rank": rank, **dict(r), "goal": WEEKLY_GOAL,
@@ -77,7 +102,7 @@ def impact_stats(conn: Any, now: datetime) -> dict:
     by_status = dict(conn.execute("SELECT status, COUNT(*) FROM actions GROUP BY status").fetchall())
     by_type = dict(conn.execute("""SELECT action_type, COUNT(*) FROM actions WHERE status = 'approved'
                                    GROUP BY action_type""").fetchall())
-    spots = conn.execute("SELECT created_at, cleaned_at FROM hotspots").fetchall()
+    spots = conn.execute("SELECT created_at, cleaned_at FROM hotspots WHERE removed_at IS NULL").fetchall()
     hours = sorted((datetime.fromisoformat(s["cleaned_at"]) - datetime.fromisoformat(s["created_at"]))
                    .total_seconds() / 3600 for s in spots if s["cleaned_at"])
     since = week_start(now).isoformat(timespec="seconds")

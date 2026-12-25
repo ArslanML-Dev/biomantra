@@ -9,6 +9,7 @@ const STRINGS = {
   reports: { en: "Reports", hi: "रिपोर्टें" },
   leaderboard: { en: "Points", hi: "अंक" },
   about: { en: "About and accuracy", hi: "जानकारी और सटीकता" },
+  account: { en: "Your account", hi: "आपका खाता" },
   settings: { en: "Settings", hi: "सेटिंग्स" },
   awareness: { en: "For awareness, not medical advice.", hi: "जागरूकता के लिए, चिकित्सा सलाह नहीं।" },
   loading: { en: "Loading…", hi: "लोड हो रहा है…" },

@@ -146,7 +146,7 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 | **Explain my air (AI)** | Gemini turns those numbers into 2-3 plain sentences and 3 things to do today, including an eco-action aimed at the main pollutant. Offline, rules do the same. | `POST /ai/explain-env`, `genai.explain_env` |
 | **Best time to be outside** | Hour-by-hour PM2.5 for the next 36 h (Open-Meteo's CAMS forecast, clearly labelled as not our model) with the cleanest 2-hour window between 6 am and 10 pm IST, for a run, a walk or the commute. | `forecast.py` `outlook`, `best_window`; `components/OutlookCard.tsx` |
 | **Advice for *you*** | Pick Everyone, Asthma/sensitive, Runner/sports or With kids/elders, and the tip changes to fit tomorrow's CPCB category, in English or Hindi. It's saved on the device, and it's awareness, not medical advice. | `components/OutlookCard.tsx` |
-| **My submissions** | Every action you sent with its photo, status, points and the server's reasons, so a rejection is never a mystery. | `GET /users/{id}/actions`, `components/MyActions.tsx` |
+| **My submissions** | Every action you sent with its photo, status, points and the server's reasons, so a rejection is never a mystery. | `GET /me/actions`, `components/MyActions.tsx` |
 | **Civic report** | Each open hotspot has a "Send civic report" button that shares a ready-to-forward message: date, days open, an OpenStreetMap link and the photo. | `pages/MapPage.tsx` |
 | **Open data** | Verified hotspots as GeoJSON and CSV (CC BY 4.0) for city offices, NGOs and researchers. | `GET /open-data/hotspots.geojson`, `.csv` |
 | **AI second opinion for reviewers** | In the admin queue, one tap sends the photo (and the before photo) to Gemini vision, which suggests approve or reject with a reason and red flags such as "photo of a screen". Without a key, rule-based advice comes from the detector output. | `POST /admin/review/{id}/assist`, `genai.review_assist` |
@@ -263,7 +263,7 @@ Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, 
 - **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. History only starts in Aug 2022. No OpenWeather key was used.
 - **COCO stand-in classes:** YOLOv8n (COCO) has no sapling or dustbin class. "potted plant" stands in for a sapling, and bottles/cups/bowls/cutlery stand in for litter. Confidence is usually low (a clear plant scored 0.421), so many actions go to human review.
 - **Fraud gate:** server time, geofence and a perceptual hash raise the bar but can't stop everything, e.g. a photo of a screen, or GPS spoofing that stays inside the geofence.
-- **Prototype scope:** demo users with no passwords, and a single campus location. The multi-campus path is in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
+- **Prototype scope:** accounts have no email or ID check, and there is a single campus location. The multi-campus path is in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
 - **Hourly outlook:** the 36-hour bars are Open-Meteo's CAMS model forecast, not our LightGBM model, which predicts only tomorrow's 24-hour mean.
 - **Bot check:** proof of work makes mass uploads expensive; it doesn't stop one determined person (the rate limits and human review handle that).
 - Health tips are **general awareness, not medical advice**.

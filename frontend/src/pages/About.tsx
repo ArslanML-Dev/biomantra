@@ -86,7 +86,8 @@ export default function About() {
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>
           <li><strong>Hourly outlook:</strong> the hour by hour bars on Today are Open-Meteo's CAMS model forecast, not our LightGBM model
             (which predicts only tomorrow's 24-hour mean). The advice there is general awareness, not medical advice.</li>
-          <li><strong>Prototype scope:</strong> a 3-day student prototype with demo users and no passwords. Not for real-world enforcement.</li>
+          <li><strong>Prototype scope:</strong> a student project for one campus. Accounts have a username and password but no email or ID check, so a name is what the person typed. Not for real-world enforcement.</li>
+          <li><strong>Privacy:</strong> report photos, their time and their place are public once checked. Who sent them is not shown with the report.</li>
           <li><strong>GenAI text:</strong> the daily brief and the "Ask Bio Mantra" assistant are written by Google Gemini on the server.
             Gemini only gets the forecast number, its CPCB category and the model's reason, but AI text can still be wrong. Without a Gemini key
             (or if it fails) the brief is hidden and questions get a fixed answer.</li>

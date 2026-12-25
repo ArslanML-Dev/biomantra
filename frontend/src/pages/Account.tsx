@@ -1,0 +1,63 @@
+// Your account: who you are, what you have sent, signing out and deleting the account.
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { api, type Lang, type User } from "../api";
+import AccountForm from "../components/AccountForm";
+import MyActions from "../components/MyActions";
+
+/** Asks for the password, then deletes the account. */
+function DeleteForm({ lang, onDeleted }: { lang: Lang; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const hi = lang === "hi";
+  const remove = (e: FormEvent) => {
+    e.preventDefault();
+    api.deleteAccount(password).then(onDeleted).catch((err: Error) => setError(err.message));
+  };
+  if (!open) return <button className="plain" onClick={() => setOpen(true)}>{hi ? "खाता मिटाएँ" : "Delete account"}</button>;
+  return (
+    <form onSubmit={remove}>
+      <h2>{hi ? "खाता मिटाएँ?" : "Delete your account?"}</h2>
+      <p>{hi ? "आपका नाम, यूज़रनेम और पासवर्ड हट जाएँगे। भेजी हुई फ़ोटो बिना नाम के रहेंगी। यह वापस नहीं हो सकता।"
+        : "Your name, username and password are removed. Photos you sent stay, without your name. This can't be undone."}</p>
+      <label>{hi ? "पासवर्ड" : "Password"}
+        <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      {error && <p className="bad" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn">{hi ? "हाँ, मिटाएँ" : "Delete it"}</button>
+        <button type="button" className="plain" onClick={() => setOpen(false)}>{hi ? "रहने दें" : "Keep it"}</button>
+      </div>
+    </form>
+  );
+}
+
+export default function Account({ lang, user, onUser }: { lang: Lang; user: User | null; onUser: (user: User | null) => void }) {
+  const hi = lang === "hi";
+  const [error, setError] = useState("");
+  if (!user) return <div className="page narrow"><AccountForm lang={lang} onDone={onUser} /></div>;
+  const signOut = () => api.logout().then(() => onUser(null)).catch((e: Error) => setError(e.message));
+  return (
+    <>
+      <div className="page two">
+        <div>
+          <h1>{user.name}</h1>
+          <p>{hi ? `${user.institution}, यूज़रनेम ${user.username}` : `${user.institution}, signed in as ${user.username}`}</p>
+          {error && <p className="bad" role="alert">{error}</p>}
+          <div className="row">
+            <Link className="btn" to="/act">{hi ? "फ़ोटो भेजें" : "Send a photo"}</Link>
+            {user.role !== "member" && <Link className="btn quiet" to="/admin">{hi ? "स्टाफ़ पेज" : "Staff page"}</Link>}
+            <button className="plain" onClick={() => void signOut()}>{hi ? "साइन आउट" : "Sign out"}</button>
+          </div>
+        </div>
+        <aside>
+          <h2>{hi ? "आपकी जानकारी" : "What we keep"}</h2>
+          <p>{hi ? "नाम, यूज़रनेम, विभाग, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी, और कुछ नहीं। कोई विज्ञापन या ट्रैकिंग नहीं।"
+            : "Your name, username and department, and the time and place of each photo. One cookie keeps you signed in. No ads and no tracking."}</p>
+          <DeleteForm lang={lang} onDeleted={() => onUser(null)} />
+        </aside>
+      </div>
+      <MyActions lang={lang} />
+    </>
+  );
+}

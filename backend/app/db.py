@@ -24,6 +24,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS institutions (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL,
   institution_id INTEGER REFERENCES institutions(id));
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  expires_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS actions (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id),
@@ -42,6 +44,11 @@ CREATE TABLE IF NOT EXISTS hotspots (
   id INTEGER PRIMARY KEY, action_id INTEGER REFERENCES actions(id),
   lat REAL, lon REAL, created_at TEXT, cleaned_action_id INTEGER, cleaned_at TEXT
 );
+-- who moved a report, and when
+CREATE TABLE IF NOT EXISTS report_log (
+  id INTEGER PRIMARY KEY, hotspot_id INTEGER NOT NULL REFERENCES hotspots(id), step TEXT NOT NULL, note TEXT,
+  actor_id INTEGER, actor_name TEXT NOT NULL, at TEXT NOT NULL
+);
 -- photos live beside their report, so both are saved together or not at all
 CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, data BLOB NOT NULL, created_at TEXT NOT NULL);
 -- indexes for the queries that run on every page view or upload
@@ -50,13 +57,19 @@ CREATE INDEX IF NOT EXISTS idx_actions_user ON actions(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_hotspots_open ON hotspots(cleaned_action_id);
 """
 
-SEED = {
-    "CSE-DS": ["Aarav Sharma", "Diya Patel"],
-    "CSE-AI": ["Kabir Singh", "Ananya Gupta"],
-    "CSE-AIML": ["Vihaan Verma", "Isha Reddy"],
-    "CSE-IT": ["Arjun Mehta", "Sara Khan"],
-    "ECE": ["Rohan Das", "Meera Iyer"],
-}
+# Columns added after the first release: (table, column, type). init_db() adds the ones that are missing.
+ADDED_COLUMNS = [
+    ("users", "username", "TEXT"), ("users", "password_hash", "TEXT"), ("users", "recovery_hash", "TEXT"),
+    ("users", "role", "TEXT NOT NULL DEFAULT 'member'"), ("users", "created_at", "TEXT"),
+    ("actions", "place", "TEXT"), ("actions", "hotspot_id", "INTEGER"),
+    ("hotspots", "place", "TEXT"), ("hotspots", "assigned_to", "TEXT"), ("hotspots", "assigned_at", "TEXT"),
+    ("hotspots", "due_at", "TEXT"), ("hotspots", "fixed_at", "TEXT"), ("hotspots", "removed_at", "TEXT"),
+]
+# Demo users from before accounts have no username; many NULLs are allowed in a unique index.
+LATER_INDEXES = ["CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)",
+                 "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)"]
+
+DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]
 
 
 def postgres_schema() -> str:
@@ -123,6 +136,7 @@ def _open_pool() -> ConnectionPool:
                 with pool.connection() as conn:
                     conn.execute("SELECT pg_advisory_xact_lock(4207)")  # one server at a time creates and seeds
                     conn.execute(postgres_schema())
+                    upgrade(PostgresConnection(conn), postgres=True)
                     seed(PostgresConnection(conn))
             except Exception:
                 pool.close()
@@ -158,18 +172,27 @@ def get_conn() -> Iterator[Any]:
         conn.close()
 
 
+def upgrade(conn: Any, postgres: bool) -> None:
+    """Add columns that a database from an earlier version does not have yet; nothing is removed."""
+    for table, column, kind in ADDED_COLUMNS:
+        if postgres:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {kind}")
+        elif column not in [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+    for sql in LATER_INDEXES:
+        conn.execute(sql)
+
+
 def seed(conn: Any) -> None:
-    """Add the demo institutions and users if the database is empty."""
+    """Add the departments if the database is empty."""
     if conn.execute("SELECT COUNT(*) FROM institutions").fetchone()[0]:
         return
-    for inst, users in SEED.items():
-        inst_id = conn.execute("INSERT INTO institutions (name) VALUES (?) RETURNING id", (inst,)).fetchone()[0]
-        for user in users:
-            conn.execute("INSERT INTO users (name, institution_id) VALUES (?, ?)", (user, inst_id))
+    for name in DEPARTMENTS:
+        conn.execute("INSERT INTO institutions (name) VALUES (?)", (name,))
 
 
 def init_db() -> None:
-    """Create the tables and seed institutions/users if the database is empty."""
+    """Create the tables and seed the departments if the database is empty."""
     if DATABASE_URL:
         _open_pool()
         return
@@ -177,6 +200,7 @@ def init_db() -> None:
         # WAL lets many readers (leaderboard, map) run while one upload writes; it is stored in the file.
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
+        upgrade(conn, postgres=False)
         seed(conn)
 
 

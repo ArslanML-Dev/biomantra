@@ -74,4 +74,4 @@ python scripts/fraud_tests.py --plant p.jpg --wall w.jpg
 ```
 
 ## Out of scope
-Passwords/auth (use the simple user picker), payments, IHIP health data, LSTM, iOS builds, voice interface. Stretch goals are listed at the end of TASKS.md; do them only when asked and only after Day 3 is complete.
+Payments, IHIP health data, LSTM, iOS builds, voice interface. Stretch goals are listed at the end of TASKS.md; do them only when asked and only after Day 3 is complete.
