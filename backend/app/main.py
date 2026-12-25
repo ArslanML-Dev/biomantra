@@ -10,23 +10,24 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import AsyncIterator, Literal
+from typing import Any, AsyncIterator, Literal
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Path as PathParam, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
 from app import genai, scoring, security, verify
 from app.config import settings
-from app.db import BACKEND_DIR, get_conn, init_db
+from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
 
 logger = logging.getLogger("biomantra")
 FORECAST_FAILED = "The forecast is not available right now. Please try again in a few minutes."
-UPLOADS_DIR = Path(os.getenv("BIOMANTRA_UPLOADS", BACKEND_DIR / "uploads"))
-UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+DATABASE_DOWN = "Reports are not available right now. Please try again in a few minutes."
+UPLOADS_DIR = Path(os.getenv("BIOMANTRA_UPLOADS", BACKEND_DIR / "uploads"))  # photos from before they moved to the database
+MAX_STORED_SIDE = 1600  # px; keeps a stored photo at roughly 200-400 kB
 ACTION_TYPES = set(scoring.POINTS)
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # a 12 MP phone JPEG at quality 80 is about 3-5 MB
 MAX_PIXELS = 30_000_000  # 30 MP; stops a tiny "decompression bomb" file from filling the 512 MB server RAM
@@ -35,11 +36,15 @@ MAX_PIXELS = 30_000_000  # 30 MP; stops a tiny "decompression bomb" file from fi
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Create and seed the database on startup; optionally load both models so the first request is fast."""
-    init_db()
+    try:
+        init_db()
+    except UNAVAILABLE:  # the forecast still works without the database, so start anyway; get_conn() tries again
+        logger.exception("database not reachable at startup")
     if os.getenv("WARM_MODELS") == "1":  # set in the Docker image; off in tests and local dev
         load_model()
         verify.get_model()
     yield
+    close_pool()
 
 
 app = FastAPI(title="Bio Mantra API", lifespan=lifespan)
@@ -47,7 +52,6 @@ app = FastAPI(title="Bio Mantra API", lifespan=lifespan)
 # so allowing any origin is safe here;
 # this covers the website, capacitor://localhost and http://localhost.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 # Public read-only lists: browsers and CDNs may reuse them for 30 s, so a crowd opening the map at once
 # costs the server one query per 30 s per edge instead of one per person.
@@ -70,6 +74,16 @@ async def headers(request: Request, call_next):  # noqa: ANN001, ANN201 (Starlet
     if request.url.path.startswith("/admin"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def database_down(_: Request, err: Exception) -> JSONResponse:
+    """Answer 503 with a plain message when the database cannot be reached; details only in the log."""
+    logger.error("database unavailable", exc_info=err)
+    return JSONResponse({"detail": DATABASE_DOWN}, status_code=503)
+
+
+for error_type in UNAVAILABLE:
+    app.add_exception_handler(error_type, database_down)
 
 
 class ReviewDecision(BaseModel):
@@ -123,8 +137,8 @@ class ForecastRequest(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    """Liveness check; also says whether the GenAI features use Gemini or the offline fallback."""
-    return {"ok": True, "genai": "gemini" if genai.api_key() else "offline"}
+    """Liveness check; also says if reports are stored permanently and if GenAI uses Gemini or the fallback."""
+    return {"ok": True, "storage": storage_status(), "genai": "gemini" if genai.api_key() else "offline"}
 
 
 @app.get("/forecast")
@@ -227,11 +241,34 @@ async def read_image(upload: UploadFile) -> Image.Image:
     return ImageOps.exif_transpose(image).convert("RGB")
 
 
-def save_image(image: Image.Image) -> str:
-    """Save an image under uploads/ with a UUID name and return the file name."""
+def save_image(conn: Any, image: Image.Image) -> str:
+    """Store a photo in the database under a random name and return the name."""
     name = f"{uuid.uuid4().hex}.jpg"
-    image.save(UPLOADS_DIR / name, "JPEG", quality=90)
+    small = image.copy()
+    small.thumbnail((MAX_STORED_SIDE, MAX_STORED_SIDE))
+    out = io.BytesIO()
+    small.save(out, "JPEG", quality=85)
+    conn.execute("INSERT INTO photos (name, data, created_at) VALUES (?, ?, ?)",
+                 (name, out.getvalue(), scoring.now_iso()))
     return name
+
+
+def load_photo(name: str) -> bytes:
+    """A stored photo by name, or 404."""
+    with get_conn() as conn:
+        row = conn.execute("SELECT data FROM photos WHERE name = ?", (name,)).fetchone()
+    if row is not None:
+        return bytes(row["data"])
+    if (UPLOADS_DIR / name).is_file():
+        return (UPLOADS_DIR / name).read_bytes()
+    raise HTTPException(404, "photo not found")
+
+
+@app.get("/uploads/{name}")
+def photo_file(name: str = PathParam(pattern=r"^[0-9a-f]{32}\.jpg$")) -> Response:
+    """One report photo. Names are random and never reused, so browsers may keep it."""
+    return Response(load_photo(name), media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.get("/challenge")
@@ -292,11 +329,11 @@ async def create_action(request: Request, user_id: int = Form(...), action_type:
         action_id = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, before_photo_path, lat, lon,
               client_time, server_time, phash, status, reasons, confidence, detections, model_version)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
-            user_id, action_type, save_image(image),
-            save_image(before_image) if before_image else None, lat, lon, client_time,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", (
+            user_id, action_type, save_image(conn, image),
+            save_image(conn, before_image) if before_image else None, lat, lon, client_time,
             server_now.isoformat(timespec="seconds"), phash, status, json.dumps(reasons),
-            confidence, json.dumps(detections), verify.MODEL_VERSION)).lastrowid
+            confidence, json.dumps(detections), verify.MODEL_VERSION)).fetchone()[0]
         points = scoring.apply_approval(conn, action_id) if status == "approved" else 0
     if status == "approved" and action_type == "sapling":
         reasons.append(scoring.SAPLING_NOTE)
@@ -470,9 +507,9 @@ def review_assist(action_id: int) -> dict:
         row = conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "action not found")
-    before = (UPLOADS_DIR / row["before_photo_path"]).read_bytes() if row["before_photo_path"] else None
+    before = load_photo(row["before_photo_path"]) if row["before_photo_path"] else None
     return genai.review_assist(row["action_type"], row["confidence"], json.loads(row["detections"] or "[]"),
-                               (UPLOADS_DIR / row["photo_path"]).read_bytes(), before)
+                               load_photo(row["photo_path"]), before)
 
 
 @app.post("/admin/review/{action_id}", dependencies=[Depends(require_admin)])
@@ -485,7 +522,10 @@ def review_action(action_id: int, body: ReviewDecision) -> dict:
         if row["status"] != "needs_review":
             raise HTTPException(409, f"action is already {row['status']}")
         status = "approved" if body.decision == "approve" else "rejected"
-        conn.execute("UPDATE actions SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?",
-                     (status, body.reviewer, scoring.now_iso(), action_id))
+        changed = conn.execute("""UPDATE actions SET status = ?, reviewed_by = ?, reviewed_at = ?
+                                  WHERE id = ? AND status = 'needs_review'""",
+                               (status, body.reviewer, scoring.now_iso(), action_id)).rowcount
+        if not changed:  # another reviewer decided in the same moment
+            raise HTTPException(409, "action was just reviewed by someone else")
         points = scoring.apply_approval(conn, action_id) if status == "approved" else 0
     return {"id": action_id, "status": status, "points": points}

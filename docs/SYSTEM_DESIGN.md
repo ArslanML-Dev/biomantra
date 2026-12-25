@@ -10,8 +10,7 @@ flowchart LR
   P -->|weather, from the device| OM[Open-Meteo]
   P -->|REST + JSON| R[FastAPI on Render free, 512 MB]
   R -->|PM2.5, cached 30 min per ~1 km cell| OM
-  R --> DB[(SQLite, WAL mode)]
-  R --> U[/uploads/ folder/]
+  R --> DB[(Postgres: reports and photos)]
   R -. optional .-> G[Gemini]
 ```
 
@@ -20,7 +19,7 @@ flowchart LR
 | Upstream API limits | Each phone fetches its own weather from Open-Meteo, so the server's shared IP isn't rate-limited. PM2.5 is cached 30 min per location rounded to ~1 km, so 1,000 students near campus cost one upstream call per 30 min. | `forecast.py` `fetch_air`, `location_key` |
 | Upstream outage | The server's own last forecast is served marked "stale" for up to 6 h, then a clear 503. | `forecast.py` `server_forecast` |
 | Read traffic | `/leaderboard`, `/hotspots`, `/stats` and `/open-data/*` send `Cache-Control: public, max-age=30`, so browsers and any CDN in front reuse them. | `main.py` `headers` middleware |
-| Database contention | SQLite in WAL mode (readers don't block the one writer), a 10 s busy timeout, and indexes on `actions(status)`, `actions(user_id, id)` and `hotspots(cleaned_action_id)`. | `db.py` |
+| Reports survive restarts | Reports, points and photos are in Postgres (a free Supabase project, used only as a database), in a schema of their own and through a role that can touch nothing else. A report and its photo are saved in one transaction. If the database is down, the forecast still works and reports answer `503`. Local demos use SQLite with the same queries. | `db.py` |
 | Cheap checks first | Rate limit, then the bot check, then time, geofence and duplicate hash. YOLO, the expensive step, runs only if all of them pass. | `main.py` `create_action` |
 | GenAI cost | Brief cached per forecast, offline templates without a key, per-IP limits on `/ai/*`. | `genai.py` |
 
@@ -44,8 +43,8 @@ Turn the bot check off for local experiments with `BOT_CHALLENGE=off`. Make it h
 
 | Bottleneck | When | Next step (free tier where possible) |
 |---|---|---|
-| Uploads saved on the Render disk, which resets on restart | Already true on the free plan | Move photos to object storage (Cloudflare R2 has a free tier) and keep only the key in the database |
-| SQLite on one instance | Once there's more than one server instance, or the data must survive restarts | Postgres on Neon free. The SQL is plain and portable; swap `get_conn()` and use `SERIAL`. |
+| Photos stored in the database | The free plan holds 500 MB: roughly 1,500 photos at 200 to 400 kB each | Move photos to object storage (Supabase Storage or Cloudflare R2) and keep only the name in the database |
+| Free database has no automatic backups and pauses after about a week without use | A bad migration or a long break; the weekday keep-awake job also queries the database | A scheduled export, then a paid plan when real campuses depend on it |
 | In-memory rate limits and used-puzzle set | Once there's more than one instance | Move them to Redis (Upstash free) with `INCR` + `EXPIRE` |
 | YOLO on the request thread (512 MB RAM) | Bursts of uploads | Queue the AI step: save the action as `pending`, return at once, and have a worker run YOLO. The app already handles `needs_review`. |
 | Single campus (`LAT`/`LON` in config) | A second college joins | A `campuses` table (centre, geofence radius, admin token hash), with `campus_id` on users, actions and hotspots. Each campus gets its own leaderboard, map and forecast cell, and the forecast cache already keys by location. |

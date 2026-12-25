@@ -14,8 +14,8 @@ def add_action(action_type: str, lat: float = 28.4725, lon: float = 77.4889,
         action_id = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, lat, lon, client_time,
               server_time, phash, status, reasons)
-            VALUES (?, ?, 'x.jpg', ?, ?, ?, ?, 'ff', 'approved', '[]')""",
-            (user_id, action_type, lat, lon, when, when)).lastrowid
+            VALUES (?, ?, 'x.jpg', ?, ?, ?, ?, 'ff', 'approved', '[]') RETURNING id""",
+            (user_id, action_type, lat, lon, when, when)).fetchone()[0]
         scoring.apply_approval(conn, action_id)
     return action_id
 

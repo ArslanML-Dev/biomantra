@@ -13,7 +13,8 @@ RUN pip install --no-cache-dir -r requirements-server.txt
 COPY app ./app
 COPY models/lgbm.txt models/feature_list.json models/metrics.json models/yolov8n.onnx ./models/
 
-# Run as a normal user; the database and photos live in /tmp (wiped when the service restarts).
+# Run as a normal user; without DATABASE_URL the database lives in /tmp
+# and is wiped when the service restarts.
 ENV BIOMANTRA_DB=/tmp/biomantra/biomantra.db \
     BIOMANTRA_UPLOADS=/tmp/biomantra/uploads \
     WARM_MODELS=1 \

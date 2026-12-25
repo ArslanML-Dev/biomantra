@@ -1,6 +1,6 @@
 """Points, hotspots, weekly goals and the leaderboard (SPEC §8)."""
-import sqlite3
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from app.verify import haversine_km
 
@@ -24,7 +24,7 @@ def week_start(now: datetime) -> datetime:
     return monday.astimezone(timezone.utc)
 
 
-def close_nearest_hotspot(conn: sqlite3.Connection, action_id: int, lat: float, lon: float,
+def close_nearest_hotspot(conn: Any, action_id: int, lat: float, lon: float,
                           when: str) -> int | None:
     """Close the nearest open hotspot within 150 m of a cleanup; return its id."""
     open_spots = conn.execute(
@@ -39,7 +39,7 @@ def close_nearest_hotspot(conn: sqlite3.Connection, action_id: int, lat: float, 
     return spot_id
 
 
-def apply_approval(conn: sqlite3.Connection, action_id: int) -> int:
+def apply_approval(conn: Any, action_id: int) -> int:
     """Give points for an approved action and update hotspots; return the points."""
     action = conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
     points = POINTS[action["action_type"]]
@@ -53,7 +53,7 @@ def apply_approval(conn: sqlite3.Connection, action_id: int) -> int:
     return points
 
 
-def leaderboard(conn: sqlite3.Connection, scope: str, now: datetime) -> list[dict]:
+def leaderboard(conn: Any, scope: str, now: datetime) -> list[dict]:
     """Ranked users or institutions with total points, this week's points and goal progress."""
     since = week_start(now).isoformat(timespec="seconds")
     t = "u" if scope == "users" else "i"  # table alias to group by (fixed values, not user input)
@@ -72,7 +72,7 @@ def leaderboard(conn: sqlite3.Connection, scope: str, now: datetime) -> list[dic
             for rank, r in enumerate(rows, 1)]
 
 
-def impact_stats(conn: sqlite3.Connection, now: datetime) -> dict:
+def impact_stats(conn: Any, now: datetime) -> dict:
     """Campus totals for the Impact page: actions by status and type, hotspots and time to clean."""
     by_status = dict(conn.execute("SELECT status, COUNT(*) FROM actions GROUP BY status").fetchall())
     by_type = dict(conn.execute("""SELECT action_type, COUNT(*) FROM actions WHERE status = 'approved'

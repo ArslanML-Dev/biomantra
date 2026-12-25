@@ -72,7 +72,7 @@ flowchart LR
     fc["forecast.py<br/>LightGBM + SHAP<br/>EN / HI tip"]:::ml
     vf["verify.py<br/>clock · geofence<br/>pHash · YOLOv8n"]:::ml
     sc["scoring.py<br/>points · goals<br/>leaderboard · hotspots"]:::ml
-    db[("SQLite")]:::store
+    db[("Postgres: reports + photos")]:::store
     om["Open-Meteo<br/>air quality + weather"]:::ext
 
     phone --> api
@@ -155,7 +155,7 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 
 ## Scaling and abuse protection
 
-No paid services and no extra API keys. Read traffic is cached (30 min upstream cache per ~1 km cell, 30 s `Cache-Control` on public lists), SQLite runs in WAL mode with indexes, and the cheap checks run before YOLO. Uploads are protected by per-IP and per-user rate limits plus a **proof-of-work bot check**: a signed, single-use SHA-256 puzzle that took a median of 153 ms to solve in Node 22 on the dev container. Five wrong admin tokens lock that IP out for 15 minutes, and every API response carries security headers. What breaks first and the next step for each part are in **[docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)**.
+No paid services and no extra API keys. Read traffic is cached (30 min upstream cache per ~1 km cell, 30 s `Cache-Control` on public lists), reports and photos are kept in Postgres (SQLite for local demos), and the cheap checks run before YOLO. Uploads are protected by per-IP and per-user rate limits plus a **proof-of-work bot check**: a signed, single-use SHA-256 puzzle that took a median of 153 ms to solve in Node 22 on the dev container. Five wrong admin tokens lock that IP out for 15 minutes, and every API response carries security headers. What breaks first and the next step for each part are in **[docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)**.
 
 ## Model results
 
@@ -263,7 +263,7 @@ Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, 
 - **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. History only starts in Aug 2022. No OpenWeather key was used.
 - **COCO stand-in classes:** YOLOv8n (COCO) has no sapling or dustbin class. "potted plant" stands in for a sapling, and bottles/cups/bowls/cutlery stand in for litter. Confidence is usually low (a clear plant scored 0.421), so many actions go to human review.
 - **Fraud gate:** server time, geofence and a perceptual hash raise the bar but can't stop everything, e.g. a photo of a screen, or GPS spoofing that stays inside the geofence.
-- **Prototype scope:** demo users with no passwords, SQLite, and a single campus location. The multi-campus path is in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
+- **Prototype scope:** demo users with no passwords, and a single campus location. The multi-campus path is in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
 - **Hourly outlook:** the 36-hour bars are Open-Meteo's CAMS model forecast, not our LightGBM model, which predicts only tomorrow's 24-hour mean.
 - **Bot check:** proof of work makes mass uploads expensive; it doesn't stop one determined person (the rate limits and human review handle that).
 - Health tips are **general awareness, not medical advice**.
