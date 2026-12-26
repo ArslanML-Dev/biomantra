@@ -65,18 +65,28 @@ CREATE TABLE IF NOT EXISTS drive_people (
 );
 -- photos live beside their report, so both are saved together or not at all
 CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, data BLOB NOT NULL, created_at TEXT NOT NULL);
+-- one-time codes for two factor login; a used code is deleted
+CREATE TABLE IF NOT EXISTS backup_codes (
+  user_id INTEGER NOT NULL REFERENCES users(id), code_hash TEXT NOT NULL, PRIMARY KEY (user_id, code_hash)
+);
 -- indexes for the queries that run on every page view or upload
 CREATE INDEX IF NOT EXISTS idx_actions_status ON actions(status);
 CREATE INDEX IF NOT EXISTS idx_actions_user ON actions(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_hotspots_open ON hotspots(cleaned_action_id);
 CREATE INDEX IF NOT EXISTS idx_marks_user ON report_marks(user_id);
 CREATE INDEX IF NOT EXISTS idx_drives_spot ON drives(hotspot_id);
+CREATE INDEX IF NOT EXISTS idx_hotspots_action ON hotspots(action_id);
+CREATE INDEX IF NOT EXISTS idx_log_spot ON report_log(hotspot_id, id);
+CREATE INDEX IF NOT EXISTS idx_drive_people_user ON drive_people(user_id);
+CREATE INDEX IF NOT EXISTS idx_users_institution ON users(institution_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 """
 
 # Columns added after the first release: (table, column, type). init_db() adds the ones that are missing.
 ADDED_COLUMNS = [
     ("users", "username", "TEXT"), ("users", "password_hash", "TEXT"), ("users", "recovery_hash", "TEXT"),
     ("users", "role", "TEXT NOT NULL DEFAULT 'member'"), ("users", "created_at", "TEXT"),
+    ("users", "totp_secret", "TEXT"), ("users", "totp_pending", "TEXT"), ("users", "totp_last", "INTEGER"),
     ("actions", "place", "TEXT"), ("actions", "hotspot_id", "INTEGER"),
     ("hotspots", "place", "TEXT"), ("hotspots", "assigned_to", "TEXT"), ("hotspots", "assigned_at", "TEXT"),
     ("hotspots", "due_at", "TEXT"), ("hotspots", "fixed_at", "TEXT"), ("hotspots", "removed_at", "TEXT"),
@@ -135,6 +145,13 @@ _lock = threading.Lock()
 _retry_at = 0.0  # after a failed connection, answer "unavailable" at once until this time
 POOL_WAIT_S = 4.0  # below the host's 5 s health-check limit, so a database outage never restarts the server
 RETRY_PAUSE_S = 20.0
+QUERY_LIMIT = "15s"  # a stuck query is stopped, so it cannot hold one of the few connections for ever
+
+
+def _set_limits(conn: psycopg.Connection) -> None:
+    """Runs once for every new connection in the pool."""
+    conn.execute(f"SET statement_timeout = '{QUERY_LIMIT}'")
+    conn.commit()
 
 
 def _open_pool() -> ConnectionPool:
@@ -146,13 +163,14 @@ def _open_pool() -> ConnectionPool:
                 raise PoolTimeout("the database did not answer a moment ago")
             # min_size=0 lets the server start while the database is down; check replaces dropped connections.
             pool = ConnectionPool(DATABASE_URL, min_size=0, max_size=4, timeout=POOL_WAIT_S, open=True,
-                                  check=ConnectionPool.check_connection,
+                                  check=ConnectionPool.check_connection, configure=_set_limits,
                                   kwargs={"row_factory": make_row, "prepare_threshold": None, "connect_timeout": 3})
             try:
                 with pool.connection() as conn:
                     conn.execute("SELECT pg_advisory_xact_lock(4207)")  # one server at a time creates and seeds
                     conn.execute(postgres_schema())
                     upgrade(PostgresConnection(conn), postgres=True)
+                    lock_tables(conn)
                     seed(PostgresConnection(conn))
             except Exception:
                 pool.close()
@@ -197,6 +215,19 @@ def upgrade(conn: Any, postgres: bool) -> None:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
     for sql in LATER_INDEXES:
         conn.execute(sql)
+
+
+def lock_tables(conn: psycopg.Connection) -> None:
+    """Row level security without policies: only this server's role (the owner of the tables) can read or change rows.
+
+    The browser never talks to the database, so this is a second lock in case another role is ever given access.
+    """
+    open_tables = conn.execute("""SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                                  WHERE n.nspname = current_schema() AND c.relkind = 'r' AND NOT c.relrowsecurity
+                                  AND pg_get_userbyid(c.relowner) = current_user""").fetchall()
+    for name in [r["relname"] for r in open_tables]:
+        if name in re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", SCHEMA):
+            conn.execute(f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY")
 
 
 def seed(conn: Any) -> None:

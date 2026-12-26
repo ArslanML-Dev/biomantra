@@ -79,7 +79,7 @@ export type Brief = {
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 export type AskReply = { answer: string; source: "gemini" | "offline"; model: string | null };
 export type Role = "member" | "staff" | "admin";
-export type User = { id: number; name: string; username: string; role: Role; institution_id: number; institution: string };
+export type User = { id: number; name: string; username: string; role: Role; institution_id: number; institution: string; two_factor?: boolean };
 /** What signing up, signing in or recovering answers; token only for the phone app. */
 export type SignedIn = { user: User; token?: string; recovery_code?: string };
 export type SignUpForm = { username: string; password: string; name: string; institution_id: number };
@@ -168,11 +168,21 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
+/** Fetch once; when only reading, try a second time after a dropped connection or a restarting server. */
+async function fetchTwice(url: string, init?: RequestInit): Promise<Response> {
+  const once = () => fetch(url, { ...init, signal: AbortSignal.timeout(60000) });
+  if (init?.method && init.method !== "GET") return once(); // sending twice could save something twice
+  const first = await once().catch((e: Error) => { if (e.name === "TimeoutError" || !navigator.onLine) throw e; return null; });
+  if (first && first.status !== 502 && first.status !== 504) return first;
+  await new Promise((done) => setTimeout(done, 1500));
+  return once();
+}
+
 /** Fetch JSON from the API; throw an ApiError with the server's message on failure. */
 async function request<T>(path: string, init?: RequestInit, base = apiUrl()): Promise<T> {
   let resp: Response;
   try {
-    resp = await fetch(base + path, { ...init, signal: AbortSignal.timeout(60000) });
+    resp = await fetchTwice(base + path, init);
   } catch {
     throw new Error("We can't reach the server. It sleeps when nobody is using it, so please try again in a minute.");
   }
@@ -281,8 +291,12 @@ export const api = {
   submitAction,
   me: () => signed<{ user: User | null }>("/me"),
   register: async (form: SignUpForm) => enter("register", { ...form, ...await botCheck() }),
-  login: (username: string, password: string) => enter("login", { username, password }),
-  recover: (username: string, code: string, password: string) => enter("recover", { username, code, password }),
+  login: (username: string, password: string, second_code?: string) => enter("login", { username, password, second_code }),
+  recover: (username: string, code: string, password: string, second_code?: string) => enter("recover", { username, code, password, second_code }),
+  twoFactor: () => signed<{ on: boolean; codes_left: number }>("/me/2fa"),
+  twoFactorStart: (password: string) => send<{ secret: string; uri: string }>("/me/2fa/start", { password }),
+  twoFactorConfirm: (code: string) => send<{ backup_codes: string[] }>("/me/2fa/confirm", { code }),
+  twoFactorOff: (password: string, code: string) => send("/me/2fa/off", { password, code }),
   logout: () => send("/auth/logout", {}).finally(() => localStorage.removeItem(TOKEN_KEY)),
   deleteAccount: (password: string) => send("/me/delete", { password }).then(() => localStorage.removeItem(TOKEN_KEY)),
   myMarks: () => signed<MyMarks>("/me/marks"),
@@ -305,7 +319,7 @@ export const api = {
   staffReports: () => signed<Hotspot[]>("/admin/reports").then((all) => all.map(withCounts)),
   moveReport: (id: number, change: ReportStep) => send(`/admin/reports/${id}`, change),
   people: () => signed<User[]>("/admin/people"),
-  changePerson: (id: number, change: { role?: Role; new_code?: boolean }) =>
+  changePerson: (id: number, change: { role?: Role; new_code?: boolean; two_factor_off?: boolean }) =>
     send<{ recovery_code: string | null }>(`/admin/people/${id}`, change),
 };
 

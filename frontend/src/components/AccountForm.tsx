@@ -2,7 +2,7 @@
 import Tabs from "./Tabs";
 import { useEffect, useState, type FormEvent } from "react";
 import { useFieldErrors } from "./useFieldErrors";
-import { api, type Lang, type Meta, type SignedIn, type User } from "../api";
+import { api, ApiError, type Lang, type Meta, type SignedIn, type User } from "../api";
 
 type Mode = "join" | "in" | "recover";
 
@@ -30,6 +30,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   const [departments, setDepartments] = useState<Meta["institutions"]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [asksCode, setAsksCode] = useState(false); // the password was right and two factor login is on
   const [entered, setEntered] = useState<SignedIn | null>(null);
   const hi = lang === "hi";
   const fields = useFieldErrors(lang);
@@ -46,12 +47,13 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
     setBusy(true);
     setError("");
     try {
-      const answer = mode === "in" ? await api.login(username, text("password"))
-        : mode === "recover" ? await api.recover(username, text("code"), text("password"))
+      const answer = mode === "in" ? await api.login(username, text("password"), text("second") || undefined)
+        : mode === "recover" ? await api.recover(username, text("code"), text("password"), text("second") || undefined)
           : await api.register({ username, password: text("password"), name: text("name"), institution_id: Number(text("department")) });
       if (answer.recovery_code) setEntered(answer); else onDone(answer.user);
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof ApiError && err.status === 428 && !asksCode) setAsksCode(true); // the new field says what to do
+      else setError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -60,7 +62,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   if (entered?.recovery_code) return <RecoveryCode code={entered.recovery_code} lang={lang} onSaved={() => onDone(entered.user)} />;
 
   const button = { join: hi ? "खाता बनाएँ" : "Create account", in: hi ? "साइन इन करें" : "Sign in", recover: hi ? "नया पासवर्ड रखें" : "Set new password" }[mode];
-  const pick = (next: Mode) => { setMode(next); setError(""); fields.clear(); };
+  const pick = (next: Mode) => { setMode(next); setError(""); setAsksCode(false); fields.clear(); };
   return (
     <form noValidate onInput={fields.onInput} onSubmit={(e) => void submit(e)}>
       {title ? <h2>{title}</h2> : <h1>{hi ? "आपका खाता" : "Your account"}</h1>}
@@ -83,6 +85,10 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
       )}
       <label>{mode === "recover" ? (hi ? "नया पासवर्ड (8 या ज़्यादा अक्षर)" : "New password (8 or more characters)") : mode === "join" ? (hi ? "पासवर्ड (8 या ज़्यादा अक्षर)" : "Password (8 or more characters)") : (hi ? "पासवर्ड" : "Password")}
         <input key={mode} name="password" type="password" required minLength={8} maxLength={128} autoComplete={mode === "in" ? "current-password" : "new-password"} {...fields.mark("password")} />{fields.note("password")}</label>
+      {asksCode && (
+        <label>{hi ? "ऐप में दिख रहा 6 अंकों का कोड, या एक बैकअप कोड" : "6-digit code from your authenticator app, or a backup code"}
+          <input name="second" required autoFocus minLength={6} maxLength={20} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} {...fields.mark("second")} />{fields.note("second")}</label>
+      )}
       {mode === "join" && (
         <label>{hi ? "विभाग" : "Department"}
           <select name="department" required {...fields.mark("department")} defaultValue="">

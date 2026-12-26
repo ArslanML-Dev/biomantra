@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from app import accounts, scoring, security
+from app import accounts, scoring, security, twofactor
 from app.config import settings
 from app.db import get_conn
 
@@ -146,19 +146,20 @@ def people() -> list[dict]:
     with get_conn() as conn:
         rows = conn.execute(f"""SELECT {accounts.PUBLIC_FIELDS} FROM users u JOIN institutions i ON i.id = u.institution_id
                                 WHERE u.username IS NOT NULL ORDER BY u.role, u.username""").fetchall()
-    return [dict(r) for r in rows]
+    return [accounts.public_user(r) for r in rows]
 
 
 class PersonChange(BaseModel):
-    """Body of POST /admin/people/{id}: a new role, or a fresh recovery code for someone locked out."""
+    """Body of POST /admin/people/{id}: a new role, or help for someone locked out."""
 
     role: Literal["member", "staff", "admin"] | None = None
     new_code: bool = False
+    two_factor_off: bool = False  # for someone who lost both the phone and the backup codes
 
 
 @router.post("/people/{user_id}")
 def change_person(user_id: int, body: PersonChange, actor: dict = Depends(require_admin)) -> dict:
-    """Change someone's role, or give them a new recovery code to set a new password with."""
+    """Change someone's role, give them a new recovery code, or turn off their two factor login."""
     if user_id == actor["id"]:
         raise HTTPException(400, "Another admin has to change your account.")
     code = accounts.new_recovery_code() if body.new_code else None
@@ -170,4 +171,6 @@ def change_person(user_id: int, body: PersonChange, actor: dict = Depends(requir
             conn.execute("UPDATE users SET role = ? WHERE id = ?", (body.role, user_id))
         if code_hash:
             conn.execute("UPDATE users SET recovery_hash = ? WHERE id = ?", (code_hash, user_id))
+        if body.two_factor_off:
+            twofactor.turn_off(conn, user_id)
         return {"user": accounts.load_user(conn, user_id), "recovery_code": code}

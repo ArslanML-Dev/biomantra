@@ -168,7 +168,7 @@ CREATE TABLE hotspots (
 - **Institutions:** CSE-DS, CSE-AI, CSE-AIML, CSE-IT, ECE.
 - **Users:** two per institution, with demo names.
 
-Around a report (`backend/app/community.py`): `report_marks` (one row per report, person and kind), `drives` (clean-up days) and `drive_people` (who is coming).
+Around a report (`backend/app/community.py`): `report_marks` (one row per report, person and kind), `drives` (clean-up days) and `drive_people` (who is coming). `backup_codes` keeps hashes of the unused two factor backup codes.
 
 ## 7. Verification (`backend/app/verify.py`)
 Order matters: run the cheap checks first, AI last.
@@ -240,6 +240,7 @@ Order matters: run the cheap checks first, AI last.
 - `POST /auth/register` `{username, password, name, institution_id, pow_challenge, pow_nonce}`, `POST /auth/login` `{username, password}`, `POST /auth/recover` `{username, code, password}`, `POST /auth/logout`.
 - The website gets an HttpOnly, SameSite=Strict cookie for 30 days. The phone app sends `"client":"app"` and gets a token for the `Authorization: Bearer` header.
 - `GET /me`, `GET /me/actions`, `POST /me/delete` `{password}`.
+- Two factor login (`twofactor.py`, `twofactor_api.py`) is optional. `POST /me/2fa/start` `{password}` → key for an authenticator app; `POST /me/2fa/confirm` `{code}` turns it on and returns 8 backup codes once; `POST /me/2fa/off` `{password, code}`; `GET /me/2fa` → `{on, codes_left}`. While it is on, login and recover answer `428` until `second_code` is sent. An admin, or the owner with `ADMIN_TOKEN`, can turn it off for someone: `POST /admin/people/{id}` `{"two_factor_off":true}`.
 - Roles: `member`, `staff` (checks photos, moves reports), `admin` (also gives roles). The first admin is made by signing in on `/admin` with `ADMIN_TOKEN` and changing the role under People.
 
 **Staff** (`backend/app/staff.py`; staff or admin account, owner cookie, or header `X-Admin-Token`)
