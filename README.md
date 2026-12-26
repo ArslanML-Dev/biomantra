@@ -40,14 +40,14 @@ It is my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one Re
 
 <table>
 <tr>
-<td width="46%"><img src="docs/assets/redesign-home.png" alt="The biophilic home screen: a forest-green forecast card with drifting air motes, and the animated How it works card"></td>
+<td width="46%"><img src="docs/assets/today.jpg" alt="The Today page on a phone: a photo of the campus in light haze, the best hours to go outside, a box to type a plan, and the next 24 hours as bars"></td>
 <td>
 
-### A design that grows out of the subject
+### The air, drawn on a real place
 
-Oat-paper background with faint leaf veins. Every card has one sharp corner, like a leaf. The forecast sits in a forest canopy where air motes drift up through it, and the CPCB colour glows like a sunrise. Headings and numbers use **Fraunces**, a soft organic serif, and body text uses **Figtree**. The homepage opens with a 15-second animated explainer: *read the air → act on camera → watch the map heal.*
+Today opens on a photo of Gautam Buddha University. Its haze, light and street lamps follow the PM2.5 of the hour you choose, so you can play the next 24 hours and watch the air change. Type or say what you want to do, such as *cricket at 5 with kids*, and it answers with the air at that time and a cleaner hour if there is one. The cleaner way compares walking, cycling and a cab by the dust you would breathe in.
 
-<sub>Screenshot uses sample forecast numbers.</sub>
+<sub>Photo: Him2586, CC BY-SA 3.0. The haze is drawn from the number, not a live camera.</sub>
 
 </td>
 </tr>
@@ -196,7 +196,7 @@ My first model (PM2.5 at t+24 h, past features only) had MAE 30.02 and only tied
 | Model training and comparison | [`backend/scripts/train_forecast.py`](backend/scripts/train_forecast.py) (all scripts: [`backend/scripts/`](backend/scripts)) |
 | Trained model and its metrics | [`backend/models/`](backend/models) |
 | Tests | [`backend/tests/`](backend/tests): dataset, forecast, verify, scoring, API |
-| App screens | [`frontend/src/pages/`](frontend/src/pages): Home, Act, Leaderboard, Map, Admin, About, Settings |
+| App screens | [`frontend/src/pages/`](frontend/src/pages): Home, Plan, Go, Near, Help, Act, Reports, Environment, Leaderboard, Admin, About, Settings |
 | API client and English/Hindi strings | [`frontend/src/api.ts`](frontend/src/api.ts), [`frontend/src/i18n.ts`](frontend/src/i18n.ts) |
 | Plots, metrics and test tables | [`docs/evidence/`](docs/evidence) |
 

@@ -1,4 +1,5 @@
 // Plan my day: slide each activity through the next 24 hours and watch how much PM2.5 lands on the filter paper.
+import Tabs from "../components/Tabs";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Lang } from "../api";
 import { bandOf, isToday, type Hour } from "../air";
@@ -48,7 +49,13 @@ function Row({ a, hours, who, lang, place, onChange, onRemove }: RowProps) {
     grip.current = x >= offset && x <= offset + n ? x - offset : n / 2;
     move(Math.round(x - grip.current));
   };
-  const drag = (e: PointerEvent) => { if (grip.current !== null) move(Math.round(at(e) - grip.current)); };
+  const lean = (deg: number) => track.current?.style.setProperty("--lean", `${deg}deg`);
+  const drag = (e: PointerEvent) => {
+    if (grip.current === null) return;
+    move(Math.round(at(e) - grip.current));
+    lean(Math.max(-9, Math.min(9, e.movementX * 1.4))); // the block leans the way it is pulled
+  };
+  const drop = () => { grip.current = null; lean(0); };
   const keys = (e: KeyboardEvent) => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 4, PageDown: -4 }[e.key];
     if (by) { e.preventDefault(); move(offset + by); }
@@ -58,7 +65,7 @@ function Row({ a, hours, who, lang, place, onChange, onRemove }: RowProps) {
     <li className="activity">
       <div className="spread"><h3>{name}</h3>
         <button className="close" onClick={onRemove} aria-label={hi ? `${name} हटाएँ` : `Remove ${name.toLowerCase()}`}><CloseIcon /></button></div>
-      <div className="slide" ref={track} onPointerDown={down} onPointerMove={drag} onPointerUp={() => { grip.current = null; }} onPointerCancel={() => { grip.current = null; }}>
+      <div className="slide" ref={track} onPointerDown={down} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
         <div className="skyline" aria-hidden="true">
           {day.map((h, i) => <i key={h.t} className={`${TONES[bandOf(h.pm25).tier]}${i * 2 + 2 > offset && i * 2 < offset + n ? " in" : ""}`} style={{ height: `${Math.max(8, (h.pm25 / top) * 100)}%` }} />)}
         </div>
@@ -74,7 +81,7 @@ function Row({ a, hours, who, lang, place, onChange, onRemove }: RowProps) {
           <span>{length(a.minutes, !!hi)}</span>
           <button disabled={a.minutes >= 180} onClick={() => onChange({ ...a, minutes: a.minutes + 30 })} aria-label={hi ? "30 मिनट ज़्यादा" : "30 minutes more"}>+</button>
         </span>
-        <label className="tick"><input type="checkbox" checked={a.mask} onChange={(e) => onChange({ ...a, mask: e.target.checked })} />{hi ? "N95 पहनकर" : "With an N95"}</label>
+        <label className="tick"><input type="checkbox" role="switch" className="switch" checked={a.mask} onChange={(e) => onChange({ ...a, mask: e.target.checked })} />{hi ? "N95 पहनकर" : "With an N95"}</label>
         <a className="plain" target="_blank" rel="noreferrer"
           href={calendarLink(name, start, a.minutes, hi ? `PM2.5 लगभग ${pm.toFixed(0)} µg/m³ (${band})` : `PM2.5 about ${pm.toFixed(0)} µg/m³ (${band.toLowerCase()})`, placeLabel(place, !!hi))}>{hi ? "कैलेंडर में रखें" : "Add to calendar"}</a>
       </div>
@@ -112,9 +119,14 @@ export default function Plan({ lang }: { lang: Lang }) {
   const worthIt = now > 0 && saves / now >= 0.03;
   const share = Math.round((now / WHO_DAY[who]) * 100);
 
+  const undo = { label: hi ? "वापस लाएँ" : "Undo", run: () => update({ plan }) }; // back to the plan as it is now
+  const removeOne = (a: Activity) => {
+    update({ plan: plan.filter((p) => p.id !== a.id) });
+    toast(hi ? `${KINDS[a.kind].name[1]} हटाया` : `${KINDS[a.kind].name[0]} removed`, "info", undo);
+  };
   const tidy = () => {
     update({ plan: better });
-    toast(hi ? `${saves.toFixed(0)} µg कम साँस में जाएगा` : `That is ${saves.toFixed(0)} µg less to breathe in`, "good");
+    toast(hi ? `${saves.toFixed(0)} µg कम साँस में जाएगा` : `That is ${saves.toFixed(0)} µg less to breathe in`, "good", undo);
   };
 
   return (
@@ -124,9 +136,9 @@ export default function Plan({ lang }: { lang: Lang }) {
         : "Slide each activity through the day. The paper shows how much fine dust you would breathe in."}</p>
       <PlacePicker lang={lang} place={place} onPlace={(p) => { setHours(null); setPlace(p); }} />
       {error && <p role="alert">{error} <button className="plain" onClick={() => setTries((n) => n + 1)}>{t(lang, "retry")}</button></p>}
-      {!hours && !error && <div aria-busy="true"><div className="skel big" /><div className="skel" /><div className="skel short" /></div>}
+      {!hours && !error && <div className="desk" aria-busy="true"><div className="papers"><div className="skel round" /><div><div className="skel big" /><div className="skel" /></div></div><div><div className="skel tall" /><div className="skel" /><div className="skel tall" /><div className="skel" /></div></div>}
       {hours && (
-        <div className="desk">
+        <div className="desk handoff">
           <div className="papers">
             <FilterPaper dose={now} label={hi ? `योजना में ${now.toFixed(0)} माइक्रोग्राम PM2.5` : `Filter paper with ${now.toFixed(0)} micrograms of PM2.5 on it`} />
             <div aria-live="polite">
@@ -137,13 +149,13 @@ export default function Plan({ lang }: { lang: Lang }) {
             </div>
           </div>
           <div>
-            <div className="tabs" role="group" aria-label={hi ? "किसके लिए" : "Who is it for"}>
+            <Tabs label={hi ? "किसके लिए" : "Who is it for"}>
               <button aria-pressed={who === "adult"} onClick={() => update({ who: "adult" })}>{hi ? "वयस्क" : "Adult"}</button>
               <button aria-pressed={who === "child"} onClick={() => update({ who: "child" })}>{hi ? "बच्चा, 6 से 10" : "Child, 6 to 10"}</button>
-            </div>
+            </Tabs>
             <ul>
               {plan.map((a) => <Row key={a.id} a={a} hours={hours} who={who} lang={lang} place={place}
-                onChange={(next) => update({ plan: plan.map((p) => (p.id === a.id ? next : p)) })} onRemove={() => update({ plan: plan.filter((p) => p.id !== a.id) })} />)}
+                onChange={(next) => update({ plan: plan.map((p) => (p.id === a.id ? next : p)) })} onRemove={() => removeOne(a)} />)}
             </ul>
             {plan.length === 0 && <p className="blank">{hi ? "नीचे से कुछ चुनकर दिन शुरू करें।" : "Nothing planned yet. Add something below."}</p>}
             {plan.length < MOST_ACTIVITIES && (

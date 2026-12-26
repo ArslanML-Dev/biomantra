@@ -74,7 +74,9 @@ export default function About() {
           <li>PM2.5: Open-Meteo Air Quality API (CAMS model data), hourly, from Aug 2022. OpenWeather was planned but no API key was used.</li>
           <li>Weather: Open-Meteo historical archive and forecast APIs (temperature, humidity, wind, rain).</li>
           <li>Photo AI: Ultralytics YOLOv8n pretrained on the COCO dataset.</li>
-          <li>Map tiles: © OpenStreetMap contributors.</li>
+          <li>Map tiles, routes and nearby places: © OpenStreetMap contributors, through OSRM (routes), Photon (place search) and Overpass (nearby places).</li>
+          <li>Asthma first steps on the Help page: NHS, United Kingdom.</li>
+          <li>Photos: Gautam Buddha University by Him2586 (CC BY-SA 3.0), Greater Noida expressway by ⌡K (CC BY-SA 2.0), burning waste by Biswarup Ganguly (CC BY 3.0), all from Wikimedia Commons, resized. The haze and evening light are added by this site.</li>
         </ul>
       </section>
 
@@ -86,8 +88,10 @@ export default function About() {
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>
           <li><strong>Hourly outlook:</strong> the hour by hour bars on Today are Open-Meteo's CAMS model forecast, not our LightGBM model
             (which predicts only tomorrow's 24-hour mean). The advice there is general awareness, not medical advice.</li>
+          <li><strong>The picture is not a camera:</strong> the haze on the photo is drawn from the PM2.5 number of the chosen hour. It shows more or less dust, not what the campus looks like at that moment.</li>
+          <li><strong>Cleaner way:</strong> the dust you breathe on a trip is an estimate from travel time without traffic, average breathing rates and the area's PM2.5. Air right beside a busy road is worse than the area average.</li>
           <li><strong>Prototype scope:</strong> a student project for one campus. Accounts have a username and password but no email or ID check, so a name is what the person typed. Not for real-world enforcement.</li>
-          <li><strong>Privacy:</strong> report photos, their time and their place are public once checked. Who sent them is not shown with the report.</li>
+          <li><strong>Privacy:</strong> report photos, their time and their place are public once checked. Who sent them is not shown with the report. Places you search and your position, when you use it, go to the map and weather services above to get an answer; we do not keep them.</li>
           <li><strong>GenAI text:</strong> the daily brief and the "Ask Bio Mantra" assistant are written by Google Gemini on the server.
             Gemini only gets the forecast number, its CPCB category and the model's reason, but AI text can still be wrong. Without a Gemini key
             (or if it fails) the brief is hidden and questions get a fixed answer.</li>

@@ -7,6 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
 import { api, uploadUrl, type ActionResult, type Hotspot, type Lang, type User } from "../api";
+import AccountForm from "../components/AccountForm";
 import MyActions from "../components/MyActions";
 import { placeName } from "../components/ReportSteps";
 import { CameraIcon, CheckIcon } from "../icons";
@@ -21,6 +22,7 @@ const STEPS: { key: Step; en: string; hi: string }[] = [
   { key: "upload", en: "Sending the photo", hi: "फ़ोटो भेजी जा रही है" },
   { key: "verify", en: "Checking the photo", hi: "फ़ोटो जाँची जा रही है" },
 ];
+const DONE: Record<Step, number> = { locate: 25, upload: 60, verify: 90 }; // how full the bar is at each step
 // What every photo has to pass before it counts.
 const CHECKS: [[string, string], [string, string]][] = [
   [["Taken just now", "अभी ली गई"], ["The photo time matches our clock", "फ़ोटो का समय हमारी घड़ी से मिलता है"]],
@@ -40,7 +42,7 @@ function Progress({ step, hi }: { step: Step; hi: boolean }) {
 }
 
 const ACTIONS: { type: ActionType; en: string; hi: string; how: [string, string] }[] = [
-  { type: "dumping_report", en: "Report dumped waste", hi: "फेंके हुए कचरे की रिपोर्ट", how: ["One photo of the waste.", "कचरे की एक फ़ोटो।"] },
+  { type: "dumping_report", en: "Report smoke or dumped waste", hi: "धुआँ या फेंका हुआ कचरा बताएँ", how: ["One photo of the waste or what is burning.", "कचरे या जो जल रहा है उसकी एक फ़ोटो।"] },
   { type: "cleanup", en: "I cleaned a spot", hi: "मैंने जगह साफ़ की", how: ["A photo before and a photo after.", "पहले और बाद की फ़ोटो।"] },
   { type: "segregated_bin", en: "I sorted my waste", hi: "मैंने कचरा अलग किया", how: ["One photo of the sorted waste.", "अलग किए कचरे की एक फ़ोटो।"] },
   { type: "sapling", en: "I planted a sapling", hi: "मैंने पौधा लगाया", how: ["One photo of the plant.", "पौधे की एक फ़ोटो।"] },
@@ -143,12 +145,12 @@ const STATUS: Record<ActionResult["status"], [string, string]> = {
   approved: ["Counted", "मंज़ूर"], needs_review: ["A person will check it", "कोई व्यक्ति जाँचेगा"], rejected: ["Not counted", "मंज़ूर नहीं"],
 };
 
-export default function Act({ lang, user }: { lang: Lang; user: User }) {
+export default function Act({ lang, user, onUser }: { lang: Lang; user: User | null; onUser: (u: User) => void }) {
   const [params, setParams] = useSearchParams();
   const reportId = Number(params.get("report")) || null; // set when someone sends the proof for a known report
   const [spot, setSpot] = useState<Hotspot | null>(null);
-  const [place, setPlace] = useState("");
-  const [type, setType] = useState<ActionType | null>(reportId ? "cleanup" : null);
+  const [place, setPlace] = useState(params.get("say") ?? ""); // words from the box on the first page
+  const [type, setType] = useState<ActionType | null>(reportId ? "cleanup" : params.get("say") ? "dumping_report" : null);
   const [before, setBefore] = useState<Blob | null>(null);
   const [camera, setCamera] = useState<Stage | null>(null);
   const [busy, setBusy] = useState<Step | "">("");
@@ -237,8 +239,9 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
         <div>
           <h1>{spot ? (hi ? "सफ़ाई का सबूत" : "Proof that it is clean") : (hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?")}</h1>
           <p>{spot ? (hi ? `${placeName(spot, lang)}: उसी जगह खड़े होकर एक फ़ोटो लें।` : `${placeName(spot, lang)}: stand at the same spot and take one photo.`)
-            : (hi ? `अंक ${user.name} के नाम जुड़ेंगे।` : `Points go to ${user.name}, ${user.institution}.`)}</p>
-          {!spot && !reportId && <ul className="rows" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
+            : user ? (hi ? `अंक ${user.name} के नाम जुड़ेंगे।` : `Points go to ${user.name}, ${user.institution}.`)
+              : (hi ? "एक चुनें, एक फ़ोटो लें। कोई ईमेल नहीं चाहिए।" : "Choose one, take one photo. No email needed.")}</p>
+          {!spot && !reportId && <ul className="rows picks" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
             {ACTIONS.map((a) => (
               <li key={a.type}>
                 <button role="radio" aria-checked={type === a.type} disabled={!!busy}
@@ -255,9 +258,11 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
               <input value={place} maxLength={60} onChange={(e) => setPlace(e.target.value)} placeholder={hi ? "जैसे कैंटीन के पीछे" : "For example, behind the canteen"} />
             </label>
           )}
+          {type === "dumping_report" && !busy && <p className="note">{hi ? "आग फैल रही हो तो पहले " : "If the fire is spreading, first call "}<a href="tel:101">101</a>{hi ? " पर फ़ोन करें।" : "."}</p>}
           {type && camera && <WebCamera hi={hi} onCapture={(b) => handlePhoto(camera, b)} onCancel={() => setCamera(null)} />}
           {before && !busy && <p className="good">{hi ? "पहले की फ़ोटो ली गई। अब सफ़ाई के बाद की लें।" : "The first photo is saved. Now take one after cleaning."}</p>}
-          {!busy && (
+          {!busy && type && !user && <div className="joinbox"><AccountForm lang={lang} title={hi ? "किसके नाम से भेजें?" : "Who is sending it?"} onDone={onUser} /></div>}
+          {!busy && (user || !type) && (
             <button className="btn wide" disabled={!type || (!!reportId && !spot)} onClick={() => open(nextStage)}><CameraIcon />
               {!type ? (hi ? "ऊपर से एक चुनें" : "Choose one above")
                 : type !== "cleanup" || spot ? (hi ? "फ़ोटो लें और भेजें" : "Take the photo and send")
@@ -265,6 +270,7 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
                     : (hi ? "बाद की फ़ोटो लें और भेजें" : "Take the photo after and send")}
             </button>
           )}
+          {busy && <div className="btn wide loadbar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={DONE[busy]} aria-label={hi ? "भेजा जा रहा है" : "Sending"} style={{ ["--done-at" as string]: DONE[busy] / 100 }}><i /><span>{STEPS.find((s) => s.key === busy)?.[hi ? "hi" : "en"]}</span></div>}
           {busy && <Progress step={busy} hi={hi} />}
           {error && <p className="bad" role="alert">{error}</p>}
         </div>
@@ -279,7 +285,7 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
           )}
         </aside>
       </div>
-      <MyActions lang={lang} />
+      {user && <MyActions lang={lang} />}
     </>
   );
 }

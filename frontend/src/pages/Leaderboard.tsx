@@ -1,4 +1,5 @@
 // Points: what the campus has done so far, and the weekly ranking of departments and people.
+import Tabs from "../components/Tabs";
 import { useEffect, useState } from "react";
 import { api, type Digest, type Lang, type LeaderRow, type Stats, type User } from "../api";
 
@@ -33,10 +34,10 @@ export default function Leaderboard({ lang, user }: { lang: Lang; user: User | n
           <h1>{hi ? "इस हफ़्ते के अंक" : "Points this week"}</h1>
           <p>{hi ? "जाँची हुई हर फ़ोटो पर अंक मिलते हैं। हर विभाग का लक्ष्य हफ़्ते में 50 है। गिनती सोमवार को फिर शुरू होती है।"
             : "Every checked photo earns points. Each department aims for 50 a week, and the count starts again on Monday."}</p>
-          <div className="tabs" role="group" aria-label={hi ? "सूची" : "Ranking"}>
+          <Tabs label={hi ? "सूची" : "Ranking"}>
             <button aria-pressed={scope === "institutions"} onClick={() => setScope("institutions")}>{hi ? "विभाग" : "Departments"}</button>
             <button aria-pressed={scope === "users"} onClick={() => setScope("users")}>{hi ? "लोग" : "People"}</button>
-          </div>
+          </Tabs>
           {error && <p className="bad" role="alert">{error}</p>}
           {!rows && !error && <div aria-busy="true"><div className="skel" /><div className="skel" /><div className="skel" /></div>}
           {rows && !started && <p>{hi ? "अभी किसी के अंक नहीं हैं। पहली फ़ोटो आपकी हो सकती है।" : "Nobody has points yet. The first photo could be yours."}</p>}

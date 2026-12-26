@@ -15,7 +15,6 @@ export function bandOf(pm: number): { name: string; tier: number } {
 }
 
 /** How much dust to show for a PM2.5 value: 0 up to 70, 1 from 210 up. */
-export const dustFor = (pm: number): number => Math.max(0, Math.min(1, (pm - 70) / 140));
 
 const IST = "Asia/Kolkata";
 const locale = (lang: Lang) => (lang === "hi" ? "hi-IN" : "en-IN");

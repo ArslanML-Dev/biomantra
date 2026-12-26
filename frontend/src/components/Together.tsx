@@ -3,6 +3,7 @@ import { dateTime } from "../air";
 import type { Hotspot, Lang } from "../api";
 import { useMarks } from "../marks";
 import { calendarLink } from "../plan";
+import Heart from "./Heart";
 import { placeName } from "./ReportSteps";
 
 /** "4 people reported this", counting the person who sent the photo. */
@@ -31,7 +32,7 @@ export default function Together({ spot, lang }: { spot: Hotspot; lang: Lang }) 
       <div className="row tight">
         {spot.open && !sent && <button className="toggle" aria-pressed={own.includes("seen")} onClick={() => void toggle(spot, "seen")}>{hi ? "मुझे भी दिखा" : "I see it too"}</button>}
         {!spot.open && <button className="toggle" aria-pressed={own.includes("dirty")} onClick={() => void toggle(spot, "dirty")}>{hi ? "यहाँ फिर कचरा है" : "It's dirty again"}</button>}
-        {!sent && <button className="toggle" aria-pressed={own.includes("follow")} onClick={() => void toggle(spot, "follow")}>{own.includes("follow") ? (hi ? "ख़बर मिलेगी" : "Following") : hi ? "ख़बर रखें" : "Follow"}</button>}
+        {!sent && <button className="toggle follow" aria-pressed={own.includes("follow")} onClick={() => void toggle(spot, "follow")}><Heart full={own.includes("follow")} />{own.includes("follow") ? (hi ? "ख़बर मिलेगी" : "Following") : hi ? "ख़बर रखें" : "Follow"}</button>}
       </div>
     </>
   );

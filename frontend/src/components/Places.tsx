@@ -4,10 +4,12 @@ import type { Lang } from "../api";
 import { bandOf, cleanest, span, type Hour } from "../air";
 import { categoryName } from "../i18n";
 import { CloseIcon } from "../icons";
+import { useToast } from "./Toast";
 import { CAMPUS, SUGGESTED, fetchHours, placeLabel, samePlace, savePlaces, savedPlaces, type Place } from "../places";
 
 export default function Places({ lang, place, onPlace }: { lang: Lang; place: Place; onPlace: (p: Place) => void }) {
   const hi = lang === "hi";
+  const toast = useToast();
   const [saved, setSaved] = useState(savedPlaces);
   const [air, setAir] = useState<Record<string, Hour[]>>({});
   useEffect(() => setSaved(savedPlaces()), [place]); // the picker may have just added one
@@ -21,7 +23,10 @@ export default function Places({ lang, place, onPlace }: { lang: Lang; place: Pl
     return () => { live = false; };
   }, [keys]); // eslint-disable-line react-hooks/exhaustive-deps -- keys stands for the list of places
 
-  const remove = (p: Place) => { const next = saved.filter((s) => !samePlace(s, p)); savePlaces(next); setSaved(next); };
+  const remove = (p: Place) => {
+    const next = saved.filter((s) => !samePlace(s, p)); savePlaces(next); setSaved(next);
+    toast(hi ? `${placeLabel(p, hi)} हटाया` : `${p.name} removed`, "info", { label: hi ? "वापस लाएँ" : "Undo", run: () => { savePlaces(saved); setSaved(saved); } });
+  };
   const top = Math.max(60, ...Object.values(air).flat().map((h) => h.pm25)); // one scale, so the rows compare fairly
   const sorted = [...shown].sort((a, b) => (air[key(a)]?.[0]?.pm25 ?? 1e9) - (air[key(b)]?.[0]?.pm25 ?? 1e9));
 
