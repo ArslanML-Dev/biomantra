@@ -107,6 +107,16 @@ export type Hotspot = {
   id: number; lat: number; lon: number; created_at: string; open: boolean; cleaned_at: string | null; photo_url?: string | null;
   place: string | null; assigned_to: string | null; assigned_at: string | null; due_at: string | null;
   fixed_at: string | null; sent_at: string | null; proof_url: string | null; typed_place?: string | null; // typed_place: staff only
+  seen: number; dirty_again: number; // people besides the sender who see it; people who say a clean spot is dirty again
+  drive: Drive | null;
+};
+/** A clean-up day people can join. */
+export type Drive = { id: number; starts_at: string; note: string | null; going: number };
+export type MarkKind = "seen" | "dirty" | "follow";
+export type MyMarks = { marks: Record<number, MarkKind[]>; drives: number[]; sent: number[] };
+export type Update = {
+  kind: "assign" | "fixed" | "reopen" | "clean" | "drive" | "drive_off" | "approved" | "rejected";
+  report_id: number | null; place: string | null; note: string; at: string;
 };
 export type ReportStep = {
   step: "assign" | "fixed" | "reopen" | "rename" | "remove"; team?: string; days?: number; place?: string;
@@ -253,6 +263,9 @@ async function fetchForecast(lang: Lang): Promise<Forecast> {
   }
 }
 
+/** The website can go live a few minutes before the server does; until then the new fields are missing. */
+const withCounts = (h: Hotspot): Hotspot => ({ ...h, seen: h.seen ?? 0, dirty_again: h.dirty_again ?? 0, drive: h.drive ?? null });
+
 export const api = {
   forecast,
   meta,
@@ -264,7 +277,7 @@ export const api = {
     body: JSON.stringify({ lang, question, facts, history: history.slice(-6) }),
   }),
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
-  hotspots: () => request<Hotspot[]>("/hotspots"),
+  hotspots: () => request<Hotspot[]>("/hotspots").then((all) => all.map(withCounts)),
   submitAction,
   me: () => signed<{ user: User | null }>("/me"),
   register: async (form: SignUpForm) => enter("register", { ...form, ...await botCheck() }),
@@ -272,6 +285,11 @@ export const api = {
   recover: (username: string, code: string, password: string) => enter("recover", { username, code, password }),
   logout: () => send("/auth/logout", {}).finally(() => localStorage.removeItem(TOKEN_KEY)),
   deleteAccount: (password: string) => send("/me/delete", { password }).then(() => localStorage.removeItem(TOKEN_KEY)),
+  myMarks: () => signed<MyMarks>("/me/marks"),
+  updates: () => signed<Update[]>("/me/updates"),
+  mark: (id: number, kind: MarkKind, on: boolean) => send<{ seen: number; dirty: number; mine: MarkKind[] }>(`/reports/${id}/mark`, { kind, on }),
+  joinDrive: (id: number, on: boolean) => send<{ going: number; joined: boolean }>(`/drives/${id}/join`, { on }),
+  planDrive: (id: number, plan: { starts_at?: string; note?: string }) => send(`/admin/reports/${id}/drive`, plan),
   myActions: () => signed<MyAction[]>("/me/actions"),
   stats: () => request<Stats>("/stats"),
   explainEnv: (lang: Lang, facts: EnvFacts) => request<EnvExplain>("/ai/explain-env", {
@@ -284,7 +302,7 @@ export const api = {
   assist: (id: number) => send<ReviewAdvice>(`/admin/review/${id}/assist`, {}),
   reviewQueue: () => signed<ReviewItem[]>("/admin/review"),
   review: (id: number, decision: "approve" | "reject") => send(`/admin/review/${id}`, { decision }),
-  staffReports: () => signed<Hotspot[]>("/admin/reports"),
+  staffReports: () => signed<Hotspot[]>("/admin/reports").then((all) => all.map(withCounts)),
   moveReport: (id: number, change: ReportStep) => send(`/admin/reports/${id}`, change),
   people: () => signed<User[]>("/admin/people"),
   changePerson: (id: number, change: { role?: Role; new_code?: boolean }) =>

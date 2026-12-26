@@ -151,6 +151,10 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 | **Open data** | Verified hotspots as GeoJSON and CSV (CC BY 4.0) for city offices, NGOs and researchers. | `GET /open-data/hotspots.geojson`, `.csv` |
 | **AI second opinion for reviewers** | In the admin queue, one tap sends the photo (and the before photo) to Gemini vision, which suggests approve or reject with a reason and red flags such as "photo of a screen". Without a key, rule-based advice comes from the detector output. | `POST /admin/review/{id}/assist`, `genai.review_assist` |
 | **Weekly campus digest** | Gemini writes a 3-line weekly summary from the impact numbers (cached per day, template offline), shown on the Leaderboard. | `GET /ai/digest`, `genai.weekly_digest` |
+| **Plan my day** | Slide a walk, run or game through the next 24 hours and see how much PM2.5 you would breathe in, or move everything to the cleanest times. | `frontend/src/plan.ts`, `pages/Plan.tsx` |
+| **Any place in India** | Search a town, save it, and compare its next 24 hours with the campus. | `frontend/src/places.ts` |
+| **Reports people share** | "I see it too", follow, updates, "dirty again", and clean-up days anyone can join. Nearby reports are shown before a new one is sent. | `backend/app/community.py` |
+| **Staff priorities** | Late and most reported spots first, and a walking round through them. | `pages/Admin.tsx` |
 | **Campus impact** | Verified actions, hotspots cleaned out of reported, median hours to clean, and people active this week. | `GET /stats`, top of the Leaderboard |
 
 ## Scaling and abuse protection

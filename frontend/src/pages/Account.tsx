@@ -1,9 +1,10 @@
 // Your account: who you are, what you have sent, signing out and deleting the account.
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type Lang, type User } from "../api";
 import AccountForm from "../components/AccountForm";
 import MyActions from "../components/MyActions";
+import Updates from "../components/Updates";
 
 /** Asks for the password, then deletes the account. */
 function DeleteForm({ lang, onDeleted }: { lang: Lang; onDeleted: () => void }) {
@@ -35,7 +36,9 @@ function DeleteForm({ lang, onDeleted }: { lang: Lang; onDeleted: () => void }) 
 export default function Account({ lang, user, onUser }: { lang: Lang; user: User | null; onUser: (user: User | null) => void }) {
   const hi = lang === "hi";
   const [error, setError] = useState("");
-  if (!user) return <div className="page narrow"><AccountForm lang={lang} onDone={onUser} /></div>;
+  const back = (useLocation().state as { back?: string } | null)?.back; // the page that asked them to sign in
+  const go = useNavigate();
+  if (!user) return <div className="page narrow"><AccountForm lang={lang} onDone={(u) => { onUser(u); if (back) go(back, { replace: true }); }} /></div>;
   const signOut = () => api.logout().then(() => onUser(null)).catch((e: Error) => setError(e.message));
   return (
     <>
@@ -47,6 +50,7 @@ export default function Account({ lang, user, onUser }: { lang: Lang; user: User
           <div className="row">
             <Link className="btn" to="/act">{hi ? "फ़ोटो भेजें" : "Send a photo"}</Link>
             {user.role !== "member" && <Link className="btn quiet" to="/admin">{hi ? "स्टाफ़ पेज" : "Staff page"}</Link>}
+            <Link className="plain" to="/leaderboard">{hi ? "अंक देखें" : "See points"}</Link>
             <button className="plain" onClick={() => void signOut()}>{hi ? "साइन आउट" : "Sign out"}</button>
           </div>
         </div>
@@ -57,6 +61,7 @@ export default function Account({ lang, user, onUser }: { lang: Lang; user: User
           <DeleteForm lang={lang} onDeleted={() => onUser(null)} />
         </aside>
       </div>
+      <Updates lang={lang} />
       <MyActions lang={lang} />
     </>
   );

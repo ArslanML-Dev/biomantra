@@ -1,19 +1,18 @@
-// Air: the six CPCB pollutants, UV and heat right now, for the campus or for where the person is.
+// Air: the six CPCB pollutants, UV and heat right now, for the campus or any place in India, and places side by side.
 // Data comes from Open-Meteo on this device, so it costs the server nothing.
 import { useEffect, useState } from "react";
-import { Geolocation } from "@capacitor/geolocation";
 import { dateTime } from "../air";
 import { api, type EnvExplain, type Lang } from "../api";
 import { LABELS, fetchEnvironment, type EnvSnapshot } from "../environment";
 import { t } from "../i18n";
+import PlacePicker from "../components/PlacePicker";
+import Places from "../components/Places";
 import Stage from "../components/Stage";
-
-const CAMPUS = { lat: 28.4725, lon: 77.4889 }; // same default as backend config LAT/LON
+import { chosenPlace, choosePlace, placeLabel, type Place } from "../places";
 
 export default function Environment({ lang }: { lang: Lang }) {
   const hi = lang === "hi";
-  const [where, setWhere] = useState<"campus" | "me">("campus");
-  const [pos, setPos] = useState(CAMPUS);
+  const [pos, setPos] = useState<Place>(chosenPlace);
   const [env, setEnv] = useState<EnvSnapshot | null>(null);
   const [error, setError] = useState("");
   const [explain, setExplain] = useState<EnvExplain | "loading" | null>(null);
@@ -27,40 +26,29 @@ export default function Environment({ lang }: { lang: Lang }) {
     return () => { live = false; };
   }, [pos]); // eslint-disable-line react-hooks/exhaustive-deps -- a language change needs no new data
 
-  const useMine = async () => {
-    setError("");
-    try {
-      const p = await Geolocation.getCurrentPosition({ timeout: 15000 });
-      setPos({ lat: p.coords.latitude, lon: p.coords.longitude });
-      setWhere("me");
-    } catch { setError(hi ? "कृपया स्थान की अनुमति दें।" : "Please allow location access, then try again."); }
-  };
-
   const ask = async () => {
     if (!env) return;
     setExplain("loading");
     try {
       setExplain(await api.explainEnv(lang, {
         aqi: env.aqi, band: env.band.name, uv: env.uv, feels_like: env.feelsLike, humidity: env.humidity,
-        place: where === "me" ? "my location" : "campus",
+        place: pos.name.slice(0, 40),
         readings: env.readings.map((r) => ({ key: r.key, value: Number(r.value.toFixed(2)), index: r.index })),
       }));
     } catch (e) { setError((e as Error).message); setExplain(null); }
   };
 
   const band = env && (hi ? env.band.hi : env.band.name);
-  const title = env ? (hi ? `हवा अभी ${band} है` : `The air is ${band!.toLowerCase()} right now`) : hi ? "हवा अभी" : "The air right now";
+  const title = env ? (hi ? `${placeLabel(pos, true)}: हवा अभी ${band} है` : pos.name === "Where I am" ? `The air here is ${band!.toLowerCase()} right now` : `${pos.name === "Campus" ? "Campus air" : `The air in ${pos.name}`} is ${band!.toLowerCase()} right now`) : hi ? "हवा अभी" : "The air right now";
   return (
     <>
       <Stage bad={env ? Math.min(1, env.aqi / 350) : 0.5} title={title} className="air">
         {env && <p className="lead">{hi ? `AQI ${env.aqi}। सबसे ज़्यादा असर ${env.dominant.label} का है। ` : `AQI ${env.aqi}. ${env.dominant.label} counts the most. `}{LABELS[env.dominant.key][hi ? 2 : 1]}</p>}
         {!env && !error && <p className="lead">{t(lang, "loading")}</p>}
         {error && <p className="lead" role="alert">{error}</p>}
-        <div className="tabs" role="group" aria-label={hi ? "जगह" : "Place"}>
-          <button aria-pressed={where === "campus"} onClick={() => { setWhere("campus"); setPos({ ...CAMPUS }); }}>{hi ? "कैंपस" : "Campus"}</button>
-          <button aria-pressed={where === "me"} onClick={useMine}>{hi ? "मेरी जगह" : "Where I am"}</button>
-        </div>
+        <PlacePicker lang={lang} place={pos} onPlace={setPos} />
       </Stage>
+      <Places lang={lang} place={pos} onPlace={(p) => { choosePlace(p); setPos(p); }} />
 
       {env && (
         <>

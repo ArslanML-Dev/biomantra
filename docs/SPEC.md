@@ -168,6 +168,8 @@ CREATE TABLE hotspots (
 - **Institutions:** CSE-DS, CSE-AI, CSE-AIML, CSE-IT, ECE.
 - **Users:** two per institution, with demo names.
 
+Around a report (`backend/app/community.py`): `report_marks` (one row per report, person and kind), `drives` (clean-up days) and `drive_people` (who is coming).
+
 ## 7. Verification (`backend/app/verify.py`)
 Order matters: run the cheap checks first, AI last.
 
@@ -242,6 +244,10 @@ Order matters: run the cheap checks first, AI last.
 
 **Staff** (`backend/app/staff.py`; staff or admin account, owner cookie, or header `X-Admin-Token`)
 - `GET /admin/reports`, `POST /admin/reports/{id}` `{"step":"assign","team":"..","days":3,"place":".."}`. Other steps: `fixed`, `reopen`, `rename`, `remove`. Each step is kept in `report_log` with who did it.
+- `POST /reports/{id}/mark` `{"kind":"seen","on":true}`. Kinds: `seen` (I see it too, open reports only), `dirty` (dirty again, clean ones only), `follow`. Each account counts once.
+- `GET /me/marks`, `GET /me/updates`: what this person marked and joined, and news on reports they sent or follow.
+- `POST /admin/reports/{id}/drive` `{"starts_at":"..","note":".."}` plans or moves a clean-up day; `{}` calls it off. `POST /drives/{id}/join` `{"on":true}` joins it.
+- `GET /hotspots` also gives `seen`, `dirty_again` and `drive` (the next clean-up day) for each report.
 - `GET /admin/people`, `POST /admin/people/{id}` `{"role":".."}` or `{"new_code":true}` (admin only).
 
 `POST /admin/login` with body `{"token":"…"}` sets an 8-hour HttpOnly, SameSite=Strict session cookie; `POST /admin/logout` removes it. The website calls these through its own address (`/api/*`, proxied by `vercel.json`), so the cookie is first-party.
@@ -284,6 +290,10 @@ Static files: `/uploads/{file}`.
    - The no-medical-advice note.
 
 **`/account`:** sign up, sign in, recovery code, what you have sent, delete the account. Reading the site never needs an account; sending a photo does.
+
+**Plan** (`pages/Plan.tsx`, `plan.ts`): slide activities through the next 24 hours. Dose in µg = hourly PM2.5 × m³ breathed per minute (US EPA Exposure Factors Handbook 2011, table 6-2, by effort and age) × minutes; an N95 lets 10% through. One grain on the filter paper is 0.5 µg. The comparison is 15 µg/m³ (WHO 24-hour guideline) × a day's air (table 6-1).
+
+**Places** (`places.ts`): any place in India through Open-Meteo's place search. The list stays on the device.
 
 ## 11. Android (Capacitor)
 - `npx cap init "Bio Mantra" in.biomantra.app --web-dir=dist`, then `npx cap add android`.

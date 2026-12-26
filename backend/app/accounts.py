@@ -241,6 +241,8 @@ def delete_me(body: DeleteAccount, request: Request, response: Response) -> dict
         raise HTTPException(401, "The password is wrong.")
     with get_conn() as conn:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+        conn.execute("DELETE FROM report_marks WHERE user_id = ?", (user["id"],))
+        conn.execute("DELETE FROM drive_people WHERE user_id = ?", (user["id"],))
         conn.execute("""UPDATE users SET name = 'Former member', username = NULL, password_hash = NULL,
                         recovery_hash = NULL, role = 'member' WHERE id = ?""", (user["id"],))
     return end_session(response)

@@ -5,6 +5,7 @@ import { api, cachedForecast, type Forecast, type Hotspot, type Lang } from "../
 import { bandOf, cleanest, clock, dateTime, dayClock, dustFor, isToday, span, type Hour, type Window } from "../air";
 import { categoryName, t } from "../i18n";
 import AiBrief from "../components/AiBrief";
+import Listen from "../components/Listen";
 import PmChart from "../components/PmChart";
 import Stage from "../components/Stage";
 import { StepBar, placeName, stepOf, stepText } from "../components/ReportSteps";
@@ -165,6 +166,12 @@ export default function Home({ lang }: { lang: Lang }) {
     <>
       <Stage bad={dustFor(pm)} title={forecast ? answer(best, hours, lang) : hi ? "हवा देखी जा रही है" : "Checking the air"} className="today">
         {lead && <p className="lead" aria-busy={!forecast}>{lead}</p>}
+        {best && (
+          <div className="row">
+            <Link className="btn" to="/plan">{hi ? "दिन की योजना बनाएँ" : "Plan your day"}</Link>
+            <Listen lang={lang} text={`${answer(best, hours, lang)}. ${lead}`} />
+          </div>
+        )}
         {error && !forecast && (
           <div className="lead" role="alert">
             <p>{error}</p>
@@ -188,6 +195,7 @@ export default function Home({ lang }: { lang: Lang }) {
                 );
               })}
             </ul>
+            <div className="row"><Link className="plain" to="/plan">{hi ? "अपना समय खुद चुनें और देखें कितनी धूल साँस में जाएगी" : "Pick your own times and see how much dust you'd breathe in"}</Link></div>
           </div>
         </section>
       )}

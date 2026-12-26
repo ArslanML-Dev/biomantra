@@ -3,13 +3,15 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api, canSetServer, type Lang, type User } from "./api";
 import { t } from "./i18n";
-import { AirIcon, AskIcon, ModeIcon, PersonIcon, PointsIcon, ReportsIcon, TodayIcon } from "./icons";
+import { AirIcon, AskIcon, ModeIcon, PersonIcon, PlanIcon, ReportsIcon, TodayIcon } from "./icons";
 import { useTheme } from "./theme";
 import Home from "./pages/Home";
 import Assistant from "./components/Assistant";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { MarksProvider, useMarks } from "./marks";
 
 // Pages other than Today load on demand, so the first screen downloads less.
+const Plan = lazy(() => import("./pages/Plan"));
 const Act = lazy(() => import("./pages/Act"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard"));
 const Reports = lazy(() => import("./pages/Reports"));
@@ -38,6 +40,12 @@ function NotFound({ lang }: { lang: Lang }) {
   );
 }
 
+/** A dot with the number of unread updates. */
+function Unread({ hi }: { hi: boolean }) {
+  const { unread } = useMarks();
+  return unread ? <i className="dot" role="img" aria-label={hi ? `${unread} नई ख़बरें` : `${unread} new updates`}>{unread > 9 ? "9+" : unread}</i> : null;
+}
+
 export default function App() {
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem("lang") === "hi" ? "hi" : "en"));
   const [user, setUserState] = useState<User | null | undefined>(savedAccount); // undefined = still asking
@@ -63,15 +71,15 @@ export default function App() {
   const links = (report: string) => (
     <>
       <NavLink to="/" end><TodayIcon />{t(lang, "home")}</NavLink>
-      <NavLink to="/air"><AirIcon />{t(lang, "air")}</NavLink>
+      <NavLink to="/plan"><PlanIcon />{t(lang, "plan")}</NavLink>
       <NavLink to="/act" className="report">{report}</NavLink>
       <NavLink to="/reports"><ReportsIcon />{t(lang, "reports")}</NavLink>
-      <NavLink to="/leaderboard"><PointsIcon />{t(lang, "leaderboard")}</NavLink>
+      <NavLink to="/air"><AirIcon />{t(lang, "air")}</NavLink>
     </>
   );
 
   return (
-    <>
+    <MarksProvider user={user} lang={lang}>
       <a className="skip" href="#main">{hi ? "सीधे सामग्री पर जाएँ" : "Skip to content"}</a>
       <header className={path === "/reports" || path === "/map" ? "top ondeep" : "top"}>
         <div className="wrap">
@@ -83,6 +91,7 @@ export default function App() {
             <button onClick={flip} aria-label={hi ? "दिन या रात के रंग" : "Switch day and night"}><ModeIcon /></button>
             <Link to="/account" aria-label={user ? (hi ? `खाता: ${user.name}` : `Account: ${user.name}`) : t(lang, "account")} title={user?.name ?? t(lang, "account")}>
               {user ? <b className="me" aria-hidden="true">{[...user.name][0]}</b> : <PersonIcon />}
+              <Unread hi={hi} />
             </Link>
           </div>
         </div>
@@ -92,6 +101,7 @@ export default function App() {
           <Suspense fallback={<div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /><div className="skel short" /></div>}>
             <Routes>
               <Route path="/" element={<Home lang={lang} />} />
+              <Route path="/plan" element={<Plan lang={lang} />} />
               <Route path="/act" element={user === undefined ? waiting : user ? <Act lang={lang} user={user} />
                 : <div className="page narrow"><AccountForm lang={lang} title={hi ? "फ़ोटो भेजने के लिए खाता चाहिए" : "First, who is sending the photo?"} onDone={setUser} /></div>} />
               <Route path="/account" element={user === undefined ? waiting : <Account lang={lang} user={user} onUser={setUser} />} />
@@ -111,12 +121,13 @@ export default function App() {
       <footer className="foot">
         <div className="wrap">
           <p>{t(lang, "awareness")}</p>
+          <Link to="/leaderboard">{t(lang, "leaderboard")}</Link>
           <Link to="/about">{t(lang, "about")}</Link>
           {canSetServer && <Link to="/settings">{t(lang, "settings")}</Link>}
         </div>
       </footer>
       <nav className="dock" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "act"))}</nav>
       <Assistant lang={lang} open={asking} onClose={() => setAsking(false)} />
-    </>
+    </MarksProvider>
   );
 }

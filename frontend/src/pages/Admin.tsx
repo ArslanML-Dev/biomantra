@@ -2,8 +2,10 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Link } from "react-router-dom";
-import { dayMonth } from "../air";
+import { dateTime, dayMonth } from "../air";
 import { api, ApiError, uploadUrl, type Hotspot, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
+import { distance, metres, walkingOrder, walkLink, whereAmI, type Point } from "../near";
+import { CAMPUS } from "../places";
 import { placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
 
 const native = Capacitor.isNativePlatform(); // the owner sign-in needs the website's cookie
@@ -80,20 +82,43 @@ function Photos() {
   );
 }
 
+/** Plan, move or call off a clean-up day that anyone can join. */
+function DriveForm({ spot, onDrive }: { spot: Hotspot; onDrive: (plan: { starts_at?: string; note?: string }) => void }) {
+  const drive = spot.drive;
+  const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); // what a date field wants
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const field = new FormData(e.currentTarget);
+    onDrive({ starts_at: new Date(String(field.get("at"))).toISOString(), note: String(field.get("note")) });
+  };
+  return (
+    <details key={drive?.starts_at}>
+      <summary>{drive ? `Clean-up day ${dateTime(drive.starts_at, "en")}, ${drive.going} coming` : "Plan a clean-up day"}</summary>
+      <form onSubmit={save}>
+        <label>Day and time<input type="datetime-local" name="at" required min={local(new Date())} defaultValue={drive ? local(new Date(drive.starts_at)) : ""} /></label>
+        <label>What people should know<input name="note" maxLength={120} defaultValue={drive?.note ?? ""} placeholder="For example, gloves are provided" /></label>
+        <div className="row"><button className="btn quiet">{drive ? "Save" : "Announce it"}</button>
+          {drive && <button type="button" className="plain" onClick={() => onDrive({})}>Call it off</button>}</div>
+      </form>
+    </details>
+  );
+}
+
 /** One report with the next step to take. */
-function ReportCard({ spot, onMove }: { spot: Hotspot; onMove: (change: ReportStep) => void }) {
+function ReportCard({ spot, onMove, onDrive }: { spot: Hotspot; onMove: (change: ReportStep) => void; onDrive: (plan: { starts_at?: string; note?: string }) => void }) {
   const assign = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const field = new FormData(e.currentTarget);
     onMove({ step: "assign", team: String(field.get("team")), days: Number(field.get("days")), place: String(field.get("place")) });
   };
-  const late = spot.open && !spot.fixed_at && spot.due_at && new Date(spot.due_at) < new Date();
+  const late = isLate(spot);
   return (
     <div className="item">
       <div className="spread"><h3>{placeName(spot, "en")}</h3><span className={spot.open ? "bad" : "good"}>{late ? "Late" : stepText(spot, "en")}</span></div>
       <StepBar done={stepOf(spot)} />
       {spot.photo_url && <img className="photo" src={uploadUrl(spot.photo_url)} alt="Reported waste" loading="lazy" />}
       <p className="note">Reported {dayMonth(spot.created_at, "en")}{spot.assigned_to && `. ${spot.assigned_to}${spot.due_at ? `, due ${dayMonth(spot.due_at, "en")}` : ""}`}</p>
+      {(spot.seen > 0 || spot.dirty_again > 0) && <p><b>{spot.open ? `${spot.seen + 1} people reported it` : `${spot.dirty_again} ${spot.dirty_again === 1 ? "person says" : "people say"} it is dirty again`}</b></p>}
       {spot.typed_place && <p className="note">The sender wrote: {spot.typed_place}</p>}
       {spot.open && !spot.fixed_at && (
         <form onSubmit={assign} key={spot.assigned_at}>
@@ -108,6 +133,7 @@ function ReportCard({ spot, onMove }: { spot: Hotspot; onMove: (change: ReportSt
           </div>
         </form>
       )}
+      {spot.open && <DriveForm spot={spot} onDrive={onDrive} />}
       {spot.open && spot.fixed_at && <p>Fixed. It closes when someone sends a proof photo from the spot.</p>}
       <div className="row">
         {spot.open && spot.fixed_at && <Link className="btn" to={`/act?report=${spot.id}`}>Send proof photo</Link>}
@@ -118,13 +144,64 @@ function ReportCard({ spot, onMove }: { spot: Hotspot; onMove: (change: ReportSt
   );
 }
 
+const isLate = (s: Hotspot) => !!(s.open && !s.fixed_at && s.due_at && new Date(s.due_at) < new Date());
+const daysOpen = (s: Hotspot) => Math.floor((Date.now() - new Date(s.created_at).getTime()) / 86400000);
+
+/** How soon a report needs someone: late first, then dirty again, then by people and days waiting. */
+const urgency = (s: Hotspot): number =>
+  !s.open ? s.dirty_again * 40 - 1000 * Number(!s.dirty_again) : (isLate(s) ? 100 : 0) + (s.assigned_to ? 0 : 30) + s.seen * 10 + Math.min(30, daysOpen(s)) - (s.fixed_at ? 60 : 0);
+
+const VIEWS: { key: string; name: string; has: (s: Hotspot) => boolean }[] = [
+  { key: "new", name: "Need a team", has: (s) => s.open && !s.assigned_to },
+  { key: "late", name: "Late", has: isLate },
+  { key: "proof", name: "Waiting for proof", has: (s) => s.open && !!s.fixed_at },
+  { key: "again", name: "Dirty again", has: (s) => !s.open && s.dirty_again > 0 },
+  { key: "open", name: "All open", has: (s) => s.open },
+  { key: "all", name: "Everything", has: () => true },
+];
+const MOST_STOPS = 10; // Google Maps takes nine stops on the way plus the last one
+
+/** The open spots in walking order, with directions on the phone. */
+function Round({ spots }: { spots: Hotspot[] }) {
+  const [stops, setStops] = useState<Hotspot[] | null>(null);
+  const [from, setFrom] = useState<Point>(CAMPUS);
+  const plan = async () => {
+    const start = await whereAmI().catch(() => CAMPUS); // without location, start at the campus
+    setFrom(start);
+    setStops(walkingOrder([...spots].sort((a, b) => urgency(b) - urgency(a)).slice(0, MOST_STOPS), start));
+  };
+  if (!stops) return <button className="btn quiet" onClick={() => void plan()}>Plan a walking round</button>;
+  let at: Point = from, sum = 0;
+  const legs = stops.map((s) => { const leg = metres(at, s); at = s; sum += leg; return leg; });
+  return (
+    <section className="round">
+      <div className="spread"><h3>{stops.length} {stops.length === 1 ? "stop" : "stops"}, about {distance(sum)} in a straight line</h3><button className="plain" onClick={() => setStops(null)}>Close</button></div>
+      <ol>{stops.map((s, i) => <li key={s.id}><b>{i + 1}</b><span><strong>{placeName(s, "en")}</strong><small>{distance(legs[i])}{i ? " further" : " away"}. {s.assigned_to ?? "No team yet"}{isLate(s) && ", late"}</small></span></li>)}</ol>
+      <a className="btn" target="_blank" rel="noreferrer" href={walkLink(stops)}>Open walking directions</a>
+    </section>
+  );
+}
+
 function StaffReports() {
   const { list, error, act } = useList(api.staffReports);
-  const sorted = [...(list ?? [])].sort((a, b) => stepOf(a) - stepOf(b) || a.id - b.id);
+  const [view, setView] = useState("");
+  const all = list ?? [];
+  const chosen = VIEWS.find((v) => v.key === view) ?? VIEWS.find((v) => all.some(v.has)) ?? VIEWS[5];
+  const sorted = all.filter(chosen.has).sort((a, b) => urgency(b) - urgency(a) || a.id - b.id);
+  const toClean = all.filter((s) => s.open && !s.fixed_at);
   return (
     <>
-      <ListState error={error} list={list} empty="No reports yet." />
-      <div className="reviewgrid">{sorted.map((s) => <ReportCard key={s.id} spot={s} onMove={(change) => act(api.moveReport(s.id, change))} />)}</div>
+      <ListState error={error} list={list} empty="No reports yet. When someone sends one, the most urgent will be at the top here." />
+      {all.length > 0 && (
+        <>
+          <div className="tiles" role="group" aria-label="Show">
+            {VIEWS.map((v) => <button key={v.key} aria-pressed={v === chosen} onClick={() => setView(v.key)}><b>{all.filter(v.has).length}</b>{v.name}</button>)}
+          </div>
+          {toClean.length > 0 && <Round spots={toClean} />}
+          {sorted.length === 0 && <p className="blank">Nothing here right now.</p>}
+          <div className="reviewgrid">{sorted.map((s) => <ReportCard key={s.id} spot={s} onMove={(change) => act(api.moveReport(s.id, change))} onDrive={(plan) => act(api.planDrive(s.id, plan))} />)}</div>
+        </>
+      )}
     </>
   );
 }

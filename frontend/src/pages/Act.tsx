@@ -10,6 +10,8 @@ import { api, uploadUrl, type ActionResult, type Hotspot, type Lang, type User }
 import MyActions from "../components/MyActions";
 import { placeName } from "../components/ReportSteps";
 import { CameraIcon, CheckIcon } from "../icons";
+import { useMarks } from "../marks";
+import { distance, metres, whereAmI } from "../near";
 
 type ActionType = "sapling" | "segregated_bin" | "cleanup" | "dumping_report";
 type Stage = "before" | "after";
@@ -96,6 +98,44 @@ function WebCamera({ hi, onCapture, onCancel }: { hi: boolean; onCapture: (b: Bl
       </div>
     </div>,
     document.body,
+  );
+}
+
+const NEAR_M = 80; // a report this close is probably the same waste
+
+/** Before a new report: is this waste already reported? One tap adds to that report instead of making a second one. */
+function AlreadyReported({ lang }: { lang: Lang }) {
+  const hi = lang === "hi";
+  const [near, setNear] = useState<{ spot: Hotspot; far: number }[]>([]);
+  const { mine, toggle, fresh } = useMarks();
+  useEffect(() => {
+    let live = true;
+    Promise.all([whereAmI(), api.hotspots()]).then(([me, all]) => live && setNear(all.filter((s) => s.open)
+      .map((spot) => ({ spot, far: metres(me, spot) })).filter((n) => n.far <= NEAR_M).sort((a, b) => a.far - b.far).slice(0, 3))).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  if (!near.length) return null;
+  return (
+    <section className="near" aria-live="polite">
+      <h2>{hi ? "क्या यह वही कचरा है?" : "Is it one of these?"}</h2>
+      <ul className="sent">
+        {near.map(({ spot: old, far }) => {
+          const spot = fresh(old), sent = mine.sent.includes(spot.id), seen = mine.marks[spot.id]?.includes("seen");
+          return (
+            <li key={spot.id}>
+              {spot.photo_url && <img src={uploadUrl(spot.photo_url)} alt="" />}
+              <div><h3>{placeName(spot, lang)}</h3><p className="note">{hi ? `${distance(far, true)} दूर` : `${distance(far)} from you`}</p>
+                <div className="row tight">
+                  {sent ? <span>{hi ? "यह आपने ही भेजी थी" : "You already sent this one"}</span>
+                    : <button className="toggle" aria-pressed={!!seen} onClick={() => void toggle(spot, "seen")}>{hi ? "हाँ, मुझे भी दिखा" : "Yes, I see it too"}</button>}
+                  <Link className="plain" to={`/reports?id=${spot.id}`}>{hi ? "देखें" : "Open"}</Link>
+                </div></div>
+            </li>
+          );
+        })}
+      </ul>
+      <p>{hi ? "नहीं? तो नीचे से नई फ़ोटो भेजें।" : "If it's something else, send a new photo below."}</p>
+    </section>
   );
 }
 
@@ -209,6 +249,7 @@ export default function Act({ lang, user }: { lang: Lang; user: User }) {
               </li>
             ))}
           </ul>}
+          {type === "dumping_report" && !busy && <AlreadyReported lang={lang} />}
           {type === "dumping_report" && !busy && (
             <label>{hi ? "यह कहाँ है? (ज़रूरी नहीं)" : "Where is it? (optional)"}
               <input value={place} maxLength={60} onChange={(e) => setPlace(e.target.value)} placeholder={hi ? "जैसे कैंटीन के पीछे" : "For example, behind the canteen"} />
