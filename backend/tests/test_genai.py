@@ -38,7 +38,6 @@ def client(fresh_db: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """TestClient with a Gemini key set, an empty brief cache and no rate-limit history."""
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     genai._brief_cache.clear()
-    genai._hits.clear()
     with TestClient(main.app) as test_client:
         yield test_client
 
@@ -58,7 +57,7 @@ def test_brief_from_gemini_is_validated_and_cached(client: TestClient, monkeypat
     assert first["cached"] is False and second["cached"] is True and len(calls) == 1
     sent = json.loads(calls[0]["json"]["contents"][0]["parts"][0]["text"])
     assert sent["cpcb_category"] == "Very poor" and sent["pm25_tomorrow_24h_mean_ugm3"] == 152
-    assert calls[0]["headers"]["x-goog-api-key"] == "test-key" and calls[0]["timeout"] == genai.TIMEOUT_SECONDS
+    assert calls[0]["headers"]["x-goog-api-key"] == "test-key" and calls[0]["timeout"] == (5, genai.TIMEOUT_SECONDS)
     assert "not medical advice" in first["disclaimer"]
 
 
@@ -150,7 +149,6 @@ def test_explain_env_offline_names_dominant_pollutant(monkeypatch) -> None:
     from fastapi.testclient import TestClient
     from app import main
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    genai._hits.clear()
     facts = {"aqi": 180, "band": "Moderate", "uv": 4, "feels_like": 18, "humidity": 70,
              "readings": [{"key": "pm2_5", "value": 70, "index": 133}, {"key": "pm10", "value": 220, "index": 180},
                           {"key": "ozone", "value": 30, "index": 30}]}

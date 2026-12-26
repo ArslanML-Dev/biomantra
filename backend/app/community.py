@@ -5,7 +5,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app import accounts, scoring, security, staff
+from app import accounts, audit, scoring, security, staff
 from app.db import get_conn
 
 router = APIRouter()
@@ -140,6 +140,7 @@ def plan_drive(report_id: int, body: DrivePlan, actor: dict = Depends(staff.requ
                              (report_id, note, words, stamp))
         conn.execute("INSERT INTO report_log (hotspot_id, step, note, actor_id, actor_name, at) VALUES (?, ?, ?, ?, ?, ?)",
                      (report_id, step, note, actor["id"], actor["name"], stamp))
+        audit.add(conn, actor["id"], f"clean_up_day{'_off' if step == 'drive_off' else ''}", f"report {report_id}")
         return next(r for r in scoring.report_rows(conn, for_staff=True) if r["id"] == report_id)
 
 

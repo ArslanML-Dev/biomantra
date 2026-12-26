@@ -4,7 +4,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app import accounts, twofactor
+from app import accounts, audit, keys, twofactor
 from app.db import get_conn
 
 router = APIRouter(prefix="/me/2fa")
@@ -44,7 +44,7 @@ def start(body: PasswordBody, request: Request) -> dict:
     accounts.confirm_password(user, body.password, request)
     secret = twofactor.new_secret()
     with get_conn() as conn:
-        conn.execute("UPDATE users SET totp_pending = ? WHERE id = ?", (secret, user["id"]))
+        conn.execute("UPDATE users SET totp_pending = ? WHERE id = ?", (keys.lock(secret), user["id"]))
     label = quote(f"Bio Mantra:{user['username']}")
     return {"secret": secret, "uri": f"otpauth://totp/{label}?secret={secret}&issuer=Bio%20Mantra"}
 
@@ -64,6 +64,7 @@ def confirm(body: CodeBody, request: Request) -> dict:
                                   WHERE id = ? AND totp_pending = ?""", (step, user["id"], secret)).rowcount
         if not changed:  # confirmed twice in the same moment
             raise HTTPException(409, "Please start again.")
+        audit.add(conn, user["id"], "two_factor_on")
         return {"backup_codes": twofactor.new_backup_codes(conn, user["id"])}
 
 
@@ -75,4 +76,5 @@ def off(body: OffBody, request: Request) -> dict:
     with get_conn() as conn:
         twofactor.check_second_step(conn, user["id"], user["username"], body.code)
         twofactor.turn_off(conn, user["id"])
+        audit.add(conn, user["id"], "two_factor_off")
     return {"ok": True}

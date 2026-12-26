@@ -5,6 +5,8 @@ import json
 import logging
 import math
 import os
+import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -12,12 +14,13 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Path as PathParam, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import accounts, community, genai, scoring, security, staff, twofactor_api, verify
+from app import accounts, audit, community, genai, keys, observe, scoring, security, staff, store, twofactor_api, verify
 from app.config import settings
 from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
@@ -26,15 +29,17 @@ logger = logging.getLogger("biomantra")
 FORECAST_FAILED = "The forecast is not available right now. Please try again in a few minutes."
 DATABASE_DOWN = "Reports are not available right now. Please try again in a few minutes."
 UPLOADS_DIR = Path(os.getenv("BIOMANTRA_UPLOADS", BACKEND_DIR / "uploads"))  # photos from before they moved to the database
-MAX_STORED_SIDE = 1600  # px; keeps a stored photo at roughly 200-400 kB
+MAX_STORED_SIDE = 1600  # px
 ACTION_TYPES = set(scoring.POINTS)
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # a 12 MP phone JPEG at quality 80 is about 3-5 MB
+PHOTO_FORMATS = ("JPEG", "PNG", "WEBP")
 MAX_PIXELS = 30_000_000  # 30 MP; stops a tiny "decompression bomb" file from filling the 512 MB server RAM
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Create and seed the database on startup; optionally load both models so the first request is fast."""
+    observe.set_up_logs()
     try:
         init_db()
     except UNAVAILABLE:  # the forecast still works without the database, so start anyway; get_conn() tries again
@@ -47,6 +52,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Bio Mantra API", lifespan=lifespan)
+observe.set_up_traces(app)
 # Credentials are not allowed cross-origin (the admin cookie only works through the website's own /api path),
 # so allowing any origin is safe here;
 # this covers the website, capacitor://localhost and http://localhost.
@@ -55,6 +61,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 # Public read-only lists: browsers and CDNs may reuse them for 30 s, so a crowd opening the map at once
 # costs the server one query per 30 s per edge instead of one per person.
 CACHEABLE = ("/leaderboard", "/hotspots", "/stats", "/open-data/")
+CHANGES_PUBLIC = ("/actions", "/admin/", "/reports/", "/drives/", "/auth/register", "/me/delete")  # these empty the cached lists
 SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
                     "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), geolocation=()",
                     "Content-Security-Policy": "default-src 'none'; img-src 'self'; frame-ancestors 'none'"}
@@ -62,8 +69,19 @@ SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DEN
 
 @app.middleware("http")
 async def headers(request: Request, call_next):  # noqa: ANN001, ANN201 (Starlette middleware signature)
-    """Add security headers to every answer and short public caching to read-only lists."""
-    response = await call_next(request)
+    """Refuse forged requests, time every answer, and add security headers and short public caching."""
+    started = time.perf_counter()
+    if security.forged_request(request):
+        response: Response = JSONResponse({"detail": "Please send this from the Bio Mantra website."}, status_code=403)
+    else:
+        try:
+            response = await call_next(request)
+        except Exception:
+            observe.finish(request, 500, started)
+            raise
+    if request.method == "POST" and response.status_code < 400 and request.url.path.startswith(CHANGES_PUBLIC):
+        await run_in_threadpool(store.forget_public)
+    response.headers["X-Request-Id"] = observe.finish(request, response.status_code, started)
     for key, value in SECURITY_HEADERS.items():
         if key == "Content-Security-Policy" and request.url.path in ("/docs", "/redoc"):
             continue  # the interactive API docs page loads its own scripts
@@ -159,7 +177,8 @@ class ForecastRequest(BaseModel):
 @app.get("/health")
 def health() -> dict:
     """Liveness check; also says if reports are stored permanently and if GenAI uses Gemini or the fallback."""
-    return {"ok": True, "storage": storage_status(), "genai": "gemini" if genai.api_key() else "offline"}
+    return {"ok": True, "storage": storage_status(), "genai": "gemini" if genai.api_key() else "offline",
+            "cache": store.status(), "version": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}
 
 
 @app.get("/forecast")
@@ -245,9 +264,9 @@ def read_image(upload: UploadFile) -> Image.Image:
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"photo is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
     try:
-        image = Image.open(io.BytesIO(data))  # reads only the header, so the size check below is cheap
+        image = Image.open(io.BytesIO(data), formats=PHOTO_FORMATS)  # looks at the content, not the name; reads only the header
     except (UnidentifiedImageError, Image.DecompressionBombError) as err:
-        raise HTTPException(400, f"{upload.filename or 'file'} is not an image") from err
+        raise HTTPException(400, "Please send a JPEG, PNG or WebP photo.") from err
     if image.width * image.height > MAX_PIXELS:
         raise HTTPException(413, f"photo is larger than {MAX_PIXELS // 1_000_000} megapixels")
     # Phone cameras store sideways pixels plus an EXIF rotation tag; apply it so YOLO sees the photo upright.
@@ -256,11 +275,11 @@ def read_image(upload: UploadFile) -> Image.Image:
 
 def save_image(conn: Any, image: Image.Image) -> str:
     """Store a photo in the database under a random name and return the name."""
-    name = f"{uuid.uuid4().hex}.jpg"
+    name = f"{uuid.uuid4().hex}.webp"
     small = image.copy()
     small.thumbnail((MAX_STORED_SIDE, MAX_STORED_SIDE))
     out = io.BytesIO()
-    small.save(out, "JPEG", quality=85)
+    small.save(out, "WEBP", quality=80, method=4)
     conn.execute("INSERT INTO photos (name, data, created_at) VALUES (?, ?, ?)",
                  (name, out.getvalue(), scoring.now_iso()))
     return name
@@ -277,11 +296,32 @@ def load_photo(name: str) -> bytes:
     raise HTTPException(404, "photo not found")
 
 
+def photo_is_public(name: str) -> bool:
+    """True for photos of approved actions. Waiting, refused and taken-down photos need a signed link."""
+    with get_conn() as conn:
+        return conn.execute("""SELECT 1 FROM actions WHERE status = 'approved' AND (photo_path = ? OR before_photo_path = ?) LIMIT 1""",
+                            (name, name)).fetchone() is not None
+
+
+SMALL_SIDE = 480  # px; for lists
+
+
 @app.get("/uploads/{name}")
-def photo_file(name: str = PathParam(pattern=r"^[0-9a-f]{32}\.jpg$")) -> Response:
-    """One report photo. Names are random and never reused, so browsers may keep it."""
-    return Response(load_photo(name), media_type="image/jpeg",
-                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+def photo_file(name: str = PathParam(pattern=r"^[0-9a-f]{32}\.(jpg|webp)$"), e: int | None = None,
+               s: str | None = Query(None, max_length=64), small: bool = False) -> Response:
+    """One report photo: public once its action is approved, otherwise only through a signed link that expires."""
+    signed = keys.photo_link_ok(name, e, s)
+    if not signed and not photo_is_public(name):
+        raise HTTPException(404, "photo not found")
+    data = load_photo(name)
+    if small:
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+        image.thumbnail((SMALL_SIDE, SMALL_SIDE))
+        out = io.BytesIO()
+        image.save(out, "WEBP", quality=75)
+        data = out.getvalue()
+    kind = "image/webp" if small or name.endswith(".webp") else "image/jpeg"
+    return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=3600" if signed else "public, max-age=604800"})
 
 
 @app.get("/challenge")
@@ -307,6 +347,18 @@ def open_report(report_id: int) -> Any:
     return spot
 
 
+PHOTO_SLOTS = threading.BoundedSemaphore(2)  # photos opened and checked at the same time; more would not fit in 512 MB
+PHOTO_WAIT_S = 25
+
+
+def earlier_result(user_id: int, send_key: str) -> dict | None:
+    """The answer already given for this send_key, or None."""
+    with get_conn() as conn:
+        r = conn.execute("""SELECT id, status, confidence, points, reasons, detections FROM actions
+                            WHERE user_id = ? AND send_key = ?""", (user_id, send_key)).fetchone()
+    return {**dict(r), "reasons": json.loads(r["reasons"]), "detections": json.loads(r["detections"] or "[]")} if r else None
+
+
 @app.post("/actions")
 def create_action(request: Request, user: dict = Depends(accounts.current_user),
                   action_type: str = Form(...),
@@ -316,12 +368,16 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
                   before_photo: UploadFile | None = File(None),
                   place: str = Form("", max_length=60), report_id: int | None = Form(None),
                   pow_challenge: str | None = Form(None, max_length=120),
-                  pow_nonce: str | None = Form(None, max_length=20)) -> dict:
+                  pow_nonce: str | None = Form(None, max_length=20),
+                  send_key: str | None = Form(None, pattern=r"^[A-Za-z0-9-]{16,64}$")) -> dict:
     """Verify a photo (rate limit, bot check, fraud gate, then YOLO) and store the result.
 
     A clean-up of a known report (report_id) is compared with that report's own photo.
+    send_key is the same when the app repeats a send whose answer got lost: the first result is returned again.
     """
     user_id = user["id"]
+    if send_key and (earlier := earlier_result(user_id, send_key)):
+        return earlier
     if not security.allow(security.client_ip(request), "actions", ACTIONS_PER_IP_HOUR, 3600) or \
             not security.allow(f"user:{user_id}", "actions", ACTIONS_PER_USER_HOUR, 3600):
         raise HTTPException(429, "Too many uploads in the last hour. Please try again later.")
@@ -332,42 +388,50 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
     spot = open_report(report_id) if action_type == "cleanup" and report_id is not None else None
     if action_type == "cleanup" and before_photo is None and spot is None:
         raise HTTPException(400, "cleanup needs a before_photo")
-    image = read_image(photo)
-    before_image = None
-    if action_type == "cleanup":
-        before_image = read_image(before_photo) if spot is None else Image.open(io.BytesIO(load_photo(spot["photo_path"])))
-    server_now = datetime.now(timezone.utc)
-    phash = verify.compute_phash(image)
+    if not PHOTO_SLOTS.acquire(timeout=PHOTO_WAIT_S):  # say so instead of piling up work until the server falls over
+        raise HTTPException(503, "Many photos are being checked right now. Please send it again in a minute.", {"Retry-After": "60"})
+    try:
+        image = read_image(photo)
+        before_image = None
+        if action_type == "cleanup":
+            before_image = read_image(before_photo) if spot is None else Image.open(io.BytesIO(load_photo(spot["photo_path"])))
+        server_now = datetime.now(timezone.utc)
+        phash = verify.compute_phash(image)
+
+        with get_conn() as conn:
+            stored = [r[0] for r in conn.execute("SELECT phash FROM actions").fetchall()]
+        reasons = [r for r in (
+            verify.check_clock(parse_client_time(client_time), server_now, settings.MAX_CLOCK_SKEW_MIN),
+            verify.check_geofence(lat, lon, settings.LAT, settings.LON, settings.GEOFENCE_RADIUS_KM),
+            verify.check_duplicate(phash, stored, settings.PHASH_MAX_DISTANCE),
+            verify.check_near(lat, lon, spot["lat"], spot["lon"], scoring.HOTSPOT_CLOSE_KM) if spot else None,
+        ) if r]
+
+        detections: list[dict] = []
+        confidence = None
+        status = "rejected"
+        if not reasons:  # AI runs only after the cheap checks pass, and without holding a database connection
+            detections = verify.detect(image)
+            before = verify.detect(before_image) if before_image else None
+            confidence = round(verify.ai_check(action_type, detections, before), 3)
+            status, reason = verify.decide(confidence, settings.AUTO_APPROVE, settings.REVIEW_FLOOR)
+            reasons.append(reason)
+    finally:
+        PHOTO_SLOTS.release()
 
     with get_conn() as conn:
-        stored = [r[0] for r in conn.execute("SELECT phash FROM actions").fetchall()]
-    reasons = [r for r in (
-        verify.check_clock(parse_client_time(client_time), server_now, settings.MAX_CLOCK_SKEW_MIN),
-        verify.check_geofence(lat, lon, settings.LAT, settings.LON, settings.GEOFENCE_RADIUS_KM),
-        verify.check_duplicate(phash, stored, settings.PHASH_MAX_DISTANCE),
-        verify.check_near(lat, lon, spot["lat"], spot["lon"], scoring.HOTSPOT_CLOSE_KM) if spot else None,
-    ) if r]
-
-    detections: list[dict] = []
-    confidence = None
-    status = "rejected"
-    if not reasons:  # AI runs only after the cheap checks pass, and without holding a database connection
-        detections = verify.detect(image)
-        before = verify.detect(before_image) if before_image else None
-        confidence = round(verify.ai_check(action_type, detections, before), 3)
-        status, reason = verify.decide(confidence, settings.AUTO_APPROVE, settings.REVIEW_FLOOR)
-        reasons.append(reason)
-
-    with get_conn() as conn:
-        action_id = conn.execute("""
+        saved = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, before_photo_path, lat, lon,
-              client_time, server_time, phash, status, reasons, confidence, detections, model_version, place, hotspot_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", (
+              client_time, server_time, phash, status, reasons, confidence, detections, model_version, place, hotspot_id, send_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id""", (
             user_id, action_type, save_image(conn, image),
             spot["photo_path"] if spot else save_image(conn, before_image) if before_image else None, lat, lon, client_time,
             server_now.isoformat(timespec="seconds"), phash, status, json.dumps(reasons),
             confidence, json.dumps(detections), verify.MODEL_VERSION, " ".join(place.split()) or None,
-            spot["id"] if spot else None)).fetchone()[0]
+            spot["id"] if spot else None, send_key)).fetchone()
+        if saved is None:  # the same send arrived twice in one moment
+            raise HTTPException(409, "This photo is already being saved. Please try again.")
+        action_id = saved["id"]
         points = scoring.apply_approval(conn, action_id) if status == "approved" else 0
     if status == "approved" and action_type == "sapling":
         reasons.append(scoring.SAPLING_NOTE)
@@ -378,20 +442,24 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
 @app.get("/leaderboard")
 def get_leaderboard(scope: Literal["users", "institutions"] = "institutions") -> list[dict]:
     """Ranked users or institutions with weekly goal progress."""
-    with get_conn() as conn:
-        return scoring.leaderboard(conn, scope, datetime.now(timezone.utc))
+    def make() -> list[dict]:
+        with get_conn() as conn:
+            return scoring.leaderboard(conn, scope, datetime.now(timezone.utc))
+    return store.cached_public(f"leaderboard:{scope}", make)
 
 
 def hotspot_rows() -> list[dict]:
     """Every dumping report with its steps and photos; open = not yet proven clean."""
-    with get_conn() as conn:
-        return scoring.report_rows(conn)
+    def make() -> list[dict]:
+        with get_conn() as conn:
+            return scoring.report_rows(conn)
+    return store.cached_public("hotspots", make)
 
 
 @app.get("/hotspots")
-def hotspots() -> list[dict]:
-    """All dumping hotspots; open = not yet cleaned up."""
-    return hotspot_rows()
+def hotspots(after: int = Query(0, ge=0), limit: int | None = Query(None, ge=1, le=500)) -> list[dict]:
+    """All dumping hotspots, or a page of them: after = the last id already received. open = not yet cleaned up."""
+    return [h for h in hotspot_rows() if h["id"] > after][:limit]
 
 
 @app.get("/open-data/hotspots.geojson")
@@ -424,18 +492,19 @@ def hotspots_csv() -> Response:
 
 
 @app.get("/me/actions")
-def my_actions(user: dict = Depends(accounts.current_user), limit: int = Query(30, ge=1, le=100)) -> list[dict]:
-    """The signed-in person's own recent photos with status, reasons and points (newest first)."""
+def my_actions(user: dict = Depends(accounts.current_user), limit: int = Query(30, ge=1, le=100),
+               before: int | None = Query(None, ge=1)) -> list[dict]:
+    """The signed-in person's own photos with status, reasons and points, newest first; before = the last id already shown."""
     with get_conn() as conn:
         rows = conn.execute("""SELECT a.id, a.action_type, a.status, a.points, a.confidence, a.reasons, a.server_time,
                                       a.photo_path, a.place, h.id AS report_id
                                FROM actions a LEFT JOIN hotspots h ON h.action_id = a.id AND h.removed_at IS NULL
-                               WHERE a.user_id = ? ORDER BY a.id DESC LIMIT ?""",
-                            (user["id"], limit)).fetchall()
+                               WHERE a.user_id = ? AND a.id < ? ORDER BY a.id DESC LIMIT ?""",
+                            (user["id"], before or 2**31 - 1, limit)).fetchall()
     return [{"id": r["id"], "action_type": r["action_type"], "status": r["status"], "points": r["points"],
              "confidence": r["confidence"], "reasons": json.loads(r["reasons"]), "server_time": r["server_time"],
              "place": r["place"], "report_id": r["report_id"],
-             "photo_url": f"/uploads/{r['photo_path']}"} for r in rows]
+             "photo_url": keys.photo_link(r["photo_path"])} for r in rows]
 
 
 class ExplainEnvRequest(BaseModel):
@@ -469,23 +538,25 @@ def ai_digest(request: Request, lang: Literal["en", "hi"] = "en") -> dict:
 @app.get("/stats")
 def stats() -> dict:
     """Campus impact numbers: verified actions, hotspots opened/closed and how fast spots get cleaned."""
-    with get_conn() as conn:
-        return scoring.impact_stats(conn, datetime.now(timezone.utc))
+    def make() -> dict:
+        with get_conn() as conn:
+            return scoring.impact_stats(conn, datetime.now(timezone.utc))
+    return store.cached_public("stats", make)
 
 
 @app.get("/admin/review", dependencies=[Depends(staff.require_staff)])
 def review_queue() -> list[dict]:
-    """Actions waiting for a human reviewer, with photo URLs and detections."""
+    """The 60 oldest actions waiting for a human reviewer, with photo URLs and detections."""
     with get_conn() as conn:
         rows = conn.execute("""SELECT a.*, u.name AS user_name FROM actions a
                                JOIN users u ON u.id = a.user_id
-                               WHERE a.status = 'needs_review' ORDER BY a.id""").fetchall()
+                               WHERE a.status = 'needs_review' ORDER BY a.id LIMIT 60""").fetchall()
     return [{"id": r["id"], "user_id": r["user_id"], "user_name": r["user_name"],
              "action_type": r["action_type"], "confidence": r["confidence"],
              "server_time": r["server_time"], "lat": r["lat"], "lon": r["lon"],
              "place": r["place"], "report_id": r["hotspot_id"],
-             "photo_url": f"/uploads/{r['photo_path']}",
-             "before_photo_url": f"/uploads/{r['before_photo_path']}" if r["before_photo_path"] else None,
+             "photo_url": keys.photo_link(r["photo_path"]),
+             "before_photo_url": keys.photo_link(r["before_photo_path"]) if r["before_photo_path"] else None,
              "detections": json.loads(r["detections"] or "[]"),
              "reasons": json.loads(r["reasons"])} for r in rows]
 
@@ -520,6 +591,7 @@ def review_action(action_id: int, body: ReviewDecision, actor: dict = Depends(st
         if not changed:  # another reviewer decided in the same moment
             raise HTTPException(409, "action was just reviewed by someone else")
         points = scoring.apply_approval(conn, action_id) if status == "approved" else 0
+        audit.add(conn, actor["id"], f"photo_{status}", f"action {action_id}")
     return {"id": action_id, "status": status, "points": points}
 
 

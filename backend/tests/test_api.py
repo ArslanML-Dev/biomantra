@@ -24,7 +24,6 @@ def client(fresh_db: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(main, "UPLOADS_DIR", fresh_db)
     monkeypatch.setattr(verify, "detect", lambda image: PLANT)
     monkeypatch.setattr(security, "POW_REQUIRED", False)  # the bot check has its own tests below
-    security._hits.clear()
     with TestClient(main.app) as test_client:
         sign_up(test_client)
         yield test_client

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 from pydantic import BaseModel, Field, ValidationError
 
-from app import security
+from app import outbound, security
 from app.forecast import CATEGORY_HI, DISCLAIMER, TIPS, pm25_to_category
 
 logger = logging.getLogger("biomantra")
@@ -58,7 +58,6 @@ class ChatTurn(BaseModel):
 
 # ---------- small helpers: cache, rate limit ----------
 _brief_cache: "OrderedDict[tuple, dict]" = OrderedDict()
-_hits = security._hits  # shared with the other rate limits
 allow = security.allow  # sliding-window limit per client IP and endpoint
 
 
@@ -96,8 +95,8 @@ def call_gemini(system: str, contents: list[dict], want_json: bool, max_tokens: 
     if want_json:
         config["responseMimeType"] = "application/json"
     try:
-        resp = requests.post(
-            GEMINI_URL.format(model=model_name()),
+        resp = outbound.call(
+            "post", GEMINI_URL.format(model=model_name()),
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
             json={"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
                   "generationConfig": config},
@@ -305,8 +304,13 @@ def offline_review(action_type: str, confidence: float | None, detections: list[
             "red_flags": [] if names else ["detector found no relevant objects"], "source": "offline", "model": None}
 
 
+def mime(photo: bytes) -> str:
+    """The type of a stored photo: WebP since December 2026, JPEG before."""
+    return "image/webp" if photo[8:12] == b"WEBP" else "image/jpeg"
+
+
 def review_assist(action_type: str, confidence: float | None, detections: list[dict],
-                  photo_jpeg: bytes, before_jpeg: bytes | None) -> dict:
+                  photo: bytes, before_photo: bytes | None) -> dict:
     """Gemini vision second opinion on a photo in the review queue (offline rules without a key)."""
     if not api_key():
         return offline_review(action_type, confidence, detections)
@@ -314,9 +318,9 @@ def review_assist(action_type: str, confidence: float | None, detections: list[d
     parts: list[dict] = [{"text": json.dumps({"claimed_action": ACTION_WORDS[action_type],
                                               "yolo_confidence": confidence,
                                               "yolo_objects": [d["name"] for d in detections][:15]})}]
-    if before_jpeg:
-        parts += [{"text": "BEFORE photo:"}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(before_jpeg).decode()}}]
-    parts += [{"text": "Photo:"}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(photo_jpeg).decode()}}]
+    if before_photo:
+        parts += [{"text": "BEFORE photo:"}, {"inline_data": {"mime_type": mime(before_photo), "data": base64.b64encode(before_photo).decode()}}]
+    parts += [{"text": "Photo:"}, {"inline_data": {"mime_type": mime(photo), "data": base64.b64encode(photo).decode()}}]
     try:
         raw = call_gemini(REVIEW_SYSTEM, [{"role": "user", "parts": parts}], want_json=True, max_tokens=300)
         advice = ReviewAdvice.model_validate_json(strip_fences(raw))
