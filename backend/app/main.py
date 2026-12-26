@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import accounts, genai, scoring, security, staff, verify
+from app import accounts, community, genai, scoring, security, staff, verify
 from app.config import settings
 from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
@@ -403,7 +403,7 @@ def hotspots_geojson() -> dict:
 
 
 CSV_FIELDS = ["id", "place", "lat", "lon", "created_at", "assigned_to", "assigned_at", "fixed_at", "open", "cleaned_at",
-              "photo_url", "proof_url"]
+              "seen", "photo_url", "proof_url"]
 
 
 def sheet_safe(value: Any) -> Any:
@@ -524,3 +524,4 @@ def review_action(action_id: int, body: ReviewDecision, actor: dict = Depends(st
 
 app.include_router(accounts.router)
 app.include_router(staff.router)
+app.include_router(community.router)

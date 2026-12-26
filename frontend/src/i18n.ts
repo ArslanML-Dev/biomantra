@@ -4,6 +4,7 @@ import type { Lang } from "./api";
 const STRINGS = {
   home: { en: "Today", hi: "आज" },
   air: { en: "Air", hi: "हवा" },
+  plan: { en: "Plan", hi: "योजना" },
   act: { en: "Report", hi: "रिपोर्ट करें" },
   reportProblem: { en: "Report a problem", hi: "रिपोर्ट करें" },
   reports: { en: "Reports", hi: "रिपोर्टें" },

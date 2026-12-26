@@ -49,12 +49,28 @@ CREATE TABLE IF NOT EXISTS report_log (
   id INTEGER PRIMARY KEY, hotspot_id INTEGER NOT NULL REFERENCES hotspots(id), step TEXT NOT NULL, note TEXT,
   actor_id INTEGER, actor_name TEXT NOT NULL, at TEXT NOT NULL
 );
+-- one row per person and kind: seen (I see it too), dirty (dirty again after a clean-up), follow
+CREATE TABLE IF NOT EXISTS report_marks (
+  hotspot_id INTEGER NOT NULL REFERENCES hotspots(id), user_id INTEGER NOT NULL REFERENCES users(id),
+  kind TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (hotspot_id, user_id, kind)
+);
+-- clean-up days staff plan at a reported spot, and who is coming
+CREATE TABLE IF NOT EXISTS drives (
+  id INTEGER PRIMARY KEY, hotspot_id INTEGER NOT NULL REFERENCES hotspots(id), starts_at TEXT NOT NULL, note TEXT,
+  created_at TEXT NOT NULL, cancelled_at TEXT
+);
+CREATE TABLE IF NOT EXISTS drive_people (
+  drive_id INTEGER NOT NULL REFERENCES drives(id), user_id INTEGER NOT NULL REFERENCES users(id),
+  at TEXT NOT NULL, PRIMARY KEY (drive_id, user_id)
+);
 -- photos live beside their report, so both are saved together or not at all
 CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, data BLOB NOT NULL, created_at TEXT NOT NULL);
 -- indexes for the queries that run on every page view or upload
 CREATE INDEX IF NOT EXISTS idx_actions_status ON actions(status);
 CREATE INDEX IF NOT EXISTS idx_actions_user ON actions(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_hotspots_open ON hotspots(cleaned_action_id);
+CREATE INDEX IF NOT EXISTS idx_marks_user ON report_marks(user_id);
+CREATE INDEX IF NOT EXISTS idx_drives_spot ON drives(hotspot_id);
 """
 
 # Columns added after the first release: (table, column, type). init_db() adds the ones that are missing.

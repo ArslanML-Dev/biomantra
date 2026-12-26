@@ -127,6 +127,7 @@ def move_report(report_id: int, body: ReportStep, actor: dict = Depends(require_
         elif body.step == "reopen":
             conn.execute("""UPDATE hotspots SET fixed_at = NULL, cleaned_action_id = NULL, cleaned_at = NULL
                             WHERE id = ?""", (report_id,))
+            conn.execute("DELETE FROM report_marks WHERE hotspot_id = ? AND kind = 'dirty'", (report_id,))
         elif body.step == "rename":
             conn.execute("UPDATE hotspots SET place = ? WHERE id = ?", (place, report_id))
         else:  # a false report: hidden from everyone and its points go, but the row stays

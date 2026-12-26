@@ -8,6 +8,7 @@ POINTS = {"sapling": 4, "segregated_bin": 2, "cleanup": 5, "dumping_report": 2}
 SAPLING_NOTE = "+3 at 30 days, +3 at 90 days: pending re-check"
 WEEKLY_GOAL = 50
 HOTSPOT_CLOSE_KM = 0.150
+STAY_LISTED_H = 3  # a clean-up day stays on the report until it is over
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -43,6 +44,28 @@ def close_hotspot(conn: Any, spot_id: int, action_id: int, when: str) -> None:
                     WHERE id = ? AND cleaned_action_id IS NULL AND removed_at IS NULL""", (action_id, when, when, spot_id))
 
 
+def still_on() -> str:
+    """Clean-up days that started after this time are still shown."""
+    return (datetime.now(timezone.utc) - timedelta(hours=STAY_LISTED_H)).isoformat(timespec="seconds")
+
+
+def add_community(conn: Any, rows: list[dict]) -> list[dict]:
+    """Add to each report how many people see it, how many say it is dirty again, and the next clean-up day."""
+    counts = {(r["hotspot_id"], r["kind"]): r["n"] for r in conn.execute(
+        "SELECT hotspot_id, kind, COUNT(*) AS n FROM report_marks GROUP BY hotspot_id, kind").fetchall()}
+    drives: dict[int, dict] = {}
+    for d in conn.execute("""SELECT d.id, d.hotspot_id, d.starts_at, d.note, COUNT(p.user_id) AS going
+                             FROM drives d LEFT JOIN drive_people p ON p.drive_id = d.id
+                             WHERE d.cancelled_at IS NULL AND d.starts_at > ?
+                             GROUP BY d.id, d.hotspot_id, d.starts_at, d.note ORDER BY d.starts_at""", (still_on(),)).fetchall():
+        drives.setdefault(d["hotspot_id"], {k: d[k] for k in ("id", "starts_at", "note", "going")})
+    for row in rows:
+        row["seen"] = counts.get((row["id"], "seen"), 0)
+        row["dirty_again"] = 0 if row["open"] else counts.get((row["id"], "dirty"), 0)
+        row["drive"] = drives.get(row["id"]) if row["open"] else None
+    return rows
+
+
 def report_rows(conn: Any, for_staff: bool = False) -> list[dict]:
     """Every dumping report that is not taken down, with how far it has come and its photos.
 
@@ -52,13 +75,13 @@ def report_rows(conn: Any, for_staff: bool = False) -> list[dict]:
                            LEFT JOIN actions a ON a.id = h.action_id
                            LEFT JOIN actions c ON c.id = h.cleaned_action_id
                            WHERE h.removed_at IS NULL ORDER BY h.id""").fetchall()
-    return [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "place": r["place"] or None,
+    return add_community(conn, [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "place": r["place"] or None,
              "sent_at": r["server_time"], "created_at": r["created_at"],
              "assigned_to": r["assigned_to"], "assigned_at": r["assigned_at"], "due_at": r["due_at"],
              "fixed_at": r["fixed_at"], "open": r["cleaned_action_id"] is None, "cleaned_at": r["cleaned_at"],
              "photo_url": f"/uploads/{r['photo_path']}" if r["photo_path"] else None,
              "proof_url": f"/uploads/{r['proof_path']}" if r["proof_path"] else None,
-             **({"typed_place": r["typed_place"]} if for_staff else {})} for r in rows]
+             **({"typed_place": r["typed_place"]} if for_staff else {})} for r in rows])
 
 
 def apply_approval(conn: Any, action_id: int) -> int:

@@ -21,3 +21,5 @@ export const ArrowIcon = () => <Svg size={20}><path d="M5 12h14M13 6l6 6-6 6" />
 export const SendIcon = () => <Svg size={20}><path d="M4 12 20 4l-6 16-2.5-6.5z" /><path d="M11.5 13.5 20 4" /></Svg>;
 export const CloseIcon = () => <Svg><path d="M6 6l12 12M18 6 6 18" /></Svg>;
 export const CheckIcon = () => <Svg><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>;
+export const PlanIcon = () => <Svg><path d="M4 6h16M4 12h16M4 18h16" opacity=".45" /><path d="M6 6h5M12 12h6M8 18h4" strokeWidth={4.4} /></Svg>;
+export const SoundIcon = () => <Svg size={20}><path d="M4 10v4h3.5L12 18V6l-4.5 4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></Svg>;

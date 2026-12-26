@@ -1,0 +1,162 @@
+// Plan my day: slide each activity through the next 24 hours and watch how much PM2.5 lands on the filter paper.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import type { Lang } from "../api";
+import { bandOf, isToday, type Hour } from "../air";
+import { categoryName, t } from "../i18n";
+import FilterPaper, { GRAIN_UG } from "../components/FilterPaper";
+import PlacePicker from "../components/PlacePicker";
+import { useToast } from "../components/Toast";
+import { CloseIcon } from "../icons";
+import { chosenPlace, fetchHours, placeLabel, type Place } from "../places";
+import { KINDS, SLOTS, WHO_DAY, calendarLink, cleanestPlan, dose, meanDuring, offsetOf, savePlan, savedPlan, slotAt, timeAt, totalDose,
+  type Activity, type Kind, type Who } from "../plan";
+
+const TONES = ["", "a", "b", "c", "d"]; // bar shade per advice tier 1-4
+const MOST_ACTIVITIES = 6;
+
+/** "2:30 pm" in India time. */
+const halfClock = (d: Date, lang: Lang) =>
+  d.toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+
+/** "1 h 30 min". */
+const length = (minutes: number, hi: boolean) => {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h} ${hi ? "घंटे" : "h"}`, m && `${m} ${hi ? "मिनट" : "min"}`].filter(Boolean).join(" ");
+};
+
+type RowProps = { a: Activity; hours: Hour[]; who: Who; lang: Lang; place: Place; onChange: (a: Activity) => void; onRemove: () => void };
+
+/** One activity: its name and length, a track to slide it along, and what it means. */
+function Row({ a, hours, who, lang, place, onChange, onRemove }: RowProps) {
+  const hi = lang === "hi" ? 1 : 0;
+  const track = useRef<HTMLDivElement>(null);
+  const grip = useRef<number | null>(null); // where on the block the finger holds it, in half hours
+  const n = a.minutes / 30;
+  const day = hours.slice(0, 24), top = Math.max(60, ...day.map((h) => h.pm25));
+  const offset = Math.min(offsetOf(a.slot, hours), SLOTS - n);
+  const name = KINDS[a.kind].name[hi];
+  const pm = meanDuring(a, hours), band = categoryName(lang, bandOf(pm).name);
+  const start = timeAt(offset, hours), end = timeAt(offset + n, hours);
+  const when = `${halfClock(start, lang)} ${hi ? "से" : "to"} ${halfClock(end, lang)}`;
+  const later = isToday(start.toISOString()) ? "" : hi ? ", कल" : ", tomorrow";
+
+  const move = (next: number) => onChange({ ...a, slot: slotAt(Math.max(0, Math.min(SLOTS - n, next)), hours) });
+  const at = (e: PointerEvent) => { const box = track.current!.getBoundingClientRect(); return ((e.clientX - box.left) / box.width) * SLOTS; };
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const x = at(e);
+    grip.current = x >= offset && x <= offset + n ? x - offset : n / 2;
+    move(Math.round(x - grip.current));
+  };
+  const drag = (e: PointerEvent) => { if (grip.current !== null) move(Math.round(at(e) - grip.current)); };
+  const keys = (e: KeyboardEvent) => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 4, PageDown: -4 }[e.key];
+    if (by) { e.preventDefault(); move(offset + by); }
+  };
+
+  return (
+    <li className="activity">
+      <div className="spread"><h3>{name}</h3>
+        <button className="close" onClick={onRemove} aria-label={hi ? `${name} हटाएँ` : `Remove ${name.toLowerCase()}`}><CloseIcon /></button></div>
+      <div className="slide" ref={track} onPointerDown={down} onPointerMove={drag} onPointerUp={() => { grip.current = null; }} onPointerCancel={() => { grip.current = null; }}>
+        <div className="skyline" aria-hidden="true">
+          {day.map((h, i) => <i key={h.t} className={`${TONES[bandOf(h.pm25).tier]}${i * 2 + 2 > offset && i * 2 < offset + n ? " in" : ""}`} style={{ height: `${Math.max(8, (h.pm25 / top) * 100)}%` }} />)}
+        </div>
+        <div className="block" style={{ left: `${(offset / SLOTS) * 100}%`, width: `${(n / SLOTS) * 100}%` }}
+          role="slider" tabIndex={0} aria-label={hi ? `${name} का समय` : `Time for ${name.toLowerCase()}`} aria-valuemin={0} aria-valuemax={SLOTS - n} aria-valuenow={offset}
+          aria-valuetext={`${when}${later}, ${band}`} onKeyDown={keys} />
+      </div>
+      <div className="ticks" aria-hidden="true">{[0, 12, 24, 36, 48].map((k) => <span key={k}>{k ? halfClock(timeAt(k, hours), lang) : hi ? "अभी" : "Now"}</span>)}</div>
+      <p><b>{when}{later}</b>. {band}, {pm.toFixed(0)} µg/m³. {hi ? `साँस में ${dose(a, offset, hours, who).toFixed(0)} µg।` : `You breathe in ${dose(a, offset, hours, who).toFixed(0)} µg.`}</p>
+      <div className="opts">
+        <span className="stepper">
+          <button disabled={a.minutes <= 30} onClick={() => onChange({ ...a, minutes: a.minutes - 30 })} aria-label={hi ? "30 मिनट कम" : "30 minutes less"}>−</button>
+          <span>{length(a.minutes, !!hi)}</span>
+          <button disabled={a.minutes >= 180} onClick={() => onChange({ ...a, minutes: a.minutes + 30 })} aria-label={hi ? "30 मिनट ज़्यादा" : "30 minutes more"}>+</button>
+        </span>
+        <label className="tick"><input type="checkbox" checked={a.mask} onChange={(e) => onChange({ ...a, mask: e.target.checked })} />{hi ? "N95 पहनकर" : "With an N95"}</label>
+        <a className="plain" target="_blank" rel="noreferrer"
+          href={calendarLink(name, start, a.minutes, hi ? `PM2.5 लगभग ${pm.toFixed(0)} µg/m³ (${band})` : `PM2.5 about ${pm.toFixed(0)} µg/m³ (${band.toLowerCase()})`, placeLabel(place, !!hi))}>{hi ? "कैलेंडर में रखें" : "Add to calendar"}</a>
+      </div>
+    </li>
+  );
+}
+
+export default function Plan({ lang }: { lang: Lang }) {
+  const hi = lang === "hi";
+  const toast = useToast();
+  const [place, setPlace] = useState<Place>(chosenPlace);
+  const [hours, setHours] = useState<Hour[] | null>(null);
+  const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
+  const [{ who, plan }, setSaved] = useState(savedPlan);
+
+  useEffect(() => {
+    let live = true;
+    setError("");
+    fetchHours([place]).then(([h]) => { if (!live) return; if (h.length < 24) throw new Error("too few hours"); setHours(h); })
+      .catch(() => live && setError(hi ? "घंटेवार हवा अभी नहीं मिल रही।" : "The hourly air is not available right now."));
+    return () => { live = false; };
+  }, [place, tries]); // eslint-disable-line react-hooks/exhaustive-deps -- a language change needs no new data
+
+  const update = (next: Partial<{ who: Who; plan: Activity[] }>) => setSaved((old) => { const all = { ...old, ...next }; savePlan(all); return all; });
+  const add = (kind: Kind) => {
+    const fresh: Activity = { id: Math.max(0, ...plan.map((a) => a.id)) + 1, kind, slot: 34, minutes: KINDS[kind].minutes, mask: false };
+    update({ plan: [...plan, fresh] });
+  };
+
+  const now = hours ? totalDose(plan, hours, who) : 0;
+  const better = useMemo(() => (hours ? cleanestPlan(plan, hours, who) : plan), [plan, hours, who]);
+  const least = hours ? totalDose(better, hours, who) : 0;
+  const saves = now - least;
+  const worthIt = now > 0 && saves / now >= 0.03;
+  const share = Math.round((now / WHO_DAY[who]) * 100);
+
+  const tidy = () => {
+    update({ plan: better });
+    toast(hi ? `${saves.toFixed(0)} µg कम साँस में जाएगा` : `That is ${saves.toFixed(0)} µg less to breathe in`, "good");
+  };
+
+  return (
+    <div className="page plan">
+      <h1>{hi ? "बाहर का समय तय करें" : "Plan your time outside"}</h1>
+      <p>{hi ? "हर काम को दिन में आगे-पीछे खिसकाएँ। काग़ज़ दिखाता है कि कितनी महीन धूल साँस में जाएगी।"
+        : "Slide each activity through the day. The paper shows how much fine dust you would breathe in."}</p>
+      <PlacePicker lang={lang} place={place} onPlace={(p) => { setHours(null); setPlace(p); }} />
+      {error && <p role="alert">{error} <button className="plain" onClick={() => setTries((n) => n + 1)}>{t(lang, "retry")}</button></p>}
+      {!hours && !error && <div aria-busy="true"><div className="skel big" /><div className="skel" /><div className="skel short" /></div>}
+      {hours && (
+        <div className="desk">
+          <div className="papers">
+            <FilterPaper dose={now} label={hi ? `योजना में ${now.toFixed(0)} माइक्रोग्राम PM2.5` : `Filter paper with ${now.toFixed(0)} micrograms of PM2.5 on it`} />
+            <div aria-live="polite">
+              <p className="sum"><b>{now.toFixed(0)}</b> µg</p>
+              <p>{hi ? `WHO की दिन भर की सीमा वाली हवा में 24 घंटे साँस लेने का ${share}%।` : `${share}% of what a whole day in air at the WHO limit would give you.`}</p>
+              {worthIt ? <button className="btn" onClick={tidy}>{hi ? `सबसे साफ़ समय चुनें, ${Math.round((saves / now) * 100)}% कम` : `Move to the cleanest times, ${Math.round((saves / now) * 100)}% less`}</button>
+                : plan.length > 0 && <p className="good">{hi ? "आपकी योजना सबसे साफ़ समय पर है।" : "Your plan is already at the cleanest times."}</p>}
+            </div>
+          </div>
+          <div>
+            <div className="tabs" role="group" aria-label={hi ? "किसके लिए" : "Who is it for"}>
+              <button aria-pressed={who === "adult"} onClick={() => update({ who: "adult" })}>{hi ? "वयस्क" : "Adult"}</button>
+              <button aria-pressed={who === "child"} onClick={() => update({ who: "child" })}>{hi ? "बच्चा, 6 से 10" : "Child, 6 to 10"}</button>
+            </div>
+            <ul>
+              {plan.map((a) => <Row key={a.id} a={a} hours={hours} who={who} lang={lang} place={place}
+                onChange={(next) => update({ plan: plan.map((p) => (p.id === a.id ? next : p)) })} onRemove={() => update({ plan: plan.filter((p) => p.id !== a.id) })} />)}
+            </ul>
+            {plan.length === 0 && <p className="blank">{hi ? "नीचे से कुछ चुनकर दिन शुरू करें।" : "Nothing planned yet. Add something below."}</p>}
+            {plan.length < MOST_ACTIVITIES && (
+              <div className="adds" role="group" aria-label={hi ? "जोड़ें" : "Add an activity"}>
+                {(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} onClick={() => add(k)}>+ {KINDS[k].name[hi ? 1 : 0]}</button>)}
+              </div>
+            )}
+            <p className="note">{hi
+              ? `एक दाना = ${GRAIN_UG} µg। हिसाब: घंटेवार PM2.5 (Open-Meteo CAMS, इलाके का औसत, आपकी गली का नहीं) × साँस की औसत मात्रा (US EPA)। ठीक से लगा N95 लगभग 90% रोकता है। यह अनुमान है, चिकित्सा सलाह नहीं।`
+              : `One grain is ${GRAIN_UG} µg. It is hourly PM2.5 (Open-Meteo CAMS, an area average and not your street) times average breathing rates from the US EPA. A well-fitted N95 stops about 90%. This is an estimate, not medical advice.`}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
