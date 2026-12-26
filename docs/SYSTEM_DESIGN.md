@@ -66,8 +66,8 @@ Turn the bot check off for local experiments with `BOT_CHALLENGE=off`. Make it h
 
 | Bottleneck | When | Next step (free tier where possible) |
 |---|---|---|
-| Photos stored in the database | The free plan holds 500 MB: roughly 1,500 photos at 200 to 400 kB each | Move photos to object storage (Supabase Storage or Cloudflare R2) and keep only the name in the database |
-| Free database has no automatic backups and pauses after about a week without use | A bad migration or a long break; the weekday keep-awake job also queries the database | A scheduled export, then a paid plan when real campuses depend on it |
+| Photos stored in the database | The free plan holds 500 MB: roughly 2,000 WebP photos | Move photos to object storage (Supabase Storage or Cloudflare R2) and keep only the name in the database |
+| Backups live in the same Supabase project, and the free project pauses after about a week without use | The whole project is lost, or a long break; the weekday keep-awake job also queries the database | Download the newest backup now and then ([BACKUPS.md](BACKUPS.md)); a paid plan when real campuses depend on it |
 | YOLO on the request thread (512 MB RAM) | Bursts of uploads | Queue the AI step: save the action as `pending`, return at once, and have a worker run YOLO. The app already handles `needs_review`. |
 | Single campus (`LAT`/`LON` in config) | A second college joins | A `campuses` table (centre, geofence radius, admin token hash), with `campus_id` on users, actions and hotspots. Each campus gets its own leaderboard, map and forecast cell, and the forecast cache already keys by location. |
 | Duplicate-photo check compares with every stored hash | Around 100k photos | Index hashes by prefix (multi-index hashing) or check only the same campus and the last 90 days |
