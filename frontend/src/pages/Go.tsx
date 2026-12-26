@@ -54,7 +54,11 @@ export default function Go({ lang }: { lang: Lang }) {
     setError("");
     Promise.all([find(params.get("from"), CAMPUS), find(params.get("to"), null)])
       .then(([a, b]) => { if (live) { setFrom(a); setTo(b); } })
-      .catch((e: Error) => live && setError(e.message.startsWith("Photon") || e.name !== "Error" ? (hi ? "खोज अभी नहीं चल रही।" : "Place search isn't working right now.") : e.message));
+      .catch((e: Error) => {
+        if (!live) return;
+        if (!params.get("from")) setFrom(CAMPUS); // keep the start when only the other end was not found
+        setError(e.message.startsWith("Open-Meteo") || e.name !== "Error" ? (hi ? "खोज अभी नहीं चल रही।" : "Place search isn't working right now.") : e.message);
+      });
     return () => { live = false; };
   }, [params]); // eslint-disable-line react-hooks/exhaustive-deps -- a language change needs no new search
 

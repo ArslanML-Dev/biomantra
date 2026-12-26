@@ -1,5 +1,9 @@
 // Distances on the ground, and a short walking order through several spots.
+import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
+
+/** Where /api/near and /api/find live: this website, or the live one from inside the phone app. */
+export const BASE = Capacitor.isNativePlatform() ? "https://biomantra.vercel.app" : "";
 
 export type Point = { lat: number; lon: number };
 
