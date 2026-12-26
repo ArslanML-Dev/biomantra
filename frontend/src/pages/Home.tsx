@@ -1,37 +1,56 @@
-// Today: when to go outside, hour by hour, then who should go when, tomorrow's forecast and the latest report.
+// Today: a real view of the area in the air of each hour, one box for what you want to do, and the shortest way to everything else.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, cachedForecast, type Forecast, type Hotspot, type Lang } from "../api";
-import { bandOf, cleanest, clock, dateTime, dayClock, dustFor, isToday, span, type Hour, type Window } from "../air";
+import { bandOf, cleanest, clock, dateTime, hourIn, isToday, span, type Hour, type Window } from "../air";
+import { understand, type Wish } from "../ask";
+import { shareCard } from "../card";
 import { categoryName, t } from "../i18n";
 import AiBrief from "../components/AiBrief";
+import HourBar, { Strip } from "../components/HourBar";
 import Listen from "../components/Listen";
+import PlacePicker from "../components/PlacePicker";
 import PmChart from "../components/PmChart";
-import Stage from "../components/Stage";
+import Say from "../components/Say";
+import View, { type ViewHandle } from "../components/View";
 import { StepBar, placeName, stepOf, stepText } from "../components/ReportSteps";
+import { useToast } from "../components/Toast";
 import { reducedMotion } from "../components/hooks";
+import { usePull } from "../components/usePull";
+import { ArrowIcon, IndiaIcon, LungsIcon, PlaceIcon, PlanIcon, RouteIcon, ShareIcon, SmokeIcon } from "../icons";
+import { chosenPlace, fetchHours, placeLabel, samePlace, CAMPUS, type Place } from "../places";
+import { KINDS, addToPlan, cleanestPlan, dose, meanDuring, offsetOf, slotAt, timeAt, type Activity, type Kind, type Who } from "../plan";
 
 const RETRY_SECONDS = [5, 10, 20, 30]; // automatic retries while the free server wakes up
-const REFRESH_MS = 30 * 60 * 1000; // refresh the forecast every 30 min while the tab is visible
+const REFRESH_MS = 30 * 60 * 1000; // refresh the air every 30 min while the tab is visible
+
+const TASKS = [
+  { to: "/go", icon: RouteIcon, name: ["Find the cleaner way", "साफ़ रास्ता खोजें"], note: ["Walk, cycle or cab, and when to leave", "पैदल, साइकिल या कैब, और कब निकलें"] },
+  { to: "/act", icon: SmokeIcon, name: ["Report smoke or waste", "धुआँ या कचरा बताएँ"], note: ["One photo, followed until it is clean", "एक फ़ोटो, सफ़ाई होने तक"] },
+  { to: "/help", icon: LungsIcon, name: ["Trouble breathing", "साँस में तकलीफ़"], note: ["What to do now, and who to call", "अभी क्या करें, किसे फ़ोन करें"], urgent: true },
+  { to: "/near", icon: PlaceIcon, name: ["Near me", "मेरे पास"], note: ["Hospitals, chemists, parks, indoor places", "अस्पताल, दवा, पार्क, अंदर की जगहें"] },
+  { to: "/plan", icon: PlanIcon, name: ["Plan my day", "दिन की योजना"], note: ["See the dust you would breathe in", "देखें कितनी धूल साँस में जाएगी"] },
+  { to: "/air?view=map", icon: IndiaIcon, name: ["Air across India", "पूरे भारत की हवा"], note: ["Play the next 24 hours on a map", "अगले 24 घंटे नक्शे पर चलाएँ"] },
+];
 
 // Who is going out: [name, hours they need, advice per CPCB tier 1 (good) to 4 (very poor or worse)]. Awareness only.
-const PEOPLE: { name: [string, string]; hours: number; advice: [string, string][] }[] = [
-  { name: ["Most people", "ज़्यादातर लोग"], hours: 2, advice: [
+const PEOPLE: { kind: Kind; who: Who; name: [string, string]; hours: number; advice: [string, string][] }[] = [
+  { kind: "walk", who: "adult", name: ["Most people", "ज़्यादातर लोग"], hours: 2, advice: [
     ["The air is fine. Go whenever you like.", "हवा ठीक है। जब चाहें जाएँ।"],
     ["Fine for most people. Take long walks in these hours.", "ज़्यादातर लोगों के लिए ठीक। लंबी सैर इसी समय करें।"],
     ["Keep it short, and carry an N95.", "कम समय रहें और N95 साथ रखें।"],
     ["Go only if you need to, with an N95.", "ज़रूरत हो तभी N95 पहनकर जाएँ।"]] },
-  { name: ["A run or a game", "दौड़ या खेल"], hours: 1, advice: [
+  { kind: "run", who: "adult", name: ["A run or a game", "दौड़ या खेल"], hours: 1, advice: [
     ["Good for a run or a game.", "दौड़ या खेल के लिए अच्छा।"],
     ["Ease off if your chest feels tight.", "सीने में असहजता हो तो रुकें।"],
     ["Keep it easy. Hard breathing pulls in more dust.", "हल्की कसरत करें। तेज़ साँस से ज़्यादा धूल अंदर जाती है।"],
     ["Train indoors instead.", "आज अंदर ही कसरत करें।"]] },
-  { name: ["Children playing", "बच्चों का खेल"], hours: 3, advice: [
+  { kind: "play", who: "child", name: ["Children playing", "बच्चों का खेल"], hours: 3, advice: [
     ["A good day to play outside.", "बाहर खेलने के लिए अच्छा दिन।"],
     ["Fine outside. Keep long play to these hours.", "बाहर ठीक है। लंबा खेल इसी समय रखें।"],
     ["Keep it short. Indoors is better at other times.", "कम समय रखें। बाकी समय अंदर बेहतर है।"],
     ["Keep children indoors, with the windows closed.", "बच्चों को अंदर रखें, खिड़कियाँ बंद।"]] },
-  { name: ["Asthma, or older people", "दमा या बुज़ुर्ग"], hours: 2, advice: [
+  { kind: "walk", who: "adult", name: ["Asthma, or older people", "दमा या बुज़ुर्ग"], hours: 2, advice: [
     ["Good air. Carry your usual medicine as always.", "हवा अच्छी है। अपनी दवा हमेशा की तरह साथ रखें।"],
     ["Avoid long or hard effort outside.", "बाहर लंबी या भारी मेहनत न करें।"],
     ["Short and slow, with medicine close and a well-fitted N95.", "धीरे और कम समय, दवा पास और ठीक से लगा N95।"],
@@ -92,69 +111,118 @@ function useForecast(lang: Lang) {
   return { forecast, error, slow, countdown, retry };
 }
 
-/** The hours as bars with a slider over them; moving it changes the dust above. */
-function Hours({ hours, best, at, onPick, lang }: { hours: Hour[]; best: Window | null; at: number; onPick: (i: number) => void; lang: Lang }) {
-  const hi = lang === "hi";
-  const top = Math.max(60, ...hours.map((h) => h.pm25));
-  const now = hours[at];
-  const band = categoryName(lang, bandOf(now.pm25).name);
-  const when = isToday(now.t) ? clock(now.t, lang) : dayClock(now.t, lang);
-  const marks = [0, 0.25, 0.5, 0.75, 1].map((k) => hours[Math.round(k * (hours.length - 1))]);
-  return (
-    <div className="day">
-      <div className="wrap">
-        <div className="hours">
-          <p className="read"><b>{now.pm25.toFixed(0)}</b><span>{band}</span><small>{hi ? `PM2.5 µg/m³, ${when}` : `µg/m³ PM2.5 at ${when}`}</small></p>
-          <div className="bars" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${hours.length}, 1fr)` }}>
-            {hours.map((h, i) => (
-              <i key={h.t} style={{ height: `${Math.max(5, (h.pm25 / top) * 100)}%` }}
-                className={i === at ? "on" : best && h.t >= best.start.slice(0, 13) && new Date(h.t) < new Date(best.end) ? "best" : undefined} />
-            ))}
-          </div>
-          <div className="ticks" aria-hidden="true">{marks.map((h) => <span key={h.t}>{clock(h.t, lang)}</span>)}</div>
-          <input type="range" min={0} max={hours.length - 1} value={at} onChange={(e) => onPick(Number(e.target.value))}
-            aria-label={hi ? "घंटा चुनें" : "Hour"} aria-valuetext={`${when}, ${now.pm25.toFixed(0)}, ${band}`} />
-        </div>
-      </div>
-    </div>
-  );
+type Told = { big: string; line: string; activity: Omit<Activity, "id">; who: Who; at: number; better: { slot: number; text: string } | null };
+
+const halfClock = (d: Date, lang: Lang) => d.toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).replace(":00", "");
+
+/** The answer to "cricket at 5 with kids": what the air is then, and whether another time is clearly better. */
+function tell(wish: Wish, hours: Hour[], lang: Lang): Told {
+  const hi = lang === "hi", i = hi ? 1 : 0;
+  const base = { id: 1, kind: wish.kind, minutes: wish.minutes, mask: wish.mask };
+  const best = cleanestPlan([{ ...base, slot: 28 }], hours, wish.who)[0].slot;
+  const slot = wish.slot === null ? best : wish.slot < 0 ? slotAt(0, hours) : wish.slot;
+  const a: Activity = { ...base, slot };
+  const from = offsetOf(slot, hours), start = timeAt(from, hours), pm = meanDuring(a, hours), band = bandOf(pm);
+  const mine = dose(a, from, hours, wish.who), least = dose({ ...a }, offsetOf(best, hours), hours, wish.who);
+  const less = Math.round((1 - least / mine) * 100);
+  const day = (d: Date) => (isToday(d.toISOString()) ? "" : hi ? " कल" : " tomorrow");
+  const bestStart = timeAt(offsetOf(best, hours), hours), bestWhen = `${halfClock(bestStart, lang)}${day(bestStart)}`;
+  const name = KINDS[wish.kind].name[i], when = `${halfClock(start, lang)}${day(start)}`;
+  const verdict = band.tier === 1 ? (hi ? "ठीक है" : "is fine") : band.tier === 2 ? (hi ? "चलेगा, पर आराम से" : "is okay, take it easy") : band.tier === 3 ? (hi ? "कम रखें" : "is better kept short") : hi ? "न करें" : "is best skipped";
+  const kid = wish.who === "child" ? (hi ? "बच्चे की" : "A child") : hi ? "आपकी" : "You";
+  return {
+    big: wish.slot === null ? (hi ? `${name} के लिए सबसे साफ़ समय ${when}` : `${name}: ${when} is the cleanest time`) : hi ? `${when} ${name.toLowerCase()}: ${verdict}` : `${name} at ${when} ${verdict}`,
+    line: hi ? `तब PM2.5 ${pm.toFixed(0)} है, ${categoryName(lang, band.name)}। ${kid} साँस में लगभग ${mine.toFixed(0)} µg धूल जाएगी।`
+      : `PM2.5 is ${pm.toFixed(0)} then, ${band.name.toLowerCase()}. ${kid} would breathe in about ${mine.toFixed(0)} µg of dust${wish.mask ? " with an N95 that fits" : ""}.`,
+    activity: { kind: a.kind, slot, minutes: a.minutes, mask: a.mask }, who: wish.who, at: Math.min(hours.length - 1, Math.floor(from / 2)),
+    better: wish.slot !== null && less >= 8 ? { slot: best, text: hi ? `${bestWhen} पर ${less}% कम` : `${bestWhen} means ${less}% less` } : null,
+  };
 }
 
-export default function Home({ lang }: { lang: Lang }) {
+/** Hourly PM2.5 for a place, straight from Open-Meteo, so the page never waits for our own server. */
+function useHours(place: Place) {
+  const [hours, setHours] = useState<Hour[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    fetchHours([place]).then(([h]) => { if (live) { setHours(h); setFailed(!h.length); } }).catch(() => live && setFailed(true));
+    return () => { live = false; };
+  }, [place, tries]);
+  useEffect(() => {
+    const id = setInterval(() => document.visibilityState === "visible" && setTries((n) => n + 1), REFRESH_MS);
+    return () => clearInterval(id);
+  }, []);
+  return { hours, failed, retry: () => setTries((n) => n + 1) };
+}
+
+export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: string) => void }) {
+  const hi = lang === "hi", i = hi ? 1 : 0;
+  const toast = useToast();
+  const navigate = useNavigate();
+  const view = useRef<ViewHandle>(null);
+  const [place, setPlace] = useState<Place>(chosenPlace);
+  const air = useHours(place);
   const { forecast, error, slow, countdown, retry } = useForecast(lang);
   const [spots, setSpots] = useState<Hotspot[] | null>(null);
-  const [picked, setPicked] = useState<number | null>(null); // hour chosen on the slider
+  const [picked, setPicked] = useState<number | null>(null); // hour chosen on the bar
   const [shown, setShown] = useState(0); // hour the opening has reached
-  const hi = lang === "hi";
+  const [playing, setPlaying] = useState(false);
+  const [wish, setWish] = useState<Wish | null>(null);
 
-  const hours = useMemo(() => (forecast?.outlook ?? []).slice(0, 24), [forecast]);
+  const all = air.hours, hours = useMemo(() => all.slice(0, 24), [all]);
   const best = useMemo(() => cleanest(hours, 2), [hours]);
-  const bestAt = best ? hours.findIndex((h) => new Date(h.t).getTime() === new Date(best.start).getTime()) : 0;
+  const bestAt = best ? hours.findIndex((h) => h.t === best.start) : 0;
+  const told = useMemo(() => (wish && all.length >= 24 ? tell(wish, all, lang) : null), [wish, all, lang]);
 
   useEffect(() => { api.hotspots().then(setSpots).catch(() => undefined); }, []);
 
-  // Opening: the hours pass once and stop at the best one.
+  // Opening: the hours pass once over the photo and stop at the best one.
   useEffect(() => {
     if (!hours.length) return;
     if (reducedMotion()) { setShown(bestAt); return; }
-    let i = 0;
+    let n = 0;
     setShown(0);
-    const id = setInterval(() => { if (i >= bestAt) clearInterval(id); else setShown(++i); }, Math.max(90, 1800 / Math.max(1, bestAt)));
+    const id = setInterval(() => { if (n >= bestAt) clearInterval(id); else setShown(++n); }, Math.max(110, 2600 / Math.max(1, bestAt)));
     return () => clearInterval(id);
   }, [hours, bestAt]);
+  useEffect(() => { if (told) { setPlaying(false); setPicked(Math.min(23, told.at)); } }, [told]);
 
   const at = Math.min(picked ?? shown, Math.max(0, hours.length - 1));
-  const pm = hours[at]?.pm25 ?? forecast?.pm25_now ?? 110;
-  const worst = hours.reduce<Hour | null>((a, h) => (!a || h.pm25 > a.pm25 ? h : a), null);
+  const atRef = useRef(at);
+  atRef.current = at;
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => { const n = atRef.current + 1; if (n >= hours.length) setPlaying(false); else setPicked(n); }, 420);
+    return () => clearInterval(id);
+  }, [playing, hours.length]);
+  usePull(() => { air.retry(); retry(); toast(hi ? "हवा फिर से देखी जा रही है" : "Checking the air again"); });
+  const play = () => { if (!playing && at >= hours.length - 1) setPicked(0); setPlaying(!playing); };
 
-  let lead: string;
-  if (best && worst) {
-    const a = categoryName(lang, bandOf(best.pm25).name).toLowerCase(), b = categoryName(lang, bandOf(worst.pm25).name).toLowerCase();
-    lead = hi
-      ? `तब हवा सबसे साफ़ है: ${best.pm25.toFixed(0)} µg/m³, ${a}। ${clock(worst.t, lang)} बजे ${worst.pm25.toFixed(0)}, ${b}। बदलाव देखने के लिए घंटे खिसकाएँ।`
-      : `The air is cleanest then: ${best.pm25.toFixed(0)} µg/m³, ${a}. The worst is ${clock(worst.t, lang)}, at ${worst.pm25.toFixed(0)}, ${b}. Drag through the hours to see it change.`;
-  } else if (forecast) lead = hi ? "घंटेवार जानकारी अभी उपलब्ध नहीं है।" : "The hour by hour outlook is not available right now.";
-  else lead = error ? "" : t(lang, slow ? "waking" : "loading");
+  const pm = hours[at]?.pm25 ?? 60;
+  const worst = hours.reduce<Hour | null>((a, h) => (!a || h.pm25 > a.pm25 ? h : a), null);
+  const big = told?.big ?? (hours.length ? answer(best, hours, lang) : hi ? "आज की हवा" : "When to go outside today");
+  const line = told?.line ?? (best && worst
+    ? hi ? `तब PM2.5 ${best.pm25.toFixed(0)} है, ${categoryName(lang, bandOf(best.pm25).name)}। सबसे ख़राब ${clock(worst.t, lang)} बजे, ${worst.pm25.toFixed(0)}।`
+      : `PM2.5 is ${best.pm25.toFixed(0)} then, ${bandOf(best.pm25).name.toLowerCase()}. The worst is ${worst.pm25.toFixed(0)}, around ${clock(worst.t, lang)}.`
+    : air.failed ? (hi ? "घंटेवार हवा अभी नहीं मिल रही।" : "The hourly air is not available right now.") : hi ? "हवा देखी जा रही है…" : "Checking the air…");
+
+  const say = (words: string) => {
+    const asked = understand(words);
+    if (asked.type === "page") navigate(asked.to);
+    else if (asked.type === "question") onAsk(asked.text);
+    else { setWish(asked.wish); if (!all.length) toast(hi ? "हवा अभी लोड हो रही है" : "Still loading the air"); }
+  };
+  const [params, setParams] = useSearchParams();
+  useEffect(() => { const words = params.get("say"); if (words) { say(words); setParams({}, { replace: true }); } }, [params]); // eslint-disable-line react-hooks/exhaustive-deps -- a sentence typed in Search
+  const keep = () => { if (told) { addToPlan(told.activity, told.who); navigate("/plan"); } };
+  const share = async () => {
+    try {
+      const done = await shareCard(view.current?.picture(1080, 1350) ?? null, { place: placeLabel(place, hi), big, line, pm, band: categoryName(lang, bandOf(pm).name), hi });
+      if (done === "saved") toast(hi ? "तस्वीर सेव हुई" : "Picture saved");
+    } catch { /* the person closed the share sheet */ }
+  };
 
   const lately = (forecast?.history ?? []).slice(-24);
   const lastDay = lately.length ? lately.reduce((sum, h) => sum + h.pm25, 0) / lately.length : forecast?.pm25_now ?? 0;
@@ -164,48 +232,58 @@ export default function Home({ lang }: { lang: Lang }) {
 
   return (
     <>
-      <Stage bad={dustFor(pm)} title={forecast ? answer(best, hours, lang) : hi ? "हवा देखी जा रही है" : "Checking the air"} className="today">
-        {lead && <p className="lead" aria-busy={!forecast}>{lead}</p>}
-        {best && (
-          <div className="row">
-            <Link className="btn" to="/plan">{hi ? "दिन की योजना बनाएँ" : "Plan your day"}</Link>
-            <Listen lang={lang} text={`${answer(best, hours, lang)}. ${lead}`} />
-          </div>
-        )}
-        {error && !forecast && (
-          <div className="lead" role="alert">
-            <p>{error}</p>
-            {countdown > 0 ? <p>{t(lang, "retryIn")} {countdown} s</p> : <button className="btn" onClick={retry}>{t(lang, "retry")}</button>}
-          </div>
-        )}
-      </Stage>
-      {hours.length > 1 && <Hours hours={hours} best={best} at={at} onPick={setPicked} lang={lang} />}
+      <View ref={view} photo="campus" pm={pm} hour={hours[at] ? hourIn(hours[at].t) + 0.5 : 15} lang={lang} title={big} className="today"
+        foot={hours.length > 1 && <HourBar hours={hours} best={best} at={at} playing={playing} onPlay={play} onPick={(n) => { setPlaying(false); setPicked(n); }} lang={lang} />}>
+        <p className="pullnote" aria-hidden="true">{hi ? "छोड़ें, हवा फिर देखें" : "Let go to check again"}</p>
+        <p className="lead" aria-live="polite">{line} {air.failed && !hours.length && <button className="plain" onClick={air.retry}>{t(lang, "retry")}</button>}</p>
+        <Say lang={lang} onSay={say} />
+        <div className="row after">
+          {told ? (
+            <>
+              {told.better && <button className="btn" onClick={() => setWish({ ...wish!, slot: told.better!.slot })}>{told.better.text}</button>}
+              <button className="plain" onClick={keep}>{hi ? "योजना में रखें" : "Add to my plan"}</button>
+              <button className="plain" onClick={() => { setWish(null); setPicked(null); }}>{hi ? "हटाएँ" : "Clear"}</button>
+            </>
+          ) : <PlacePicker lang={lang} place={place} onPlace={(p) => { setPicked(null); setWish(null); setPlace(p); }} />}
+          {hours.length > 0 && <Listen lang={lang} text={`${big}. ${line}`} />}
+          {hours.length > 0 && <button className="plain" onClick={() => void share()}><ShareIcon />{hi ? "शेयर" : "Share"}</button>}
+        </div>
+      </View>
+
+      <nav className="tasks wrap" aria-label={hi ? "आप क्या करना चाहते हैं" : "What do you need"}>
+        {TASKS.map(({ to, icon: Icon, name, note, urgent }) => (
+          <Link key={to} to={to} className={urgent ? "urgent" : undefined}><Icon /><strong>{name[i]}</strong><span>{note[i]}</span></Link>
+        ))}
+      </nav>
 
       {hours.length > 3 && (
-        <section className="band pollen">
+        <section className="band rise">
           <div className="wrap">
-            <h2>{hi ? "अगर बाहर जा रहे हैं" : "If you are going out"}</h2>
-            <ul className="who">
+            <h2>{hi ? "कौन बाहर जा रहा है?" : "Who is going out?"}</h2>
+            <p>{hi ? "हर किसी का सबसे साफ़ समय अलग है। चुनें और ऊपर देखें।" : "Each needs a different stretch of clean air. Tap one to see that hour in the view above."}</p>
+            <ul className="people">
               {PEOPLE.map((p) => {
                 const w = cleanest(hours, p.hours);
                 return w && (
-                  <li key={p.name[0]}><strong>{p.name[hi ? 1 : 0]}</strong>
-                    <strong>{span(w, lang)}{!isToday(w.start) && (hi ? ", कल" : " tomorrow")}</strong>
-                    <p>{p.advice[bandOf(w.pm25).tier - 1][hi ? 1 : 0]}</p></li>
+                  <li key={p.name[0]}><button onClick={() => { setWish(null); setPlaying(false); setPicked(hours.findIndex((h) => h.t === w.start)); window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }); }}>
+                    <strong>{p.name[i]}</strong>
+                    <b>{span(w, lang)}{!isToday(w.start) && <small>{hi ? " कल" : " tomorrow"}</small>}</b>
+                    <Strip hours={hours} from={hours.findIndex((h) => h.t === w.start)} length={p.hours} />
+                    <span>{p.advice[bandOf(w.pm25).tier - 1][i]}</span></button></li>
                 );
               })}
             </ul>
-            <div className="row"><Link className="plain" to="/plan">{hi ? "अपना समय खुद चुनें और देखें कितनी धूल साँस में जाएगी" : "Pick your own times and see how much dust you'd breathe in"}</Link></div>
           </div>
         </section>
       )}
 
-      {forecast && (
-        <section className="band">
-          <div className="wrap split">
+      {forecast ? (
+        <section className="band rise tomorrow">
+          <div className="wrap split handoff">
             <div className="figure">{forecast.pm25_tomorrow.toFixed(0)}
               <small>{hi ? `कल का PM2.5, µg/m³। ${tomorrow}।` : `PM2.5 tomorrow, in µg/m³. ${tomorrow}.`}</small></div>
             <div>
+              {!samePlace(place, CAMPUS) && <p className="note">{hi ? "यह मॉडल सिर्फ़ कैंपस के लिए है।" : "This model covers the campus only."}</p>}
               <h2>{forecast.pm25_tomorrow > lastDay * 1.1 ? (hi ? "कल हवा और ख़राब होगी" : "Tomorrow gets worse")
                 : forecast.pm25_tomorrow < lastDay * 0.9 ? (hi ? "कल हवा बेहतर होगी" : "Tomorrow gets better")
                   : (hi ? "कल भी ऐसी ही हवा" : "Tomorrow stays the same")}</h2>
@@ -224,11 +302,17 @@ export default function Home({ lang }: { lang: Lang }) {
             )}
           </div>
         </section>
+      ) : (
+        <section className="band"><div className="wrap" aria-busy={!error}>
+          <h2>{hi ? "कल की हवा" : "Tomorrow's air"}</h2>
+          {error ? <p role="alert">{error} {countdown > 0 ? `${t(lang, "retryIn")} ${countdown} s` : <button className="plain" onClick={retry}>{t(lang, "retry")}</button>}</p>
+            : <><p>{slow ? t(lang, "waking") : hi ? "हमारा मॉडल हिसाब लगा रहा है…" : "Our model is working it out…"}</p><div className="skel big" /><div className="skel" /></>}
+        </div></section>
       )}
 
       {forecast && <AiBrief forecast={forecast} lang={lang} />}
 
-      <section className="band deep">
+      <section className="band photo rise" style={{ backgroundImage: "url(/photos/smoke.webp)" }}>
         <div className="wrap split">
           <div>
             <h2>{spots?.length ? (hi ? `${spots.length} में से ${clean} जगहें साफ़` : `${clean} of ${spots.length} spots are clean`)
@@ -245,6 +329,7 @@ export default function Home({ lang }: { lang: Lang }) {
               <h3>{placeName(latest, lang)}</h3><span>{stepText(latest, lang)}</span><StepBar done={stepOf(latest)} />
             </Link>
           )}
+          <p className="credit">{hi ? "उदाहरण की फ़ोटो" : "Example photo"}: Biswarup Ganguly, CC BY 3.0</p>
         </div>
       </section>
     </>

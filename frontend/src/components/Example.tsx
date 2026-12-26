@@ -15,7 +15,7 @@ export default function Example({ step, onStep, lang }: { step: number; onStep: 
   return (
     <section className="example">
       <h2>{i ? "रिपोर्ट के साथ क्या होता है" : "What happens to a report"}</h2>
-      <p className="note">{i ? "यह एक उदाहरण है, असली रिपोर्ट नहीं। कोई चरण दबाएँ और ऊपर धूल को बैठते देखें।" : "This is an example, not a real report. Tap a step and watch the dust above settle."}</p>
+      <p className="note">{i ? "यह एक उदाहरण है, असली रिपोर्ट नहीं। कोई चरण दबाएँ और ऊपर धुआँ छँटते देखें।" : "This is an example, not a real report. Tap a step and watch the smoke above clear."}</p>
       <ol>
         {STEPS.map((s, n) => (
           <li key={s[0]}><button aria-current={n + 1 === step ? "step" : undefined} className={n < step ? "y" : ""} onClick={() => onStep(n + 1)}>

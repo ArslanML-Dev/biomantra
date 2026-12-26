@@ -1,4 +1,6 @@
 // Staff page: photos to check, reports to follow until they are fixed, and (for admins) who is staff.
+import HoldButton from "../components/HoldButton";
+import Tabs from "../components/Tabs";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Link } from "react-router-dom";
@@ -138,7 +140,7 @@ function ReportCard({ spot, onMove, onDrive }: { spot: Hotspot; onMove: (change:
       <div className="row">
         {spot.open && spot.fixed_at && <Link className="btn" to={`/act?report=${spot.id}`}>Send proof photo</Link>}
         {(!spot.open || spot.fixed_at) && <button className="plain" onClick={() => onMove({ step: "reopen" })}>Reopen</button>}
-        <button className="plain" onClick={() => window.confirm("Take this report down? Its points are removed too.") && onMove({ step: "remove" })}>Take down</button>
+        <HoldButton hint="Hold to take it down. Its points are removed too." onDone={() => onMove({ step: "remove" })}>Take down</HoldButton>
       </div>
     </div>
   );
@@ -279,11 +281,11 @@ export default function Admin() {
           {me.name === "Owner" && <button className="plain" onClick={() => void api.adminLogout().then(() => { setTab("photos"); load(); })}>Sign out</button>}
         </div>
       </div>
-      <div className="tabs" role="group" aria-label="Staff work">
+      <Tabs label="Staff work">
         {(Object.keys(TABS) as (keyof typeof TABS)[]).filter((k) => k !== "people" || me.role === "admin").map((k) => (
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{TABS[k]}</button>
         ))}
-      </div>
+      </Tabs>
       <div className="staffbody">{tab === "photos" ? <Photos /> : tab === "reports" ? <StaffReports /> : <People />}</div>
     </div>
   );

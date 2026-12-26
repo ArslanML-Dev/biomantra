@@ -14,7 +14,7 @@ export const KINDS: Record<Kind, { name: [string, string]; effort: Effort; minut
 };
 type Effort = "rest" | "light" | "moderate" | "high";
 // Air breathed in, m³ per minute: means from US EPA Exposure Factors Handbook (2011), table 6-2, ages 21-31 and 6-11.
-const BREATH: Record<Who, Record<Effort, number>> = {
+export const BREATH: Record<Who, Record<Effort, number>> = {
   adult: { rest: 0.0042, light: 0.012, moderate: 0.026, high: 0.05 },
   child: { rest: 0.0048, light: 0.011, moderate: 0.022, high: 0.042 },
 };
@@ -93,4 +93,10 @@ export function calendarLink(title: string, start: Date, minutes: number, detail
   const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
   const q = new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${stamp(start)}/${stamp(new Date(start.getTime() + minutes * 60000))}`, details, location });
   return `https://calendar.google.com/calendar/render?${q}`;
+}
+
+/** Add one outing to the plan kept on this device; the last one makes room when the list is full. */
+export function addToPlan(a: Omit<Activity, "id">, who: Who, most = 6): void {
+  const { plan } = savedPlan();
+  savePlan({ who, plan: [...plan.slice(0, most - 1), { ...a, id: Math.max(0, ...plan.map((p) => p.id)) + 1 }] });
 }

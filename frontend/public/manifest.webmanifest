@@ -1,0 +1,12 @@
+{
+  "name": "Bio Mantra", "short_name": "Bio Mantra", "description": "When to go outside, the cleaner way there, and waste reports followed until they are clean.",
+  "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#06201c", "theme_color": "#06201c",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Report smoke or waste", "url": "/act" }, { "name": "Trouble breathing", "url": "/help" }, { "name": "Find the cleaner way", "url": "/go" }
+  ]
+}

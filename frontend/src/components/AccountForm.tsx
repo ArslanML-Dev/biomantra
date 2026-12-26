@@ -1,5 +1,7 @@
 // Sign up, sign in, or set a new password with the recovery code. No email is needed.
+import Tabs from "./Tabs";
 import { useEffect, useState, type FormEvent } from "react";
+import { useFieldErrors } from "./useFieldErrors";
 import { api, type Lang, type Meta, type SignedIn, type User } from "../api";
 
 type Mode = "join" | "in" | "recover";
@@ -30,12 +32,14 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   const [error, setError] = useState("");
   const [entered, setEntered] = useState<SignedIn | null>(null);
   const hi = lang === "hi";
+  const fields = useFieldErrors(lang);
   useEffect(() => {
     api.meta().then((m) => setDepartments(m.institutions)).catch((e: Error) => setError(e.message));
   }, []);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!fields.check(e.currentTarget)) return;
     const field = new FormData(e.currentTarget);
     const text = (name: string) => String(field.get(name) ?? "");
     const username = text("username").trim();
@@ -56,35 +60,35 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   if (entered?.recovery_code) return <RecoveryCode code={entered.recovery_code} lang={lang} onSaved={() => onDone(entered.user)} />;
 
   const button = { join: hi ? "खाता बनाएँ" : "Create account", in: hi ? "साइन इन करें" : "Sign in", recover: hi ? "नया पासवर्ड रखें" : "Set new password" }[mode];
-  const pick = (next: Mode) => { setMode(next); setError(""); };
+  const pick = (next: Mode) => { setMode(next); setError(""); fields.clear(); };
   return (
-    <form onSubmit={(e) => void submit(e)}>
-      <h1>{title ?? (hi ? "आपका खाता" : "Your account")}</h1>
+    <form noValidate onInput={fields.onInput} onSubmit={(e) => void submit(e)}>
+      {title ? <h2>{title}</h2> : <h1>{hi ? "आपका खाता" : "Your account"}</h1>}
       <p>{hi ? "खाते से आपकी रिपोर्टें और अंक आपके नाम रहते हैं। ईमेल की ज़रूरत नहीं।" : "An account keeps your reports and points together. No email needed."}</p>
       {mode !== "recover" && (
-        <div className="tabs" role="group" aria-label={hi ? "खाता" : "Account"}>
+        <Tabs label={hi ? "खाता" : "Account"}>
           <button type="button" aria-pressed={mode === "join"} onClick={() => pick("join")}>{hi ? "नया खाता" : "New here"}</button>
           <button type="button" aria-pressed={mode === "in"} onClick={() => pick("in")}>{hi ? "मेरा खाता है" : "I have an account"}</button>
-        </div>
+        </Tabs>
       )}
       {mode === "join" && (
         <label>{hi ? "नाम (अंक सूची में सबको दिखेगा)" : "Name (everyone sees it on the points page)"}
-          <input name="name" required minLength={2} maxLength={40} autoComplete="nickname" /></label>
+          <input name="name" required minLength={2} maxLength={40} autoComplete="nickname" {...fields.mark("name")} />{fields.note("name")}</label>
       )}
       <label>{hi ? "यूज़रनेम (अंग्रेज़ी अक्षर या अंक)" : "Username (letters and numbers)"}
-        <input name="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_.]*" autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
+        <input name="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_.]*" autoComplete="username" autoCapitalize="none" spellCheck={false} {...fields.mark("username")} />{fields.note("username")}</label>
       {mode === "recover" && (
         <label>{hi ? "रिकवरी कोड" : "Recovery code"}
-          <input name="code" required minLength={12} maxLength={40} autoComplete="off" autoCapitalize="characters" spellCheck={false} /></label>
+          <input name="code" required minLength={12} maxLength={40} autoComplete="off" autoCapitalize="characters" spellCheck={false} {...fields.mark("code")} />{fields.note("code")}</label>
       )}
       <label>{mode === "recover" ? (hi ? "नया पासवर्ड (8 या ज़्यादा अक्षर)" : "New password (8 or more characters)") : mode === "join" ? (hi ? "पासवर्ड (8 या ज़्यादा अक्षर)" : "Password (8 or more characters)") : (hi ? "पासवर्ड" : "Password")}
-        <input key={mode} name="password" type="password" required minLength={8} maxLength={128} autoComplete={mode === "in" ? "current-password" : "new-password"} /></label>
+        <input key={mode} name="password" type="password" required minLength={8} maxLength={128} autoComplete={mode === "in" ? "current-password" : "new-password"} {...fields.mark("password")} />{fields.note("password")}</label>
       {mode === "join" && (
         <label>{hi ? "विभाग" : "Department"}
-          <select name="department" required defaultValue="">
+          <select name="department" required {...fields.mark("department")} defaultValue="">
             <option value="" disabled>{hi ? "चुनें" : "Choose one"}</option>
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select></label>
+          </select>{fields.note("department")}</label>
       )}
       {error && <p className="bad" role="alert">{error}</p>}
       <div className="row">

@@ -1,8 +1,10 @@
 // Your account: who you are, what you have sent, signing out and deleting the account.
-import { useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type Lang, type User } from "../api";
 import AccountForm from "../components/AccountForm";
+import HoldButton from "../components/HoldButton";
+import { useFieldErrors } from "../components/useFieldErrors";
 import MyActions from "../components/MyActions";
 import Updates from "../components/Updates";
 
@@ -12,21 +14,23 @@ function DeleteForm({ lang, onDeleted }: { lang: Lang; onDeleted: () => void }) 
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const hi = lang === "hi";
-  const remove = (e: FormEvent) => {
-    e.preventDefault();
+  const fields = useFieldErrors(lang);
+  const form = useRef<HTMLFormElement>(null);
+  const remove = () => {
+    if (!form.current || !fields.check(form.current)) return;
     api.deleteAccount(password).then(onDeleted).catch((err: Error) => setError(err.message));
   };
   if (!open) return <button className="plain" onClick={() => setOpen(true)}>{hi ? "खाता मिटाएँ" : "Delete account"}</button>;
   return (
-    <form onSubmit={remove}>
+    <form ref={form} noValidate onInput={fields.onInput} onSubmit={(e) => e.preventDefault()}>
       <h2>{hi ? "खाता मिटाएँ?" : "Delete your account?"}</h2>
       <p>{hi ? "आपका नाम, यूज़रनेम और पासवर्ड हट जाएँगे। भेजी हुई फ़ोटो बिना नाम के रहेंगी। यह वापस नहीं हो सकता।"
         : "Your name, username and password are removed. Photos you sent stay, without your name. This can't be undone."}</p>
       <label>{hi ? "पासवर्ड" : "Password"}
-        <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <input name="password" type="password" required {...fields.mark("password")} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />{fields.note("password")}</label>
       {error && <p className="bad" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn">{hi ? "हाँ, मिटाएँ" : "Delete it"}</button>
+        <HoldButton hint={hi ? "मिटाने के लिए दबाए रखें" : "Press and hold to delete"} onDone={remove}>{hi ? "खाता मिटाएँ" : "Delete account"}</HoldButton>
         <button type="button" className="plain" onClick={() => setOpen(false)}>{hi ? "रहने दें" : "Keep it"}</button>
       </div>
     </form>

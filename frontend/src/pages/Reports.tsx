@@ -1,10 +1,11 @@
 // Reports: every checked dumping report, how far it has come, its photo, and the same spots on a map.
+import Tabs from "../components/Tabs";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { dateTime, dayMonth } from "../air";
 import { api, openDataUrl, uploadUrl, type Hotspot, type Lang } from "../api";
 import { t } from "../i18n";
-import Stage from "../components/Stage";
+import View from "../components/View";
 import { STEPS, StepBar, placeName, stepNote, stepOf, stepText } from "../components/ReportSteps";
 import BeforeAfter from "../components/BeforeAfter";
 import Example from "../components/Example";
@@ -104,8 +105,8 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
     || (order === "most" ? b.seen - a.seen : order === "near" && me ? metres(me, a) - metres(me, b) : 0) || b.id - a.id), [spots, fresh, order, me]);
   const asked = sorted.find((s) => s.id === Number(params.get("id")));
   const picked = asked ?? sorted[0]; // laptops always show one; phones only after a tap
-  const dust = useMemo(() => (empty ? [0, 1, 2, 5].map((id) => ({ id, waiting: [1.05, 1.05, 0.95, 0.8, 0.5, 0][step] }))
-    : sorted.filter((s) => s.open).map((s) => ({ id: s.id, waiting: 1.05 - stepOf(s) * 0.07 }))), [sorted, empty, step]);
+  // Smoke in the picture: as much as there is left to clean, or the step the example has reached.
+  const smoke = empty ? [260, 250, 200, 150, 90, 12][step] : spots ? 12 + 230 * (sorted.reduce((sum, r) => sum + (5 - stepOf(r)) / 3, 0) / Math.max(1, sorted.length)) : 200;
   const pick = (id: number | null) => setParams(id === null ? {} : { id: String(id) }, { replace: true, preventScrollReset: true });
 
   const clean = sorted.filter((s) => !s.open).length;
@@ -115,22 +116,22 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
 
   return (
     <>
-      <Stage bad={0} spots={dust} deep title={title} className="reports">
+      <View photo="smoke" pm={smoke} hour={13} lang={lang} title={title} className="reports">
         <p className="lead">{error || (!spots ? t(lang, "loading")
-          : spots.length ? (hi ? "जो जगहें बाकी हैं उन पर धूल रहती है। सफ़ाई होते ही बैठ जाती है।" : "Dust still hangs over the spots that are waiting. It settles as each one is cleaned.")
+          : spots.length ? (hi ? "जितना काम बाकी है, तस्वीर में उतना धुआँ है। सफ़ाई होते ही छँट जाता है।" : "The smoke in the picture is the work still to do. It clears as each spot is cleaned.")
             : (hi ? "कैंपस पर कचरा दिखे तो एक फ़ोटो भेजें। वह सफ़ाई होने तक यहाँ दिखेगी।" : "If you see dumped waste on campus, send one photo. You can follow it here until it is cleaned."))}</p>
         <div className="row">
           <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report a problem"}</Link>
           {error && <button className="plain" onClick={load}>{t(lang, "retry")}</button>}
         </div>
-      </Stage>
+      </View>
       <div className="wrap">
         {empty && <Example step={step} onStep={(n) => { playing.current = false; setStep(n); }} lang={lang} />}
         <div className="spread views">
-          <div className="tabs" role="group" aria-label={hi ? "दृश्य" : "View"}>
+          <Tabs label={hi ? "दृश्य" : "View"}>
             <button aria-pressed={!onMap} onClick={() => setOnMap(false)}>{hi ? "सूची" : "List"}</button>
             <button aria-pressed={onMap} onClick={() => setOnMap(true)}>{hi ? "नक्शा" : "Map"}</button>
-          </div>
+          </Tabs>
           {sorted.length > 1 && <label>{hi ? "क्रम" : "Order"}
             <select value={order} onChange={(e) => void sortBy(e.target.value as Order)}>
               <option value="new">{hi ? "सबसे नई" : "Newest"}</option><option value="most">{hi ? "सबसे ज़्यादा लोगों ने बताई" : "Most reported"}</option><option value="near">{hi ? "सबसे पास" : "Nearest to me"}</option>

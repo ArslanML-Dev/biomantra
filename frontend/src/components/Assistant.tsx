@@ -10,7 +10,7 @@ const SUGGESTIONS = {
   hi: ["क्या मैं कल दौड़ने जा सकता हूँ?", "हवा ऐसी क्यों है?", "अंक कैसे मिलते हैं?", "फ़ोटो कैसे जाँची जाती है?"],
 };
 
-export default function Assistant({ lang, open, onClose }: { lang: Lang; open: boolean; onClose: () => void }) {
+export default function Assistant({ lang, open, first, onClose }: { lang: Lang; open: boolean; first: string; onClose: () => void }) {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,6 +25,7 @@ export default function Assistant({ lang, open, onClose }: { lang: Lang; open: b
     return () => window.removeEventListener("keydown", onKey);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (open && first) void send(first); }, [open, first]); // eslint-disable-line react-hooks/exhaustive-deps -- a question typed elsewhere is sent once, when the panel opens
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [turns, busy]);
 
   /** Send a question with the forecast facts and the conversation so far. */

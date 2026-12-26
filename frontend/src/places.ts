@@ -40,16 +40,30 @@ export async function searchPlaces(words: string, hi: boolean, signal: AbortSign
 
 type HourlyAnswer = { hourly: { time: string[]; pm2_5: (number | null)[] } };
 
-/** Hourly PM2.5 from this hour on, up to 36 hours, for each place in order. One request for all of them. */
+const AIR_KEY = "air:";
+const airKey = (p: Place) => `${AIR_KEY}${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+const fromNow = (hours: Hour[]): Hour[] => {
+  const from = Math.floor(Date.now() / 3600000) * 3600000;
+  return hours.filter((h) => new Date(h.t).getTime() >= from).slice(0, 36);
+};
+
+/** Hourly PM2.5 from this hour on, up to 36 hours, for each place in order. One request for all of them.
+ *  The answer is kept on this device; without internet the hours still ahead come from there. */
 export async function fetchHours(places: Place[]): Promise<Hour[][]> {
   const list = (pick: (p: Place) => number) => places.map((p) => pick(p).toFixed(4)).join(",");
   const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${list((p) => p.lat)}&longitude=${list((p) => p.lon)}&hourly=pm2_5&forecast_days=3&timezone=GMT`;
-  const resp = await fetch(url, { signal: AbortSignal.timeout(20000) });
-  if (!resp.ok) throw new Error(`Open-Meteo ${resp.status}`);
-  const body = await resp.json() as HourlyAnswer | HourlyAnswer[]; // one place gives an object, several give a list
-  const from = Math.floor(Date.now() / 3600000) * 3600000;
-  return (Array.isArray(body) ? body : [body]).map(({ hourly }) => hourly.time
-    .map((time, i) => ({ t: `${time}:00Z`, pm25: hourly.pm2_5[i] }))
-    .filter((h): h is Hour => h.pm25 !== null && new Date(h.t).getTime() >= from)
-    .slice(0, 36));
+  try {
+    const resp = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!resp.ok) throw new Error(`Open-Meteo ${resp.status}`);
+    const body = await resp.json() as HourlyAnswer | HourlyAnswer[]; // one place gives an object, several give a list
+    return (Array.isArray(body) ? body : [body]).map(({ hourly }, i) => {
+      const hours = hourly.time.map((time, k) => ({ t: `${time}:00Z`, pm25: hourly.pm2_5[k] })).filter((h): h is Hour => h.pm25 !== null);
+      if (places.length <= MAX_PLACES + 1) localStorage.setItem(airKey(places[i]), JSON.stringify(hours));
+      return fromNow(hours);
+    });
+  } catch (e) {
+    const kept = places.map((p) => fromNow(read<Hour[]>(airKey(p)) ?? []));
+    if (kept.every((h) => h.length >= 24)) return kept;
+    throw e;
+  }
 }

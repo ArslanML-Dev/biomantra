@@ -1,14 +1,18 @@
 // Air: the six CPCB pollutants, UV and heat right now, for the campus or any place in India, and places side by side.
 // Data comes from Open-Meteo on this device, so it costs the server nothing.
-import { useEffect, useState } from "react";
-import { dateTime } from "../air";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { dateTime, hourIn } from "../air";
 import { api, type EnvExplain, type Lang } from "../api";
 import { LABELS, fetchEnvironment, type EnvSnapshot } from "../environment";
 import { t } from "../i18n";
 import PlacePicker from "../components/PlacePicker";
 import Places from "../components/Places";
-import Stage from "../components/Stage";
+import IndiaMapFallback from "../components/MapWait";
+import View from "../components/View";
 import { chosenPlace, choosePlace, placeLabel, type Place } from "../places";
+
+const IndiaMap = lazy(() => import("../components/IndiaMap")); // the map library is large, so it loads only when opened
 
 export default function Environment({ lang }: { lang: Lang }) {
   const hi = lang === "hi";
@@ -38,17 +42,30 @@ export default function Environment({ lang }: { lang: Lang }) {
     } catch (e) { setError((e as Error).message); setExplain(null); }
   };
 
+  const [params, setParams] = useSearchParams();
+  const choose = (p: Place) => { choosePlace(p); setPos(p); setParams({}); window.scrollTo(0, 0); };
+  if (params.get("view") === "map") {
+    return (
+      <div className="page">
+        <h1>{hi ? "पूरे भारत की हवा" : "Air across India"}</h1>
+        <p>{hi ? "अगले 24 घंटे चलाएँ और देखें हवा कहाँ साफ़ या ख़राब होती है। शहर दबाकर उसकी हवा खोलें।" : "Play the next 24 hours and watch where the air clears or thickens. Tap a city to open it."}</p>
+        <Suspense fallback={<IndiaMapFallback />}><IndiaMap lang={lang} onPlace={choose} /></Suspense>
+        <p className="note end">{hi ? "PM2.5, µg/m³। Open-Meteo CAMS मॉडल से शहर के इलाके का औसत।" : "PM2.5 in µg/m³. An average for each city's area from the Open-Meteo CAMS model."}</p>
+      </div>
+    );
+  }
+
   const band = env && (hi ? env.band.hi : env.band.name);
   const title = env ? (hi ? `${placeLabel(pos, true)}: हवा अभी ${band} है` : pos.name === "Where I am" ? `The air here is ${band!.toLowerCase()} right now` : `${pos.name === "Campus" ? "Campus air" : `The air in ${pos.name}`} is ${band!.toLowerCase()} right now`) : hi ? "हवा अभी" : "The air right now";
   return (
     <>
-      <Stage bad={env ? Math.min(1, env.aqi / 350) : 0.5} title={title} className="air">
+      <View photo="campus" pm={env?.readings.find((r) => r.key === "pm2_5")?.value ?? 80} hour={hourIn(new Date().toISOString()) + 0.5} lang={lang} title={title} className="air">
         {env && <p className="lead">{hi ? `AQI ${env.aqi}। सबसे ज़्यादा असर ${env.dominant.label} का है। ` : `AQI ${env.aqi}. ${env.dominant.label} counts the most. `}{LABELS[env.dominant.key][hi ? 2 : 1]}</p>}
         {!env && !error && <p className="lead">{t(lang, "loading")}</p>}
         {error && <p className="lead" role="alert">{error}</p>}
         <PlacePicker lang={lang} place={pos} onPlace={setPos} />
-      </Stage>
-      <Places lang={lang} place={pos} onPlace={(p) => { choosePlace(p); setPos(p); }} />
+      </View>
+      <Places lang={lang} place={pos} onPlace={choose} />
 
       {env && (
         <>

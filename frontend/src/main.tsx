@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -22,3 +23,12 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// On the website, keep a copy so it opens without internet and can be added to the home screen. The phone app already has its files.
+if (import.meta.env.PROD && "serviceWorker" in navigator && !Capacitor.isNativePlatform()) {
+  navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => document.fonts.ready).then(async () => {
+    const used = performance.getEntriesByType("resource").map((e) => new URL(e.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith("/assets/"));
+    const copy = await caches.open("biomantra-1");
+    await Promise.all(used.map(async (u) => { if (!await copy.match(u.pathname)) await copy.add(u.pathname); }));
+  }).catch(() => undefined);
+}
