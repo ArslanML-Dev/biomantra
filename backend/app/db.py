@@ -107,6 +107,8 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_actions_send_key ON actions(user_id, send_key)",
         "CREATE INDEX IF NOT EXISTS idx_actions_photo ON actions(photo_path)",
         "CREATE INDEX IF NOT EXISTS idx_actions_before ON actions(before_photo_path)"]),
+    (2, "when the nightly backup ran", [
+        "CREATE TABLE IF NOT EXISTS backup_runs (id INTEGER PRIMARY KEY, at TEXT NOT NULL, table_rows INTEGER, photos INTEGER, bytes INTEGER)"]),
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]
@@ -271,6 +273,11 @@ def init_db() -> None:
         seed(conn)
 
 
+def last_backup() -> str | None:
+    """When the newest nightly backup was made (as of the last storage check), for /health."""
+    return _checked.get("backup")
+
+
 _checked: dict[str, Any] = {}  # last storage check, so frequent health checks do not each query the database
 
 
@@ -280,7 +287,8 @@ def storage_status() -> str:
         return _checked["status"]
     try:
         with get_conn() as conn:
-            conn.execute("SELECT 1")
+            last = conn.execute("SELECT MAX(at) FROM backup_runs").fetchone()[0]
+        _checked["backup"] = last
         status = "permanent" if DATABASE_URL else "temporary"
     except UNAVAILABLE:
         logger.exception("database check failed")

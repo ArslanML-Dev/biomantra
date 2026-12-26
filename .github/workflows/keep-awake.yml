@@ -17,5 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - name: GET /health (a cold start can take a minute)
-        run: curl --fail --silent --show-error --max-time 150 https://biomantra-api.onrender.com/health
+      # A failed run sends an email from GitHub, so this is also the alarm.
+      - name: The API answers, reports are stored and last night's backup exists (a cold start can take a minute)
+        run: |
+          curl --fail --silent --show-error --max-time 150 https://biomantra-api.onrender.com/health | tee health.json
+          jq -e '.storage == "permanent"' health.json
+          jq -e '.last_backup == null or (now - (.last_backup | sub("\\+00:00$"; "Z") | fromdate)) < 50 * 3600' health.json
+      - name: The website answers
+        run: curl --fail --silent --show-error --max-time 30 --retry 2 -o /dev/null https://biomantra.vercel.app/

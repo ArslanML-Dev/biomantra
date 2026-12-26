@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app import accounts, audit, community, genai, keys, observe, scoring, security, staff, store, twofactor_api, verify
 from app.config import settings
-from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, storage_status
+from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, last_backup, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
 
 logger = logging.getLogger("biomantra")
@@ -178,7 +178,7 @@ class ForecastRequest(BaseModel):
 def health() -> dict:
     """Liveness check; also says if reports are stored permanently and if GenAI uses Gemini or the fallback."""
     return {"ok": True, "storage": storage_status(), "genai": "gemini" if genai.api_key() else "offline",
-            "cache": store.status(), "version": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}
+            "cache": store.status(), "last_backup": last_backup(), "version": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}
 
 
 @app.get("/forecast")

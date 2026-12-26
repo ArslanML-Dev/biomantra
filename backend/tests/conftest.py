@@ -25,7 +25,7 @@ def fresh_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     if TEST_DATABASE_URL:
         db.close_pool()
         with psycopg.connect(TEST_DATABASE_URL) as conn:
-            conn.execute("DROP TABLE IF EXISTS schema_migrations, audit_log, backup_codes, drive_people, drives, report_marks, photos, report_log, sessions, hotspots, actions, users, institutions")
+            conn.execute("DROP TABLE IF EXISTS backup_runs, schema_migrations, audit_log, backup_codes, drive_people, drives, report_marks, photos, report_log, sessions, hotspots, actions, users, institutions")
     db.init_db()
     yield tmp_path
     db.close_pool()
