@@ -9,7 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
-from app import scoring, security
+from app import scoring, security, twofactor
 from app.db import get_conn
 
 router = APIRouter()
@@ -17,7 +17,6 @@ SESSION_COOKIE = "biomantra_session"
 SESSION_DAYS = 30
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.]{2,23}$")
 COMMON_PASSWORDS = {"password", "password1", "12345678", "123456789", "1234567890", "qwertyuiop", "biomantra", "11111111"}
-LOGIN_WINDOW_S = 15 * 60
 MAX_FAILURES_PER_NAME = 8
 SIGNUPS_PER_IP_HOUR = 60  # a whole campus can share one address
 
@@ -64,6 +63,7 @@ class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=24)
     password: str = Field(min_length=8, max_length=128)
     client: Literal["web", "app"] = "web"
+    second_code: str | None = Field(None, max_length=20)  # only for accounts with two factor login
 
     @field_validator("username")
     @classmethod
@@ -87,14 +87,20 @@ class Recovery(Credentials):
     code: str = Field(min_length=8, max_length=40)
 
 
-PUBLIC_FIELDS = """u.id, u.name, u.username, u.role, u.institution_id, i.name AS institution"""
+PUBLIC_FIELDS = """u.id, u.name, u.username, u.role, u.institution_id, i.name AS institution,
+                   u.totp_secret IS NOT NULL AS two_factor"""
 
 
 def load_user(conn: Any, user_id: int) -> dict:
     """The account as its owner may see it."""
     row = conn.execute(f"""SELECT {PUBLIC_FIELDS} FROM users u JOIN institutions i ON i.id = u.institution_id
                            WHERE u.id = ?""", (user_id,)).fetchone()
-    return dict(row)
+    return public_user(row)
+
+
+def public_user(row: Any) -> dict:
+    """A PUBLIC_FIELDS row as a dict; SQLite answers yes or no with 1 or 0."""
+    return {**dict(row), "two_factor": bool(row["two_factor"])}
 
 
 def start_session(conn: Any, response: Response, user_id: int, client: str) -> dict:
@@ -134,9 +140,19 @@ def current_user(request: Request) -> dict:
 def limit_sign_in(request: Request, username: str) -> None:
     """429 after too many wrong passwords for one name, or too many tries from one address."""
     ip = security.client_ip(request)
-    if security.recent_count(username, "login_fail", LOGIN_WINDOW_S) >= MAX_FAILURES_PER_NAME or \
-            not security.allow(ip, "login", limit=120, window_s=LOGIN_WINDOW_S):
+    if security.recent_count(username, "login_fail", security.LOGIN_WINDOW_S) >= MAX_FAILURES_PER_NAME or \
+            not security.allow(ip, "login", limit=120, window_s=security.LOGIN_WINDOW_S):
         raise HTTPException(429, "Too many tries. Please wait 15 minutes.")
+
+
+def confirm_password(user: dict, password: str, request: Request) -> None:
+    """Ask a signed-in person for the password again; 401 if it is wrong."""
+    limit_sign_in(request, user["username"])
+    with get_conn() as conn:
+        stored = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()["password_hash"]
+    if not secret_matches(password, stored):
+        security.record_failed_login(user["username"])
+        raise HTTPException(401, "The password is wrong.")
 
 
 @router.post("/auth/register")
@@ -172,9 +188,10 @@ def login(body: Credentials, request: Request, response: Response) -> dict:
     with get_conn() as conn:
         row = conn.execute("SELECT id, password_hash FROM users WHERE username = ?", (body.username,)).fetchone()
     if not secret_matches(body.password, row and row["password_hash"]):
-        security.allow(body.username, "login_fail", limit=10_000, window_s=LOGIN_WINDOW_S)  # records one failure
+        security.record_failed_login(body.username)
         raise HTTPException(401, "The username or password is wrong.")
     with get_conn() as conn:
+        twofactor.check_second_step(conn, row["id"], body.username, body.second_code)
         return start_session(conn, response, row["id"], body.client)
 
 
@@ -185,12 +202,13 @@ def recover(body: Recovery, request: Request, response: Response) -> dict:
     with get_conn() as conn:
         row = conn.execute("SELECT id, recovery_hash FROM users WHERE username = ?", (body.username,)).fetchone()
     if not secret_matches(clean_code(body.code), row and row["recovery_hash"]):
-        security.allow(body.username, "login_fail", limit=10_000, window_s=LOGIN_WINDOW_S)
+        security.record_failed_login(body.username)
         raise HTTPException(401, "The username or recovery code is wrong.")
     password = hash_secret(check_password(body.password, body.username))
     code = new_recovery_code()
     code_hash = hash_secret(clean_code(code))
     with get_conn() as conn:
+        twofactor.check_second_step(conn, row["id"], body.username, body.second_code)
         used = conn.execute("UPDATE users SET password_hash = ?, recovery_hash = ? WHERE id = ? AND recovery_hash = ?",
                             (password, code_hash, row["id"], row["recovery_hash"])).rowcount
         if not used:  # the same code was used a moment ago
@@ -233,13 +251,9 @@ def me(request: Request) -> dict:
 def delete_me(body: DeleteAccount, request: Request, response: Response) -> dict:
     """Delete the account: name, username and passwords go. Checked reports stay, without a name."""
     user = current_user(request)
-    limit_sign_in(request, user["username"])
+    confirm_password(user, body.password, request)
     with get_conn() as conn:
-        stored = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()["password_hash"]
-    if not secret_matches(body.password, stored):
-        security.allow(user["username"], "login_fail", limit=10_000, window_s=LOGIN_WINDOW_S)
-        raise HTTPException(401, "The password is wrong.")
-    with get_conn() as conn:
+        twofactor.turn_off(conn, user["id"])
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
         conn.execute("DELETE FROM report_marks WHERE user_id = ?", (user["id"],))
         conn.execute("DELETE FROM drive_people WHERE user_id = ?", (user["id"],))

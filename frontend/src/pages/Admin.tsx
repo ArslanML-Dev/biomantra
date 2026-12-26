@@ -224,7 +224,8 @@ function People() {
                 <td><strong>{p.name}</strong><br /><span className="note">{p.username}, {p.institution}</span></td>
                 <td><select aria-label={`Role of ${p.username}`} value={p.role} onChange={(e) => act(api.changePerson(p.id, { role: e.target.value as Role }))}>
                   <option value="member">Member</option><option value="staff">Staff</option><option value="admin">Admin</option></select></td>
-                <td>{code?.id === p.id ? <strong>{code.code}</strong> : <button className="plain" onClick={() => newCode(p)}>New recovery code</button>}</td>
+                <td>{code?.id === p.id ? <strong>{code.code}</strong> : <button className="plain" onClick={() => newCode(p)}>New recovery code</button>}
+                  {p.two_factor && <><br /><button className="plain" onClick={() => act(api.changePerson(p.id, { two_factor_off: true }))}>Turn off two factor login</button></>}</td>
               </tr>
             ))}
           </tbody>

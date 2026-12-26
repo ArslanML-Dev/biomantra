@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import accounts, community, genai, scoring, security, staff, verify
+from app import accounts, community, genai, scoring, security, staff, twofactor_api, verify
 from app.config import settings
 from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
@@ -341,23 +341,24 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
 
     with get_conn() as conn:
         stored = [r[0] for r in conn.execute("SELECT phash FROM actions").fetchall()]
-        reasons = [r for r in (
-            verify.check_clock(parse_client_time(client_time), server_now, settings.MAX_CLOCK_SKEW_MIN),
-            verify.check_geofence(lat, lon, settings.LAT, settings.LON, settings.GEOFENCE_RADIUS_KM),
-            verify.check_duplicate(phash, stored, settings.PHASH_MAX_DISTANCE),
-            verify.check_near(lat, lon, spot["lat"], spot["lon"], scoring.HOTSPOT_CLOSE_KM) if spot else None,
-        ) if r]
+    reasons = [r for r in (
+        verify.check_clock(parse_client_time(client_time), server_now, settings.MAX_CLOCK_SKEW_MIN),
+        verify.check_geofence(lat, lon, settings.LAT, settings.LON, settings.GEOFENCE_RADIUS_KM),
+        verify.check_duplicate(phash, stored, settings.PHASH_MAX_DISTANCE),
+        verify.check_near(lat, lon, spot["lat"], spot["lon"], scoring.HOTSPOT_CLOSE_KM) if spot else None,
+    ) if r]
 
-        detections: list[dict] = []
-        confidence = None
-        status = "rejected"
-        if not reasons:  # AI runs only after the cheap checks pass
-            detections = verify.detect(image)
-            before = verify.detect(before_image) if before_image else None
-            confidence = round(verify.ai_check(action_type, detections, before), 3)
-            status, reason = verify.decide(confidence, settings.AUTO_APPROVE, settings.REVIEW_FLOOR)
-            reasons.append(reason)
+    detections: list[dict] = []
+    confidence = None
+    status = "rejected"
+    if not reasons:  # AI runs only after the cheap checks pass, and without holding a database connection
+        detections = verify.detect(image)
+        before = verify.detect(before_image) if before_image else None
+        confidence = round(verify.ai_check(action_type, detections, before), 3)
+        status, reason = verify.decide(confidence, settings.AUTO_APPROVE, settings.REVIEW_FLOOR)
+        reasons.append(reason)
 
+    with get_conn() as conn:
         action_id = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, before_photo_path, lat, lon,
               client_time, server_time, phash, status, reasons, confidence, detections, model_version, place, hotspot_id)
@@ -523,5 +524,6 @@ def review_action(action_id: int, body: ReviewDecision, actor: dict = Depends(st
 
 
 app.include_router(accounts.router)
+app.include_router(twofactor_api.router)
 app.include_router(staff.router)
 app.include_router(community.router)

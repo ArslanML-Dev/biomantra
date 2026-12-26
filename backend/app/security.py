@@ -45,6 +45,14 @@ def recent_count(client: str, bucket: str, window_s: float) -> int:
     return sum(1 for t in _hits.get((client, bucket), ()) if now - t <= window_s)
 
 
+LOGIN_WINDOW_S = 15 * 60
+
+
+def record_failed_login(username: str) -> None:
+    """Count one wrong password or code for this name."""
+    allow(username, "login_fail", limit=10_000, window_s=LOGIN_WINDOW_S)
+
+
 def _sign(body: str) -> str:
     """Short HMAC signature so the server can trust a challenge it issued without storing it."""
     return hmac.new(_SECRET, body.encode(), hashlib.sha256).hexdigest()[:32]

@@ -1,5 +1,6 @@
 """API tests with FastAPI TestClient; YOLO is mocked (SPEC §12)."""
 import io
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -455,3 +456,21 @@ def test_admin_off_with_default_token_on_render(client: TestClient, monkeypatch:
     monkeypatch.setenv("RENDER", "true")
     monkeypatch.setattr(staff, "settings", type(settings)(ADMIN_TOKEN="change-me"))
     assert client.post("/admin/login", json={"token": "change-me"}).status_code == 503
+
+
+def test_checking_a_photo_holds_no_database_connection(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The slow model runs between two short database visits, so a few uploads cannot use up every connection."""
+    open_now = []
+    real = main.get_conn
+
+    @contextmanager
+    def counted():
+        with real() as conn:
+            open_now.append(1)
+            try:
+                yield conn
+            finally:
+                open_now.pop()
+    monkeypatch.setattr(main, "get_conn", counted)
+    monkeypatch.setattr(verify, "detect", lambda image: PLANT if not open_now else pytest.fail("connection held"))
+    assert post_action(client)["status"] == "approved"

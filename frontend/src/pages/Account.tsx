@@ -6,6 +6,7 @@ import AccountForm from "../components/AccountForm";
 import HoldButton from "../components/HoldButton";
 import { useFieldErrors } from "../components/useFieldErrors";
 import MyActions from "../components/MyActions";
+import TwoFactor from "../components/TwoFactor";
 import Updates from "../components/Updates";
 
 /** Asks for the password, then deletes the account. */
@@ -62,6 +63,7 @@ export default function Account({ lang, user, onUser }: { lang: Lang; user: User
           <h2>{hi ? "आपकी जानकारी" : "What we keep"}</h2>
           <p>{hi ? "नाम, यूज़रनेम, विभाग, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी, और कुछ नहीं। कोई विज्ञापन या ट्रैकिंग नहीं।"
             : "Your name, username and department, and the time and place of each photo. One cookie keeps you signed in. No ads and no tracking."}</p>
+          <TwoFactor lang={lang} />
           <DeleteForm lang={lang} onDeleted={() => onUser(null)} />
         </aside>
       </div>
