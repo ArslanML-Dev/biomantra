@@ -300,6 +300,10 @@ Photos: `/uploads/{file}`, public once the action is approved, otherwise with a 
 
 **Places** (`places.ts`): any place in India through Open-Meteo's place search. The list stays on the device.
 
+**Content policy and page counts.** `vercel.json` sets a content security policy: scripts only from the site itself plus the one inline script by its fingerprint (`scripts/check-csp.mjs` stops the build when they differ). A new outside service must be added to `connect-src` or `img-src` there. `src/track.ts` sends page counts to PostHog (EU) with the path and a random number per tab, never names, places or photos; it respects Do Not Track, and `VITE_POSTHOG_KEY=off` turns it off.
+
+**Kept on the device.** An unfinished report (`src/draft.ts`, one day), the language, the colours, the last profile and whether the tour was seen.
+
 ## 11. Android (Capacitor)
 - `npx cap init "Bio Mantra" in.biomantra.app --web-dir=dist`, then `npx cap add android`.
 - Permissions in `android/app/src/main/AndroidManifest.xml`: `CAMERA`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `INTERNET`. Follow each plugin's current docs.

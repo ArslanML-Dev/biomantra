@@ -19,6 +19,9 @@ import { distance, metres, whereAmI, type Point } from "../near";
 const SpotMap = lazy(() => import("../components/SpotMap")); // the map library is large, so it loads only when opened
 
 type Order = "new" | "most" | "near";
+const SHOWS: { key: string; name: [string, string]; has: (s: Hotspot) => boolean }[] = [
+  { key: "all", name: ["All", "सभी"], has: () => true }, { key: "open", name: ["Still dirty", "अभी गंदी"], has: (s) => s.open }, { key: "clean", name: ["Clean", "साफ़"], has: (s) => !s.open },
+];
 
 /** Plain-text complaint for a spot, ready to forward to the municipal body or the Swachhata app. */
 function reportText(h: Hotspot): string {
@@ -68,12 +71,20 @@ function Detail({ spot, lang }: { spot: Hotspot; lang: Lang }) {
 export default function Reports({ lang, startOnMap = false }: { lang: Lang; startOnMap?: boolean }) {
   const [spots, setSpots] = useState<Hotspot[] | null>(null);
   const [error, setError] = useState("");
-  const [onMap, setOnMap] = useState(startOnMap);
   const [params, setParams] = useSearchParams();
+  // View, filter, order and open report are in the address, so a link or Back shows the same thing.
+  const put = (key: string, value: string | null) => setParams((old) => {
+    const next = new URLSearchParams(old);
+    if (value === null) next.delete(key); else next.set(key, value);
+    return next;
+  }, { replace: true, preventScrollReset: true });
+  const onMap = params.has("view") ? params.get("view") === "map" : startOnMap;
+  const setOnMap = (on: boolean) => put("view", on === startOnMap ? null : on ? "map" : "list");
+  const show = SHOWS.find((s) => s.key === params.get("show")) ?? SHOWS[0];
   const hi = lang === "hi";
 
   const { fresh } = useMarks();
-  const [order, setOrder] = useState<Order>("new");
+  const order: Order = (["most", "near"] as const).find((o) => o === params.get("order")) ?? "new";
   const [me, setMe] = useState<Point | null>(null);
   const [step, setStep] = useState(0); // the example shown while there are no reports
   const toast = useToast();
@@ -83,8 +94,9 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
     if (next === "near" && !me) {
       try { setMe(await whereAmI()); } catch { toast(hi ? "कृपया स्थान की अनुमति दें।" : "Please allow location access, then try again.", "bad"); return; }
     }
-    setOrder(next);
+    put("order", next === "new" ? null : next);
   };
+  useEffect(() => { if (order === "near") void sortBy("near"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = () => { setError(""); api.hotspots().then(setSpots).catch((e: Error) => setError(e.message)); };
   useEffect(load, []);
@@ -101,15 +113,16 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
   }, [empty]);
 
   // Waiting reports first, then in the chosen order.
-  const sorted = useMemo(() => (spots ?? []).map(fresh).sort((a, b) => Number(b.open) - Number(a.open)
+  const all = useMemo(() => (spots ?? []).map(fresh).sort((a, b) => Number(b.open) - Number(a.open)
     || (order === "most" ? b.seen - a.seen : order === "near" && me ? metres(me, a) - metres(me, b) : 0) || b.id - a.id), [spots, fresh, order, me]);
-  const asked = sorted.find((s) => s.id === Number(params.get("id")));
+  const sorted = all.filter(show.has);
+  const asked = all.find((s) => s.id === Number(params.get("id")));
   const picked = asked ?? sorted[0]; // laptops always show one; phones only after a tap
   // Smoke in the picture: as much as there is left to clean, or the step the example has reached.
-  const smoke = empty ? [260, 250, 200, 150, 90, 12][step] : spots ? 12 + 230 * (sorted.reduce((sum, r) => sum + (5 - stepOf(r)) / 3, 0) / Math.max(1, sorted.length)) : 200;
-  const pick = (id: number | null) => setParams(id === null ? {} : { id: String(id) }, { replace: true, preventScrollReset: true });
+  const smoke = empty ? [260, 250, 200, 150, 90, 12][step] : spots ? 12 + 230 * (all.reduce((sum, r) => sum + (5 - stepOf(r)) / 3, 0) / Math.max(1, all.length)) : 200;
+  const pick = (id: number | null) => put("id", id === null ? null : String(id));
 
-  const clean = sorted.filter((s) => !s.open).length;
+  const clean = all.filter((s) => !s.open).length;
   const title = !spots ? (hi ? "रिपोर्टें" : "Reports")
     : spots.length ? (hi ? `${spots.length} में से ${clean} जगहें साफ़` : `${clean} of ${spots.length} spots are clean`)
       : (hi ? "अभी कोई रिपोर्ट नहीं" : "No reports yet");
@@ -132,7 +145,10 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
             <button aria-pressed={!onMap} onClick={() => setOnMap(false)}>{hi ? "सूची" : "List"}</button>
             <button aria-pressed={onMap} onClick={() => setOnMap(true)}>{hi ? "नक्शा" : "Map"}</button>
           </Tabs>
-          {sorted.length > 1 && <label>{hi ? "क्रम" : "Order"}
+          {all.length > 1 && <div className="chips" role="group" aria-label={hi ? "कौन सी" : "Show"}>
+            {SHOWS.map((s) => <button key={s.key} aria-pressed={s === show} onClick={() => put("show", s === SHOWS[0] ? null : s.key)}>{s.name[hi ? 1 : 0]}</button>)}
+          </div>}
+          {all.length > 1 && <label>{hi ? "क्रम" : "Order"}
             <select value={order} onChange={(e) => void sortBy(e.target.value as Order)}>
               <option value="new">{hi ? "सबसे नई" : "Newest"}</option><option value="most">{hi ? "सबसे ज़्यादा लोगों ने बताई" : "Most reported"}</option><option value="near">{hi ? "सबसे पास" : "Nearest to me"}</option>
             </select></label>}
@@ -142,6 +158,8 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
             <Suspense fallback={<div className="mapbox skel" />}><SpotMap spots={sorted} picked={asked} me={me} lang={lang} onPick={pick} /></Suspense>
           ) : !empty && (
             <ul className="rows reportrows">
+              {spots && !sorted.length && <li><p className="blank">{hi ? "इस सूची में अभी कुछ नहीं है।" : "Nothing in this list right now."}</p></li>}
+              {!spots && !error && [0, 1, 2].map((n) => <li key={n} className="skel tall" aria-hidden="true" />)}
               {sorted.map((s) => (
                 <li key={s.id}><button aria-pressed={s.id === picked?.id} onClick={() => pick(s.id)}>
                   <strong>{placeName(s, lang)}</strong><span className={s.open ? "bad" : "good"}>{stepText(s, lang)}</span>
@@ -156,7 +174,7 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
             </aside>
           )}
         </div>
-        <p className="note end">{hi ? "खुला डेटा (CC BY 4.0):" : "Open data (CC BY 4.0):"} <a href={openDataUrl("hotspots.geojson")}>GeoJSON</a>, <a href={openDataUrl("hotspots.csv")}>CSV</a></p>
+        <details className="end"><summary>{hi ? "डेटा डाउनलोड करें" : "Download the data"}</summary><p className="note">{hi ? "खुला डेटा (CC BY 4.0):" : "Open data (CC BY 4.0):"} <a href={openDataUrl("hotspots.geojson")}>GeoJSON</a>, <a href={openDataUrl("hotspots.csv")}>CSV</a></p></details>
       </div>
     </>
   );

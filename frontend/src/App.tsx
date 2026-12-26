@@ -1,6 +1,6 @@
 // App layout: header (with the main links on tablets and laptops), routes, footer, and the bottom bar on phones.
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, canSetServer, type Lang, type User } from "./api";
 import { t } from "./i18n";
 import { AirIcon, LungsIcon, ModeIcon, PersonIcon, RouteIcon, SearchIcon, TodayIcon } from "./icons";
@@ -9,9 +9,12 @@ import Home from "./pages/Home";
 import Help from "./pages/Help"; // in the first download, so it opens without internet
 import Assistant from "./components/Assistant";
 import Search from "./components/Search";
+import Tour from "./components/Tour";
 import Tabs from "./components/Tabs";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { MarksProvider, useMarks } from "./marks";
+import { useScrollMemory } from "./scroll";
+import { count } from "./track";
 
 // Pages other than Today load on demand, so the first screen downloads less.
 const Plan = lazy(() => import("./pages/Plan"));
@@ -63,12 +66,15 @@ export default function App() {
   const [user, setUserState] = useState<User | null | undefined>(savedAccount); // undefined = still asking
   const [asking, setAsking] = useState<string | null>(null); // the first question, or "" for an empty panel
   const [searching, setSearching] = useState(false);
+  const [touring, setTouring] = useState(false);
   const { flip } = useTheme();
   const { pathname: path, search } = useLocation();
   const hi = lang === "hi";
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  useEffect(() => { window.scrollTo(0, 0); }, [path]);
+  const navigate = useNavigate();
+  useScrollMemory();
+  useEffect(() => count("$pageview"), [path]);
 
   const setLang = (next: Lang) => { localStorage.setItem("lang", next); setLangState(next); };
   const setUser = (next: User | null) => {
@@ -83,9 +89,11 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+      const quick = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k";
+      const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName);
+      if (!quick && !slash) return;
       e.preventDefault();
-      setSearching(true);
+      setSearching((on) => (quick ? !on : true));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -109,14 +117,14 @@ export default function App() {
     <MarksProvider user={user} lang={lang}>
       <a className="skip" href="#main">{hi ? "सीधे सामग्री पर जाएँ" : "Skip to content"}</a>
       <div className={group ? "app grouped" : "app"}>
-      <header className={OVER_PHOTO.includes(path) && !search.includes("view=map") ? "top ondeep" : "top"}>
+      <header className={OVER_PHOTO.includes(path) && !(path === "/air" && search.includes("view=map")) ? "top ondeep" : "top"}>
         <div className="wrap">
           <Link to="/" className="name"><i aria-hidden="true" />Bio Mantra</Link>
           <nav className="topnav" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "reportProblem"))}</nav>
           <div className="tools">
-            <button onClick={() => setSearching(true)} aria-label={hi ? "खोजें या पूछें" : "Search or ask"} title={hi ? "खोजें या पूछें ( / )" : "Search or ask ( / )"}><SearchIcon /></button>
-            <button onClick={() => setLang(hi ? "en" : "hi")} lang={hi ? "en" : "hi"} aria-label={hi ? "Switch to English" : "हिंदी में देखें"}>{hi ? "EN" : "हिं"}</button>
-            <button onClick={flip} aria-label={hi ? "दिन या रात के रंग" : "Switch day and night"}><ModeIcon /></button>
+            <button onClick={() => setSearching(true)} aria-label={hi ? "खोजें या पूछें" : "Search or ask"} title={hi ? "खोजें या पूछें (Ctrl K)" : "Search or ask (Ctrl K)"}><SearchIcon /></button>
+            <button onClick={() => setLang(hi ? "en" : "hi")} lang={hi ? "en" : "hi"} aria-label={hi ? "Switch to English" : "हिंदी में देखें"} title={hi ? "Switch to English" : "हिंदी में देखें"}>{hi ? "EN" : "हिं"}</button>
+            <button onClick={flip} aria-label={hi ? "दिन या रात के रंग" : "Switch day and night"} title={hi ? "दिन या रात के रंग" : "Switch day and night"}><ModeIcon /></button>
             <Link to="/account" aria-label={user ? (hi ? `खाता: ${user.name}` : `Account: ${user.name}`) : t(lang, "account")} title={user?.name ?? t(lang, "account")}>
               {user ? <b className="me" aria-hidden="true">{[...user.name][0]}</b> : <PersonIcon />}
               <Unread hi={hi} />
@@ -163,7 +171,13 @@ export default function App() {
         </div>
       </footer>
       <nav className="dock" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "act"))}</nav>
-      <Search lang={lang} open={searching} onClose={() => setSearching(false)} onAsk={setAsking} />
+      <Search lang={lang} open={searching} onClose={() => setSearching(false)} onAsk={setAsking}
+        commands={[
+          { name: ["हिंदी में देखें", "Switch to English"], words: "language hindi english bhasha भाषा", run: () => setLang(hi ? "en" : "hi") },
+          { name: ["Switch day and night", "दिन या रात के रंग"], words: "dark light theme mode रात", run: flip },
+          { name: ["Take the short tour", "छोटा परिचय देखें"], words: "tour guide start परिचय", run: () => { navigate("/"); setTouring(true); } },
+        ]} />
+      <Tour lang={lang} home={path === "/" && !searching && asking === null} run={touring && path === "/"} onRun={setTouring} />
       <Assistant lang={lang} open={asking !== null} first={asking ?? ""} onClose={() => setAsking(null)} />
       </div>
     </MarksProvider>

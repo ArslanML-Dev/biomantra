@@ -178,7 +178,7 @@ class ForecastRequest(BaseModel):
 def health() -> dict:
     """Liveness check; also says if reports are stored permanently and if GenAI uses Gemini or the fallback."""
     return {"ok": True, "storage": storage_status(), "genai": "gemini" if genai.api_key() else "offline",
-            "cache": store.status(), "last_backup": last_backup(), "version": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}
+            "cache": store.status(), "encrypted": bool(keys.DATA_KEY), "last_backup": last_backup(), "version": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}
 
 
 @app.get("/forecast")

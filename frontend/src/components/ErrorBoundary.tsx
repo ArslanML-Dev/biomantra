@@ -18,11 +18,15 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.error) return this.props.children;
+    const hi = document.documentElement.lang === "hi";
     return (
       <div className="page">
-        <h1>This page stopped working</h1>
-        <p>The rest of the app still works. Reloading usually fixes it.</p>
-        <button className="btn" onClick={() => location.reload()}>Reload</button>
+        <h1>{hi ? "यह पेज रुक गया" : "This page stopped working"}</h1>
+        <p>{hi ? "बाकी ऐप चल रहा है। फिर से कोशिश करें।" : "The rest of the app still works. Try again, or reload if it happens twice."}</p>
+        <div className="row">
+          <button className="btn" onClick={() => this.setState({ error: null })}>{hi ? "फिर से कोशिश करें" : "Try again"}</button>
+          <button className="plain" onClick={() => location.reload()}>{hi ? "पेज दोबारा खोलें" : "Reload the page"}</button>
+        </div>
       </div>
     );
   }

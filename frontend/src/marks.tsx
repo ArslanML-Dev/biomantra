@@ -53,20 +53,32 @@ export function MarksProvider({ user, lang, children }: { user: User | null | un
     fresh: (spot) => ({ ...spot, ...changed[spot.id] }),
     toggle: async (spot, kind) => {
       if (!ready()) return;
+      const had = mine.marks[spot.id] ?? [], on = !had.includes(kind), step = on ? 1 : -1, before = changed[spot.id];
+      // Show it at once; the server's answer replaces it, and a refusal puts it back.
+      setMine((m) => ({ ...m, marks: { ...m.marks, [spot.id]: on ? [...had, kind] : had.filter((k) => k !== kind) } }));
+      setChanged((c) => ({ ...c, [spot.id]: { ...before, ...(kind === "seen" && { seen: spot.seen + step }), ...(kind === "dirty" && { dirty_again: spot.dirty_again + step }) } }));
       try {
-        const answer = await api.mark(spot.id, kind, !mine.marks[spot.id]?.includes(kind));
+        const answer = await api.mark(spot.id, kind, on);
         setMine((m) => ({ ...m, marks: { ...m.marks, [spot.id]: answer.mine } }));
         setChanged((c) => ({ ...c, [spot.id]: { ...c[spot.id], seen: answer.seen, ...(!spot.open && { dirty_again: answer.dirty }) } }));
-      } catch (e) { toast((e as Error).message, "bad"); }
+      } catch (e) {
+        setMine((m) => ({ ...m, marks: { ...m.marks, [spot.id]: had } }));
+        setChanged((c) => ({ ...c, [spot.id]: before ?? {} }));
+        toast((e as Error).message, "bad");
+      }
     },
     join: async (spot) => {
       if (!spot.drive || !ready()) return;
-      const drive = spot.drive;
-      try {
-        const { going, joined } = await api.joinDrive(drive.id, !mine.drives.includes(drive.id));
-        setMine((m) => ({ ...m, drives: joined ? [...m.drives, drive.id] : m.drives.filter((d) => d !== drive.id) }));
+      const drive = spot.drive, coming = !mine.drives.includes(drive.id);
+      const show = (on: boolean, going: number) => {
+        setMine((m) => ({ ...m, drives: on ? [...m.drives.filter((d) => d !== drive.id), drive.id] : m.drives.filter((d) => d !== drive.id) }));
         setChanged((c) => ({ ...c, [spot.id]: { ...c[spot.id], drive: { ...drive, going } } }));
-      } catch (e) { toast((e as Error).message, "bad"); }
+      };
+      show(coming, drive.going + (coming ? 1 : -1));
+      try {
+        const { going, joined } = await api.joinDrive(drive.id, coming);
+        show(joined, going);
+      } catch (e) { show(!coming, drive.going); toast((e as Error).message, "bad"); }
     },
   }), [mine, updates, read, changed, ready, toast]);
   return <Marks.Provider value={shared}>{children}</Marks.Provider>;
