@@ -1,11 +1,13 @@
 // Staff page: photos to check, reports to follow until they are fixed, and (for admins) who is staff.
 import HoldButton from "../components/HoldButton";
 import Tabs from "../components/Tabs";
+import Problem from "../components/Problem";
+import { useToast } from "../components/Toast";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { dateTime, dayMonth } from "../air";
-import { api, ApiError, uploadUrl, type Hotspot, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
+import { api, ApiError, PEOPLE_PAGE, uploadUrl, type Hotspot, type Log, type SystemNumbers, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
 import { distance, metres, walkingOrder, walkLink, whereAmI, type Point } from "../near";
 import { CAMPUS } from "../places";
 import { placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
@@ -21,25 +23,27 @@ const KEY_CLASSES: Record<string, string[]> = {
 const TYPES: Record<string, string> = { sapling: "Sapling", segregated_bin: "Sorted waste", cleanup: "Clean-up", dumping_report: "Dumped waste" };
 
 /** Loads a list and reloads it after each change; shows the server's message when something is refused. */
-function useList<T>(load: () => Promise<T[]>): { list: T[] | null; error: string; act: (job: Promise<unknown>) => void } {
+function useList<T>(load: () => Promise<T[]>): { list: T[] | null; error: string; busy: boolean; retry: () => void; act: (job: Promise<unknown>) => void } {
   const [list, setList] = useState<T[] | null>(null);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const reload = useCallback(() => load().then(setList), [load]);
   const fail = (e: Error) => setError(e.message);
-  useEffect(() => { reload().catch(fail); }, [reload]);
-  const act = (job: Promise<unknown>) => { setError(""); job.then(reload).catch(fail); };
-  return { list, error, act };
+  const retry = useCallback(() => { setError(""); reload().catch(fail); }, [reload]);
+  useEffect(retry, [retry]);
+  const act = (job: Promise<unknown>) => { setError(""); setBusy(true); job.then(reload).catch(fail).finally(() => setBusy(false)); };
+  return { list, error, busy, retry, act };
 }
 
 /** What every list shows while loading, when empty and after an error. */
-function ListState({ error, list, empty }: { error: string; list: unknown[] | null; empty: string }): ReactNode {
-  if (error) return <p className="bad" role="alert">{error}</p>;
+function ListState({ error, list, empty, retry }: { retry: () => void; error: string; list: unknown[] | null; empty: string }): ReactNode {
+  if (error) return <Problem text={error} lang="en" onRetry={retry} />;
   if (!list) return <div className="skel" aria-busy="true" />;
   return list.length ? null : <p>{empty}</p>;
 }
 
 /** One photo the model was not sure about. */
-function ReviewCard({ item, onDecide }: { item: ReviewItem; onDecide: (decision: "approve" | "reject") => void }) {
+function ReviewCard({ item, busy, chosen, onChoose, onDecide }: { item: ReviewItem; busy: boolean; chosen: boolean; onChoose: () => void; onDecide: (decision: "approve" | "reject") => void }) {
   const [advice, setAdvice] = useState<ReviewAdvice | "loading" | null>(null);
   const [error, setError] = useState("");
   /** Ask the AI review assistant (Gemini vision, or rules offline) for a second opinion. */
@@ -49,9 +53,9 @@ function ReviewCard({ item, onDecide }: { item: ReviewItem; onDecide: (decision:
   };
   return (
     <div className="item">
-      <div className="spread"><h3>{TYPES[item.action_type]}</h3><span className="note">{item.user_name}</span></div>
+      <div className="spread"><label className="pickone"><input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select ${TYPES[item.action_type]} from ${item.user_name}`} /><h3>{TYPES[item.action_type]}</h3></label><span className="note">{item.user_name}</span></div>
       {item.before_photo_url && <figure><img className="photo" src={uploadUrl(item.before_photo_url)} alt="Before" /><figcaption>Before</figcaption></figure>}
-      <figure><img className="photo" src={uploadUrl(item.photo_url)} alt="Photo to check" />{item.before_photo_url && <figcaption>After</figcaption>}</figure>
+      <figure><img className="photo" src={uploadUrl(item.photo_url)} alt="Photo to check" loading="lazy" />{item.before_photo_url && <figcaption>After</figcaption>}</figure>
       {item.place && <p>{item.place}</p>}
       <p className="note">Model confidence {item.confidence?.toFixed(2)}, {new Date(item.server_time).toLocaleString()}</p>
       <ul className="tags">
@@ -66,8 +70,8 @@ function ReviewCard({ item, onDecide }: { item: ReviewItem; onDecide: (decision:
       )}
       {error && <p className="bad" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn" onClick={() => onDecide("approve")}>Approve</button>
-        <button className="btn quiet" onClick={() => onDecide("reject")}>Reject</button>
+        <button className="btn" disabled={busy} onClick={() => onDecide("approve")}>Approve</button>
+        <button className="btn quiet" disabled={busy} onClick={() => onDecide("reject")}>Reject</button>
         {!advice && <button className="plain" onClick={assist}>Second opinion</button>}
       </div>
     </div>
@@ -75,11 +79,29 @@ function ReviewCard({ item, onDecide }: { item: ReviewItem; onDecide: (decision:
 }
 
 function Photos() {
-  const { list, error, act } = useList(api.reviewQueue);
+  const { list, error, busy, retry, act } = useList(api.reviewQueue);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const toast = useToast();
+  const here = (list ?? []).map((item) => item.id), picked = chosen.filter((id) => here.includes(id));
+  /** One after another; the ones already decided stay decided if a later one fails. */
+  const decideAll = async (decision: "approve" | "reject") => {
+    let done = 0;
+    try { for (const id of picked) { await api.review(id, decision); done++; } } finally {
+      setChosen([]);
+      if (done) toast(`${done} ${done === 1 ? "photo" : "photos"} ${decision === "approve" ? "approved" : "rejected"}`, "good");
+    }
+  };
   return (
     <>
-      <ListState error={error} list={list} empty="Nothing is waiting to be checked." />
-      <div className="reviewgrid">{list?.map((item) => <ReviewCard key={item.id} item={item} onDecide={(d) => act(api.review(item.id, d))} />)}</div>
+      <ListState error={error} list={list} retry={retry} empty="Nothing is waiting to be checked." />
+      {here.length > 1 && (
+        <div className="row bulk">
+          <label className="pickone"><input type="checkbox" checked={picked.length === here.length} onChange={(e) => setChosen(e.target.checked ? here : [])} />{picked.length ? `${picked.length} selected` : "Select all"}</label>
+          {picked.length > 0 && <><button className="btn" disabled={busy} onClick={() => act(decideAll("approve"))}>Approve selected</button>
+            <HoldButton disabled={busy} hint="Hold to reject every selected photo." onDone={() => act(decideAll("reject"))}>Reject selected</HoldButton></>}
+        </div>
+      )}
+      <div className="reviewgrid">{list?.map((item) => <ReviewCard key={item.id} item={item} busy={busy} chosen={picked.includes(item.id)} onChoose={() => setChosen((all) => (all.includes(item.id) ? all.filter((id) => id !== item.id) : [...all, item.id]))} onDecide={(d) => act(api.review(item.id, d))} />)}</div>
     </>
   );
 }
@@ -185,7 +207,7 @@ function Round({ spots }: { spots: Hotspot[] }) {
 }
 
 function StaffReports() {
-  const { list, error, act } = useList(api.staffReports);
+  const { list, error, retry, act } = useList(api.staffReports);
   const [view, setView] = useState("");
   const all = list ?? [];
   const chosen = VIEWS.find((v) => v.key === view) ?? VIEWS.find((v) => all.some(v.has)) ?? VIEWS[5];
@@ -193,7 +215,7 @@ function StaffReports() {
   const toClean = all.filter((s) => s.open && !s.fixed_at);
   return (
     <>
-      <ListState error={error} list={list} empty="No reports yet. When someone sends one, the most urgent will be at the top here." />
+      <ListState error={error} list={list} retry={retry} empty="No reports yet. When someone sends one, the most urgent will be at the top here." />
       {all.length > 0 && (
         <>
           <div className="tiles" role="group" aria-label="Show">
@@ -209,13 +231,28 @@ function StaffReports() {
 }
 
 function People() {
-  const { list, error, act } = useList(api.people);
+  const [words, setWords] = useState("");
+  const [q, setQ] = useState("");
+  const [pages, setPages] = useState(1);
+  useEffect(() => { const id = setTimeout(() => { setQ(words.trim()); setPages(1); }, 300); return () => clearTimeout(id); }, [words]);
+  /** Every page opened so far, so a change keeps the person's place in the list. */
+  const load = useCallback(async () => {
+    const all: User[] = [];
+    for (let n = 0; n < pages; n++) {
+      const next = await api.people(q, all.at(-1)?.username);
+      all.push(...next);
+      if (next.length < PEOPLE_PAGE) break;
+    }
+    return all;
+  }, [q, pages]);
+  const { list, error, busy, retry, act } = useList(load);
   const [code, setCode] = useState<{ id: number; code: string } | null>(null);
   const newCode = (p: User) => act(api.changePerson(p.id, { new_code: true }).then((r) => r.recovery_code && setCode({ id: p.id, code: r.recovery_code })));
   return (
     <>
       <p className="note">Staff can check photos and move reports. Admins can also change this list.</p>
-      <ListState error={error} list={list} empty="Nobody has an account yet." />
+      <label>Find a person<input type="search" value={words} maxLength={40} onChange={(e) => setWords(e.target.value)} placeholder="Name or username" /></label>
+      <ListState error={error} list={list} retry={retry} empty={q ? "Nobody by that name." : "Nobody has an account yet."} />
       <div className="tablewrap">
         <table>
           <tbody>
@@ -231,15 +268,66 @@ function People() {
           </tbody>
         </table>
       </div>
+      {list && list.length === pages * PEOPLE_PAGE && <button className="btn quiet" disabled={busy} onClick={() => setPages(pages + 1)}>Show more</button>}
     </>
   );
 }
 
-const TABS = { photos: "Photos to check", reports: "Reports", people: "People" } as const;
+const EVENTS: Record<string, string> = {
+  sign_up: "Made an account", sign_in: "Signed in", password_reset: "Set a new password", devices_signed_out: "Signed out other devices", account_deleted: "Deleted an account",
+  owner_sign_in: "Owner signed in", two_factor_on: "Turned on two factor login", two_factor_off: "Turned off two factor login",
+};
+
+/** Who did what, newest first. Each line is sealed with the one before it, so an edited line shows up. */
+function Activity() {
+  const [log, setLog] = useState<Log | null>(null);
+  const [error, setError] = useState("");
+  const [end, setEnd] = useState(false);
+  const load = useCallback((before?: number) => {
+    setError("");
+    api.log(before).then((next) => { setLog((old) => (before && old ? { ...old, entries: [...old.entries, ...next.entries] } : next)); setEnd(!next.entries.length); }).catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(() => load(), [load]);
+  return (
+    <>
+      {log && <p className={log.broken_at ? "bad" : "note"}>{log.broken_at ? `Line ${log.broken_at} was changed or removed outside the app.` : "Every line is in place. Nothing was changed afterwards."}</p>}
+      <ListState error={error} list={log?.entries ?? null} retry={() => load()} empty="Nothing has happened yet." />
+      <ul className="rows log">
+        {log?.entries.map((e) => <li key={e.id}><strong>{EVENTS[e.event] ?? e.event.replaceAll("_", " ")}</strong><span className="note">{dateTime(e.at, "en")}</span><small>{[e.who, e.target].filter(Boolean).join(", ")}</small></li>)}
+      </ul>
+      {!!log?.entries.length && !end && <button className="btn quiet" onClick={() => load(log.entries.at(-1)?.id)}>Show earlier</button>}
+    </>
+  );
+}
+
+/** How fast the server answers, counted since it last started. */
+function System() {
+  const [now, setNow] = useState<SystemNumbers | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => { setError(""); api.system().then(setNow).catch((e: Error) => setError(e.message)); }, []);
+  useEffect(load, [load]);
+  if (error) return <Problem text={error} lang="en" onRetry={load} />;
+  if (!now) return <div className="skel" aria-busy="true" />;
+  return (
+    <>
+      <p>Running for {now.up_minutes} minutes. Shared cache: {now.cache === "redis" ? "on" : "off, using this server's memory"}. {now.resting.length ? `Not answering right now: ${now.resting.join(", ")}.` : "Every outside service is answering."}</p>
+      <div className="tablewrap"><table>
+        <thead><tr><th>Address</th><th>Requests</th><th>Usual</th><th>Slowest 5%</th><th>Errors</th></tr></thead>
+        <tbody>{now.routes.map((r) => <tr key={r.name}><td>{r.name}</td><td>{r.count}</td><td>{Math.round(r.p50)} ms</td><td>{Math.round(r.p95)} ms</td><td>{r.errors}</td></tr>)}</tbody>
+      </table></div>
+      <button className="plain" onClick={load}>Refresh</button>
+    </>
+  );
+}
+
+const TABS = { photos: "Photos to check", reports: "Reports", people: "People", log: "Activity", system: "System" } as const;
+const FOR_ADMINS = ["people", "log", "system"];
+const BODIES: Record<keyof typeof TABS, () => ReactNode> = { photos: () => <Photos />, reports: () => <StaffReports />, people: () => <People />, log: () => <Activity />, system: () => <System /> };
 
 export default function Admin() {
   const [me, setMe] = useState<{ name: string; role: Role } | null | undefined>(undefined); // undefined = still asking
-  const [tab, setTab] = useState<keyof typeof TABS>("photos");
+  const [params, setParams] = useSearchParams();
+  const setTab = (next: keyof typeof TABS) => setParams(next === "photos" ? {} : { tab: next }, { replace: true });
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const load = useCallback(() => {
@@ -264,15 +352,18 @@ export default function Admin() {
         <h1>Campus staff</h1>
         <p>Staff use their normal account. An admin has to give it staff access first.</p>
         <div className="row"><Link className="btn" to="/account">Go to your account</Link></div>
-        {!native && <>
+        {error && <Problem text={error} lang="en" onRetry={load} />}
+        {!native && <details>
+        <summary>I am the owner</summary>
         <label>Owner access token
           <input type="password" autoComplete="off" required value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
-        {error && <p className="bad" role="alert">{error}</p>}
         <div className="row"><button className="btn quiet">Sign in as owner</button></div>
-        </>}
+        </details>}
       </form>
     );
   }
+  const tabs = (Object.keys(TABS) as (keyof typeof TABS)[]).filter((k) => !FOR_ADMINS.includes(k) || me.role === "admin");
+  const tab = tabs.find((k) => k === params.get("tab")) ?? "photos";
   return (
     <div className="page">
       <div className="adminhead">
@@ -283,11 +374,11 @@ export default function Admin() {
         </div>
       </div>
       <Tabs label="Staff work">
-        {(Object.keys(TABS) as (keyof typeof TABS)[]).filter((k) => k !== "people" || me.role === "admin").map((k) => (
+        {tabs.map((k) => (
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{TABS[k]}</button>
         ))}
       </Tabs>
-      <div className="staffbody">{tab === "photos" ? <Photos /> : tab === "reports" ? <StaffReports /> : <People />}</div>
+      <div className="staffbody">{BODIES[tab]()}</div>
     </div>
   );
 }

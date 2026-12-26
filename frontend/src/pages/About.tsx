@@ -1,6 +1,7 @@
 // About: real model metrics from /meta vs the baselines, data sources, limitations and disclaimers.
 import { useEffect, useState } from "react";
 import { api, type Metrics } from "../api";
+import Problem from "../components/Problem";
 
 const MODELS = [["persistence", "Persistence"], ["linear", "Linear"], ["lightgbm", "LightGBM (used)"]] as const;
 
@@ -8,9 +9,8 @@ export default function About() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    api.meta().then((m) => setMetrics(m.model_metrics)).catch((e: Error) => setError(e.message));
-  }, []);
+  const load = () => { setError(""); api.meta().then((m) => setMetrics(m.model_metrics)).catch((e: Error) => setError(e.message)); };
+  useEffect(load, []);
 
   return (
     <div className="page prose">
@@ -22,7 +22,8 @@ export default function About() {
 
       <section>
         <h2>Forecast model results (test set)</h2>
-        {error && <p className="bad">{error}</p>}
+        {error && <Problem text={error} lang="en" onRetry={load} />}
+        {!metrics && !error && <div className="skel page-tall" aria-busy="true" />}
         {metrics && (
           <>
             <p className="note">Target: {metrics.model.target_label}{metrics.model.future_weather ? " · features: past data + next-24 h weather forecast" : ""} · {metrics.rows.toLocaleString()} hourly rows · test period {metrics.test_period[0]} → {metrics.test_period[1]} · data source: {metrics.data_source}</p>

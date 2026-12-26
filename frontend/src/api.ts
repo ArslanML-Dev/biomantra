@@ -142,6 +142,12 @@ export type Stats = {
   hotspots: { reported: number; cleaned: number; open: number };
   median_hours_to_clean: number | null; active_this_week: number; points_total: number;
 };
+export type Device = { id: string; device: string; since: string | null; seen_at: string | null; here: boolean };
+export type Log = { entries: { id: number; at: string; event: string; target: string; who: string }[]; broken_at: number | null };
+export type SystemNumbers = {
+  up_minutes: number; cache: "redis" | "memory"; resting: string[];
+  routes: { name: string; count: number; p50: number; p95: number; errors: number }[];
+};
 export type Detection = { name: string; conf: number; box: number[] };
 export type ActionResult = {
   id: number; status: "approved" | "needs_review" | "rejected"; confidence: number | null;
@@ -168,21 +174,37 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-/** Fetch once; when only reading, try a second time after a dropped connection or a restarting server. */
-async function fetchTwice(url: string, init?: RequestInit): Promise<Response> {
+const PAUSES = [1000, 3000]; // ms before the second and third try
+/** Wait longer after each failed try, a little different on every device so they do not all come back at once. */
+const pause = (tries: number) => new Promise((done) => setTimeout(done, PAUSES[tries] * (0.75 + Math.random() / 2)));
+
+/** Fetch; when only reading, try again after a dropped connection or a restarting server. */
+async function fetchPatiently(url: string, init?: RequestInit): Promise<Response> {
   const once = () => fetch(url, { ...init, signal: AbortSignal.timeout(60000) });
   if (init?.method && init.method !== "GET") return once(); // sending twice could save something twice
-  const first = await once().catch((e: Error) => { if (e.name === "TimeoutError" || !navigator.onLine) throw e; return null; });
-  if (first && first.status !== 502 && first.status !== 504) return first;
-  await new Promise((done) => setTimeout(done, 1500));
-  return once();
+  for (let tries = 0; ; tries++) {
+    const last = tries === PAUSES.length;
+    const resp = await once().catch((e: Error) => { if (last || e.name === "TimeoutError" || !navigator.onLine) throw e; return null; });
+    if (resp && (last || ![502, 503, 504].includes(resp.status))) return resp;
+    await pause(tries);
+  }
 }
 
-/** Fetch JSON from the API; throw an ApiError with the server's message on failure. */
-async function request<T>(path: string, init?: RequestInit, base = apiUrl()): Promise<T> {
+const flying = new Map<string, Promise<unknown>>();
+/** Fetch JSON from the API. Two parts of a page that read the same thing at the same time share one request. */
+function request<T>(path: string, init?: RequestInit, base = apiUrl()): Promise<T> {
+  if ((init?.method && init.method !== "GET") || path === "/challenge") return ask<T>(path, init, base); // each puzzle works once
+  const key = base + path;
+  const job = (flying.get(key) as Promise<T> | undefined) ?? ask<T>(path, init, base).finally(() => flying.delete(key));
+  flying.set(key, job);
+  return job;
+}
+
+/** One request; throws an ApiError with the server's message on failure. */
+async function ask<T>(path: string, init: RequestInit | undefined, base: string): Promise<T> {
   let resp: Response;
   try {
-    resp = await fetchTwice(base + path, init);
+    resp = await fetchPatiently(base + path, init);
   } catch {
     throw new Error("We can't reach the server. It sleeps when nobody is using it, so please try again in a minute.");
   }
@@ -198,7 +220,7 @@ const native = Capacitor.isNativePlatform();
 function signed<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!native) return request<T>(path, init, "/api");
   const token = localStorage.getItem(TOKEN_KEY);
-  return request<T>(path, token ? { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } } : init);
+  return request<T>(path, token ? { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}`, "X-App-Renew": "1" } } : init);
 }
 
 /** Send JSON as the signed-in person. */
@@ -276,6 +298,9 @@ async function fetchForecast(lang: Lang): Promise<Forecast> {
 /** The website can go live a few minutes before the server does; until then the new fields are missing. */
 const withCounts = (h: Hotspot): Hotspot => ({ ...h, seen: h.seen ?? 0, dirty_again: h.dirty_again ?? 0, drive: h.drive ?? null });
 
+export const ACTIONS_PAGE = 12;
+export const PEOPLE_PAGE = 50;
+
 export const api = {
   forecast,
   meta,
@@ -289,7 +314,10 @@ export const api = {
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
   hotspots: () => request<Hotspot[]>("/hotspots").then((all) => all.map(withCounts)),
   submitAction,
-  me: () => signed<{ user: User | null }>("/me"),
+  /** The phone app gets a new token once a day and has to keep it. */
+  me: () => signed<{ user: User | null; token?: string }>("/me").then((r) => { if (native && r.token) localStorage.setItem(TOKEN_KEY, r.token); return r; }),
+  devices: () => signed<Device[]>("/me/sessions"),
+  endDevices: (id?: string) => send("/me/sessions/end", { id }),
   register: async (form: SignUpForm) => enter("register", { ...form, ...await botCheck() }),
   login: (username: string, password: string, second_code?: string) => enter("login", { username, password, second_code }),
   recover: (username: string, code: string, password: string, second_code?: string) => enter("recover", { username, code, password, second_code }),
@@ -304,7 +332,8 @@ export const api = {
   mark: (id: number, kind: MarkKind, on: boolean) => send<{ seen: number; dirty: number; mine: MarkKind[] }>(`/reports/${id}/mark`, { kind, on }),
   joinDrive: (id: number, on: boolean) => send<{ going: number; joined: boolean }>(`/drives/${id}/join`, { on }),
   planDrive: (id: number, plan: { starts_at?: string; note?: string }) => send(`/admin/reports/${id}/drive`, plan),
-  myActions: () => signed<MyAction[]>("/me/actions"),
+  /** Newest first, a page at a time; before = the last id already shown. */
+  myActions: (before?: number) => signed<MyAction[]>(`/me/actions?limit=${ACTIONS_PAGE}${before ? `&before=${before}` : ""}`),
   stats: () => request<Stats>("/stats"),
   explainEnv: (lang: Lang, facts: EnvFacts) => request<EnvExplain>("/ai/explain-env", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
@@ -318,7 +347,9 @@ export const api = {
   review: (id: number, decision: "approve" | "reject") => send(`/admin/review/${id}`, { decision }),
   staffReports: () => signed<Hotspot[]>("/admin/reports").then((all) => all.map(withCounts)),
   moveReport: (id: number, change: ReportStep) => send(`/admin/reports/${id}`, change),
-  people: () => signed<User[]>("/admin/people"),
+  people: (q: string, after = "") => signed<User[]>(`/admin/people?${new URLSearchParams({ q, after, limit: String(PEOPLE_PAGE) })}`),
+  log: (before?: number) => signed<Log>(`/admin/log${before ? `?before=${before}` : ""}`),
+  system: () => signed<SystemNumbers>("/admin/system"),
   changePerson: (id: number, change: { role?: Role; new_code?: boolean; two_factor_off?: boolean }) =>
     send<{ recovery_code: string | null }>(`/admin/people/${id}`, change),
 };
@@ -329,17 +360,25 @@ async function botCheck(): Promise<{ pow_challenge?: string; pow_nonce?: string 
   return puzzle.required ? { pow_challenge: puzzle.challenge, pow_nonce: await solvePow(puzzle.challenge, puzzle.bits) } : {};
 }
 
-/** Pass the bot check, then upload the photo. */
+/** Pass the bot check, then upload the photo. The form's send_key makes it safe to try again when the answer is lost. */
 async function submitAction(form: FormData): Promise<ActionResult> {
-  Object.entries(await botCheck()).forEach(([key, value]) => form.set(key, value));
-  return signed<ActionResult>("/actions", { method: "POST", body: form });
+  for (let tries = 0; ; tries++) {
+    Object.entries(await botCheck()).forEach(([key, value]) => form.set(key, value));
+    try {
+      return await signed<ActionResult>("/actions", { method: "POST", body: form });
+    } catch (e) {
+      const lost = !(e instanceof ApiError) || [502, 504].includes(e.status);
+      if (!lost || tries === PAUSES.length || !navigator.onLine) throw e;
+      await pause(tries);
+    }
+  }
 }
 
 /** Public open-data download links (GeoJSON / CSV of hotspots). */
 export const openDataUrl = (file: "hotspots.geojson" | "hotspots.csv") => `${apiUrl()}/open-data/${file}`;
 
-/** Full URL for a backend upload path like /uploads/x.jpg. */
-export const uploadUrl = (path: string) => apiUrl() + path;
+/** Full URL for a photo path from the server; small gives the copy for lists. */
+export const uploadUrl = (path: string, small = false) => apiUrl() + path + (small ? `${path.includes("?") ? "&" : "?"}small=1` : "");
 
 /** The forecast numbers the AI features are grounded on. */
 export const factsOf = (f: Forecast): Facts => ({ pm25_now: f.pm25_now, pm25_tomorrow: f.pm25_tomorrow, reason: f.reason });

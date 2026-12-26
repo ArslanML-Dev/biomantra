@@ -30,6 +30,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   const [departments, setDepartments] = useState<Meta["institutions"]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [second, setSecond] = useState(false); // a new account is made in two short steps
   const [asksCode, setAsksCode] = useState(false); // the password was right and two factor login is on
   const [entered, setEntered] = useState<SignedIn | null>(null);
   const hi = lang === "hi";
@@ -41,6 +42,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!fields.check(e.currentTarget)) return;
+    if (mode === "join" && !second) { setSecond(true); return; }
     const field = new FormData(e.currentTarget);
     const text = (name: string) => String(field.get(name) ?? "");
     const username = text("username").trim();
@@ -61,8 +63,9 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
 
   if (entered?.recovery_code) return <RecoveryCode code={entered.recovery_code} lang={lang} onSaved={() => onDone(entered.user)} />;
 
-  const button = { join: hi ? "खाता बनाएँ" : "Create account", in: hi ? "साइन इन करें" : "Sign in", recover: hi ? "नया पासवर्ड रखें" : "Set new password" }[mode];
-  const pick = (next: Mode) => { setMode(next); setError(""); setAsksCode(false); fields.clear(); };
+  const first = mode === "join" && !second;
+  const button = first ? (hi ? "आगे" : "Next") : { join: hi ? "खाता बनाएँ" : "Create account", in: hi ? "साइन इन करें" : "Sign in", recover: hi ? "नया पासवर्ड रखें" : "Set new password" }[mode];
+  const pick = (next: Mode) => { setMode(next); setError(""); setAsksCode(false); setSecond(false); fields.clear(); };
   return (
     <form noValidate onInput={fields.onInput} onSubmit={(e) => void submit(e)}>
       {title ? <h2>{title}</h2> : <h1>{hi ? "आपका खाता" : "Your account"}</h1>}
@@ -73,10 +76,17 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
           <button type="button" aria-pressed={mode === "in"} onClick={() => pick("in")}>{hi ? "मेरा खाता है" : "I have an account"}</button>
         </Tabs>
       )}
+      {mode === "join" && <p className="note" aria-live="polite">{hi ? `${second ? 2 : 1} / 2: ${second ? "साइन इन की जानकारी" : "आपके बारे में"}` : `Step ${second ? 2 : 1} of 2: ${second ? "how you sign in" : "about you"}`}</p>}
       {mode === "join" && (
-        <label>{hi ? "नाम (अंक सूची में सबको दिखेगा)" : "Name (everyone sees it on the points page)"}
+        <div hidden={second}><label>{hi ? "नाम (अंक सूची में सबको दिखेगा)" : "Name (everyone sees it on the points page)"}
           <input name="name" required minLength={2} maxLength={40} autoComplete="nickname" {...fields.mark("name")} />{fields.note("name")}</label>
+        <label>{hi ? "विभाग" : "Department"}
+          <select name="department" required {...fields.mark("department")} defaultValue="">
+            <option value="" disabled>{hi ? "चुनें" : "Choose one"}</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>{fields.note("department")}</label></div>
       )}
+      <div hidden={first}>
       <label>{hi ? "यूज़रनेम (अंग्रेज़ी अक्षर या अंक)" : "Username (letters and numbers)"}
         <input name="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_.]*" autoComplete="username" autoCapitalize="none" spellCheck={false} {...fields.mark("username")} />{fields.note("username")}</label>
       {mode === "recover" && (
@@ -85,20 +95,15 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
       )}
       <label>{mode === "recover" ? (hi ? "नया पासवर्ड (8 या ज़्यादा अक्षर)" : "New password (8 or more characters)") : mode === "join" ? (hi ? "पासवर्ड (8 या ज़्यादा अक्षर)" : "Password (8 or more characters)") : (hi ? "पासवर्ड" : "Password")}
         <input key={mode} name="password" type="password" required minLength={8} maxLength={128} autoComplete={mode === "in" ? "current-password" : "new-password"} {...fields.mark("password")} />{fields.note("password")}</label>
+      </div>
       {asksCode && (
         <label>{hi ? "ऐप में दिख रहा 6 अंकों का कोड, या एक बैकअप कोड" : "6-digit code from your authenticator app, or a backup code"}
           <input name="second" required autoFocus minLength={6} maxLength={20} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} {...fields.mark("second")} />{fields.note("second")}</label>
       )}
-      {mode === "join" && (
-        <label>{hi ? "विभाग" : "Department"}
-          <select name="department" required {...fields.mark("department")} defaultValue="">
-            <option value="" disabled>{hi ? "चुनें" : "Choose one"}</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>{fields.note("department")}</label>
-      )}
       {error && <p className="bad" role="alert">{error}</p>}
       <div className="row">
         <button className="btn" disabled={busy}>{busy ? (hi ? "रुकें…" : "One moment…") : button}</button>
+        {second && <button type="button" className="plain" onClick={() => { setSecond(false); setError(""); }}>{hi ? "वापस" : "Back"}</button>}
         {mode === "in" && <button type="button" className="plain" onClick={() => pick("recover")}>{hi ? "पासवर्ड भूल गए?" : "Forgot your password?"}</button>}
         {mode === "recover" && <button type="button" className="plain" onClick={() => pick("in")}>{hi ? "वापस" : "Back"}</button>}
       </div>

@@ -17,7 +17,7 @@ function problem(f: Field, hi: boolean): string {
 export function useFieldErrors(lang: Lang) {
   const hi = lang === "hi";
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const fields = (form: HTMLFormElement) => [...form.elements].filter((f): f is Field => /^(INPUT|SELECT)$/.test(f.tagName) && !!(f as Field).name);
+  const fields = (form: HTMLFormElement) => [...form.elements].filter((f): f is Field => /^(INPUT|SELECT)$/.test(f.tagName) && !!(f as Field).name && !f.closest("[hidden]")); // a later step is checked when it is shown
   /** True when everything is fine; otherwise shows every problem and goes to the first. */
   const check = (form: HTMLFormElement): boolean => {
     const found = Object.fromEntries(fields(form).map((f) => [f.name, problem(f, hi)]).filter(([, text]) => text));

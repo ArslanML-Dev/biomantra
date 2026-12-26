@@ -6,7 +6,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
-import { api, uploadUrl, type ActionResult, type Hotspot, type Lang, type User } from "../api";
+import { api, ApiError, uploadUrl, type ActionResult, type Hotspot, type Lang, type User } from "../api";
+import { clearDraft, loadDraft, saveDraft } from "../draft";
+import { count } from "../track";
+import { useToast } from "../components/Toast";
 import AccountForm from "../components/AccountForm";
 import MyActions from "../components/MyActions";
 import { placeName } from "../components/ReportSteps";
@@ -125,7 +128,7 @@ function AlreadyReported({ lang }: { lang: Lang }) {
           const spot = fresh(old), sent = mine.sent.includes(spot.id), seen = mine.marks[spot.id]?.includes("seen");
           return (
             <li key={spot.id}>
-              {spot.photo_url && <img src={uploadUrl(spot.photo_url)} alt="" />}
+              {spot.photo_url && <img src={uploadUrl(spot.photo_url, true)} alt="" width={96} height={96} />}
               <div><h3>{placeName(spot, lang)}</h3><p className="note">{hi ? `${distance(far, true)} दूर` : `${distance(far)} from you`}</p>
                 <div className="row tight">
                   {sent ? <span>{hi ? "यह आपने ही भेजी थी" : "You already sent this one"}</span>
@@ -155,7 +158,9 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
   const [camera, setCamera] = useState<Stage | null>(null);
   const [busy, setBusy] = useState<Step | "">("");
   const [error, setError] = useState("");
+  const [unsent, setUnsent] = useState<{ photo: Blob; key: string } | null>(null); // a photo that did not go through
   const [result, setResult] = useState<ActionResult | null>(null);
+  const toast = useToast();
   const [preview, setPreview] = useState("");
   const hi = lang === "hi";
 
@@ -168,12 +173,34 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
     }).catch((e: Error) => setError(e.message));
   }, [reportId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reset = () => { setParams({}, { replace: true }); setSpot(null); setPlace(""); setType(null); setBefore(null); setCamera(null); setResult(null); setError(""); setPreview(""); };
+  // An unfinished report comes back when the page is opened again.
+  const [restored, setRestored] = useState(!!type);
+  useEffect(() => {
+    if (restored) return;
+    let live = true;
+    void loadDraft().then((d) => {
+      if (!live) return;
+      setRestored(true);
+      const known = ACTIONS.find((a) => a.type === d?.type);
+      if (!d || !known) return;
+      setType(known.type); setPlace(d.place); setBefore(d.before);
+      toast(hi ? "आपकी अधूरी रिपोर्ट वापस आ गई" : "Your unfinished report is back", "info", { label: hi ? "हटाएँ" : "Clear", run: reset });
+    });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!restored || reportId || !type || result || (!place && !before)) return;
+    const id = setTimeout(() => void saveDraft({ type, place, before }), 400);
+    return () => clearTimeout(id);
+  }, [restored, reportId, type, place, before, result]);
+
+  const reset = () => { void clearDraft(); setUnsent(null); setParams({}, { replace: true }); setSpot(null); setPlace(""); setType(null); setBefore(null); setCamera(null); setResult(null); setError(""); setPreview(""); };
 
   /** Read GPS, then POST the photo (and the before photo for a cleanup) to /actions. */
-  const submit = async (photo: Blob) => {
+  const submit = async (photo: Blob, key: string = crypto.randomUUID()) => {
     if (!type) return;
     setError("");
+    setUnsent(null);
     setPreview(URL.createObjectURL(photo));
     try {
       setBusy("locate");
@@ -183,16 +210,21 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
       form.append("lat", String(pos.coords.latitude));
       form.append("lon", String(pos.coords.longitude));
       form.append("client_time", new Date().toISOString());
+      form.append("send_key", key); // the same photo sent again counts once
       form.append("photo", photo, "photo.jpg");
       if (type === "cleanup" && before) form.append("before_photo", before, "before.jpg");
       if (type === "cleanup" && spot) form.append("report_id", String(spot.id));
       if (type === "dumping_report" && place.trim()) form.append("place", place.trim());
       setBusy("upload");
       const verifying = setTimeout(() => setBusy("verify"), 900); // upload of a ~1 MB photo, then the server checks
-      setResult(await api.submitAction(form).finally(() => clearTimeout(verifying)));
+      const answer = await api.submitAction(form).finally(() => clearTimeout(verifying));
+      setResult(answer);
+      void clearDraft();
+      count("photo_sent", { type, status: answer.status });
       window.scrollTo(0, 0);
     } catch (e) {
       const msg = (e as Error).message || "";
+      if (!(e instanceof ApiError) || e.status === 429 || e.status >= 500) setUnsent({ photo, key }); // nothing wrong with the photo itself
       setError(/denied|permission/i.test(msg)
         ? (hi ? "कृपया स्थान की अनुमति दें और फिर से कोशिश करें।" : "Please allow location access, then try again.")
         : msg);
@@ -245,7 +277,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
             {ACTIONS.map((a) => (
               <li key={a.type}>
                 <button role="radio" aria-checked={type === a.type} disabled={!!busy}
-                  onClick={() => { setType(a.type); setBefore(null); setCamera(null); setError(""); }}>
+                  onClick={() => { setType(a.type); setBefore(null); setCamera(null); setError(""); setUnsent(null); }}>
                   <strong>{hi ? a.hi : a.en}</strong><span>{POINTS[a.type]} {hi ? "अंक" : "points"}</span>
                   <small>{a.how[hi ? 1 : 0]}</small>
                 </button>
@@ -263,7 +295,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
           {before && !busy && <p className="good">{hi ? "पहले की फ़ोटो ली गई। अब सफ़ाई के बाद की लें।" : "The first photo is saved. Now take one after cleaning."}</p>}
           {!busy && type && !user && <div className="joinbox"><AccountForm lang={lang} title={hi ? "किसके नाम से भेजें?" : "Who is sending it?"} onDone={onUser} /></div>}
           {!busy && (user || !type) && (
-            <button className="btn wide" disabled={!type || (!!reportId && !spot)} onClick={() => open(nextStage)}><CameraIcon />
+            <button className={unsent ? "btn wide quiet" : "btn wide"} disabled={!type || (!!reportId && !spot)} onClick={() => open(nextStage)}><CameraIcon />
               {!type ? (hi ? "ऊपर से एक चुनें" : "Choose one above")
                 : type !== "cleanup" || spot ? (hi ? "फ़ोटो लें और भेजें" : "Take the photo and send")
                   : nextStage === "before" ? (hi ? "पहले की फ़ोटो लें" : "Take the photo before cleaning")
@@ -273,6 +305,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
           {busy && <div className="btn wide loadbar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={DONE[busy]} aria-label={hi ? "भेजा जा रहा है" : "Sending"} style={{ ["--done-at" as string]: DONE[busy] / 100 }}><i /><span>{STEPS.find((s) => s.key === busy)?.[hi ? "hi" : "en"]}</span></div>}
           {busy && <Progress step={busy} hi={hi} />}
           {error && <p className="bad" role="alert">{error}</p>}
+          {unsent && !busy && <div className="row"><button className="btn" onClick={() => void submit(unsent.photo, unsent.key)}>{hi ? "यही फ़ोटो फिर भेजें" : "Send the same photo again"}</button></div>}
         </div>
         <aside>
           {spot?.photo_url && !busy && <figure className="before"><img className="photo" src={uploadUrl(spot.photo_url)} alt={hi ? "रिपोर्ट की फ़ोटो" : "Photo sent with the report"} /><figcaption>{hi ? "रिपोर्ट के समय" : "When it was reported"}</figcaption></figure>}

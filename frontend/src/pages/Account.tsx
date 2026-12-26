@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, type Lang, type User } from "../api";
 import AccountForm from "../components/AccountForm";
+import Devices from "../components/Devices";
 import HoldButton from "../components/HoldButton";
 import { useFieldErrors } from "../components/useFieldErrors";
 import MyActions from "../components/MyActions";
@@ -61,9 +62,10 @@ export default function Account({ lang, user, onUser }: { lang: Lang; user: User
         </div>
         <aside>
           <h2>{hi ? "आपकी जानकारी" : "What we keep"}</h2>
-          <p>{hi ? "नाम, यूज़रनेम, विभाग, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी, और कुछ नहीं। कोई विज्ञापन या ट्रैकिंग नहीं।"
-            : "Your name, username and department, and the time and place of each photo. One cookie keeps you signed in. No ads and no tracking."}</p>
+          <p>{hi ? "नाम, यूज़रनेम, विभाग, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी। पेज कितनी बार खुले और कितनी फ़ोटो भेजी गईं, यह बिना नाम और जगह के गिनते हैं। कोई विज्ञापन नहीं।"
+            : "Your name, username and department, and the time and place of each photo. One cookie keeps you signed in. We count page visits and photos sent, without your name or location. No ads."}</p>
           <TwoFactor lang={lang} />
+          <Devices lang={lang} />
           <DeleteForm lang={lang} onDeleted={() => onUser(null)} />
         </aside>
       </div>
