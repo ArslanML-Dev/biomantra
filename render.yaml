@@ -3,6 +3,13 @@
 # Free tier: sleeps after ~15 min without requests (first request then takes ~1 min); the disk resets on restart,
 # so reports and photos are kept in Postgres (DATABASE_URL, a free Supabase project).
 services:
+  # Free Redis-compatible cache (25 MB, one per workspace), reachable only from this workspace's servers.
+  - type: keyvalue
+    name: biomantra-cache
+    plan: free
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
   - type: web
     name: biomantra-api
     runtime: docker
@@ -19,6 +26,15 @@ services:
         value: "25"
       - key: ADMIN_TOKEN
         generateValue: true
+      # Encrypts two factor keys and signs photo links and the audit log. Keep it: a new value turns those keys off.
+      - key: DATA_KEY
+        generateValue: true
+      # Shared cache and rate limits. The app also works without it.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: biomantra-cache
+          property: connectionString
       # Postgres connection string (Supabase session pooler). Without it, reports are lost on every restart.
       - key: DATABASE_URL
         sync: false

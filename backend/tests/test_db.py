@@ -18,7 +18,7 @@ def test_report_and_photo_survive_restart(client: TestClient) -> None:  # noqa: 
     with TestClient(main.app, cookies=client.cookies) as restarted:  # still signed in
         assert restarted.get("/me/actions").json() == before
         photo = restarted.get(before[0]["photo_url"])
-        assert photo.status_code == 200 and "immutable" in photo.headers["cache-control"]
+        assert photo.status_code == 200 and "private" in photo.headers["cache-control"]
         assert max(Image.open(io.BytesIO(photo.content)).size) <= main.MAX_STORED_SIDE
         assert len(restarted.get("/meta").json()["institutions"]) == 5  # seeded once, not twice
 

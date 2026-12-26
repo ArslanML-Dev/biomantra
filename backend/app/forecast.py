@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 import requests
 
+from app import outbound, store
+
 LAGS = [1, 2, 3, 6, 12, 24, 48]
 HORIZON_H = 24
 WINTER_MONTHS = [11, 12, 1, 2]
@@ -233,10 +235,10 @@ def hourly_frame(hourly: dict, fields: dict) -> pd.DataFrame:
 
 def fetch_hourly(url: str, lat: float, lon: float, fields: dict) -> pd.DataFrame:
     """Fetch the last 3 days + next 2 days of hourly data from an Open-Meteo API (UTC index)."""
-    resp = requests.get(url, params={
+    resp = outbound.call("get", url, 20, params={
         "latitude": lat, "longitude": lon, "hourly": ",".join(fields),
         "past_days": 3, "forecast_days": 2, "timezone": "GMT",
-    }, timeout=30)
+    })
     resp.raise_for_status()
     return hourly_frame(resp.json()["hourly"], fields)
 
@@ -244,11 +246,14 @@ def fetch_hourly(url: str, lat: float, lon: float, fields: dict) -> pd.DataFrame
 def fetch_air(lat: float, lon: float) -> pd.DataFrame:
     """Hourly PM2.5 from Open-Meteo, cached 30 min per location (keeps the server far below rate limits)."""
     key = (round(lat, 2), round(lon, 2))
-    cached = _air_cache.get(key)
-    if cached is None or time.time() - cached[0] > CACHE_SECONDS:
-        cached = (time.time(), fetch_hourly(AIR_URL, lat, lon, {"pm2_5": "pm25"}))
-        _air_cache[key] = cached
-    return cached[1]
+
+    def load() -> pd.DataFrame:
+        cached = _air_cache.get(key)
+        if cached is None or time.time() - cached[0] > CACHE_SECONDS:
+            cached = (time.time(), fetch_hourly(AIR_URL, lat, lon, {"pm2_5": "pm25"}))
+            _air_cache[key] = cached
+        return cached[1]
+    return store.once(f"air:{key}", load)
 
 
 def fetch_server_weather(lat: float, lon: float) -> pd.DataFrame:
@@ -338,13 +343,18 @@ def location_key(lat: float, lon: float) -> tuple[float, float]:
 
 
 def server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
+    """(generated_at, core, stale) for GET /forecast; a crowd asking at once waits for one calculation."""
+    return store.once(f"forecast:{location_key(lat, lon)}", lambda: _server_forecast(lat, lon))
+
+
+def _server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
     """(generated_at, core, stale) for GET /forecast, from weather the server fetched itself.
 
     Fresh for 30 min. If a new fetch fails (e.g. Open-Meteo 429 on free hosting), the cached server-made
     forecast is shown as stale for up to 6 h; with nothing that recent, ForecastUnavailable is raised.
     """
     key = location_key(lat, lon)
-    cached = _cache.get(key)
+    cached = _cache.get(key) or store.get(f"forecast:{key}")  # the shared copy is still there after a restart
     if cached is not None and time.time() - cached[0] <= CACHE_SECONDS:
         return cached[0], cached[1], False
     try:
@@ -357,6 +367,7 @@ def server_forecast(lat: float, lon: float) -> tuple[float, dict, bool]:
                 "Please try again in a few minutes.") from err
         return cached[0], cached[1], True
     _cache[key] = fresh
+    store.put(f"forecast:{key}", fresh, STALE_MAX_SECONDS)
     return fresh[0], fresh[1], False
 
 

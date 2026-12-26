@@ -6,30 +6,46 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
-from app import scoring, security, twofactor
+from app import audit, scoring, security, twofactor
 from app.db import get_conn
 
 router = APIRouter()
 SESSION_COOKIE = "biomantra_session"
 SESSION_DAYS = 30
+RENEW_AFTER = timedelta(days=1)  # a token is swapped for a new one once a day
+OLD_TOKEN_LIVES = timedelta(hours=1)  # so a lost answer or a second tab does not sign anyone out
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.]{2,23}$")
 COMMON_PASSWORDS = {"password", "password1", "12345678", "123456789", "1234567890", "qwertyuiop", "biomantra", "11111111"}
 MAX_FAILURES_PER_NAME = 8
 SIGNUPS_PER_IP_HOUR = 60  # a whole campus can share one address
 
 
+# 19 MiB, 2 rounds, 1 lane: the OWASP setting that fits a small server.
+HASHER = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
+
+
 def hash_secret(value: str) -> str:
-    """Salted scrypt hash of a password or recovery code, stored as salt$hash."""
-    salt = secrets.token_bytes(16)
-    return f"{salt.hex()}${hashlib.scrypt(value.encode(), salt=salt, n=2**14, r=8, p=1).hex()}"
+    """Salted Argon2id hash of a password or recovery code."""
+    return HASHER.hash(value)
+
+
+NO_ACCOUNT_HASH = HASHER.hash(secrets.token_hex(16))
 
 
 def secret_matches(value: str, stored: str | None) -> bool:
     """True if the value has this hash. Without a hash it does the same work, so timing tells nothing."""
-    salt, _, expected = (stored or f"{'00' * 16}$").partition("$")
+    stored = stored or NO_ACCOUNT_HASH
+    if stored.startswith("$argon2"):
+        try:
+            return HASHER.verify(stored, value)
+        except (VerificationError, InvalidHashError):
+            return False
+    salt, _, expected = stored.partition("$")  # scrypt, from before Argon2id; replaced at the next sign-in
     actual = hashlib.scrypt(value.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()
     return secrets.compare_digest(actual, expected)
 
@@ -103,14 +119,25 @@ def public_user(row: Any) -> dict:
     return {**dict(row), "two_factor": bool(row["two_factor"])}
 
 
-def start_session(conn: Any, response: Response, user_id: int, client: str) -> dict:
+def device_name(request: Request) -> str:
+    """A short name for the device list, such as "Chrome on Android". The full browser string is not kept."""
+    text = request.headers.get("user-agent", "")
+    system = next((name for sign, name in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"),
+                                           ("Mac OS", "Mac"), ("Linux", "Linux")) if sign in text), "")
+    browser = next((name for sign, name in (("; wv)", "Bio Mantra app"), ("Edg", "Edge"), ("OPR", "Opera"), ("Firefox", "Firefox"),
+                                            ("Chrome", "Chrome"), ("Safari", "Safari")) if sign in text), "")
+    return f"{browser} on {system}" if browser and system else browser or system or "Unknown device"
+
+
+def start_session(conn: Any, request: Request, response: Response, user_id: int, client: str) -> dict:
     """Sign the person in: a cookie page scripts cannot read, or a token for the phone app."""
     now = datetime.now(timezone.utc)
     conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now.isoformat(timespec="seconds"),))
     token = secrets.token_urlsafe(32)
     expires = (now + timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds")
-    conn.execute("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-                 (token_hash(token), user_id, expires))
+    stamp = now.isoformat(timespec="seconds")
+    conn.execute("INSERT INTO sessions (token_hash, user_id, expires_at, device, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?)",
+                 (token_hash(token), user_id, expires, device_name(request), stamp, stamp))
     user = load_user(conn, user_id)
     if client == "app":
         return {"user": user, "token": token}
@@ -130,9 +157,12 @@ def current_user(request: Request) -> dict:
     token = request_token(request)
     if token:
         with get_conn() as conn:
-            row = conn.execute("SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
-                               (token_hash(token), scoring.now_iso())).fetchone()
+            now = scoring.now_iso()
+            row = conn.execute("SELECT user_id, seen_at FROM sessions WHERE token_hash = ? AND expires_at > ?",
+                               (token_hash(token), now)).fetchone()
             if row:
+                if (row["seen_at"] or "")[:13] != now[:13]:  # once an hour is enough for the device list
+                    conn.execute("UPDATE sessions SET seen_at = ? WHERE token_hash = ?", (now, token_hash(token)))
                 return load_user(conn, row["user_id"])
     raise HTTPException(401, "Please sign in. On the phone app, install the newest version first.")
 
@@ -152,7 +182,7 @@ def confirm_password(user: dict, password: str, request: Request) -> None:
         stored = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()["password_hash"]
     if not secret_matches(password, stored):
         security.record_failed_login(user["username"])
-        raise HTTPException(401, "The password is wrong.")
+        raise HTTPException(401, security.SIGN_IN_FAILED)
 
 
 @router.post("/auth/register")
@@ -178,7 +208,8 @@ def register(body: SignUp, request: Request, response: Response) -> dict:
                            (name, body.institution_id, body.username, password, code_hash, scoring.now_iso())).fetchone()
         if row is None:
             raise HTTPException(409, "That username is taken. Please choose another.")
-        return {**start_session(conn, response, row["id"], body.client), "recovery_code": code}
+        audit.add(conn, row["id"], "sign_up", device_name(request))
+        return {**start_session(conn, request, response, row["id"], body.client), "recovery_code": code}
 
 
 @router.post("/auth/login")
@@ -189,10 +220,15 @@ def login(body: Credentials, request: Request, response: Response) -> dict:
         row = conn.execute("SELECT id, password_hash FROM users WHERE username = ?", (body.username,)).fetchone()
     if not secret_matches(body.password, row and row["password_hash"]):
         security.record_failed_login(body.username)
-        raise HTTPException(401, "The username or password is wrong.")
+        raise HTTPException(401, security.SIGN_IN_FAILED)
+    better = None if row["password_hash"].startswith("$argon2") and not HASHER.check_needs_rehash(row["password_hash"]) \
+        else hash_secret(body.password)
     with get_conn() as conn:
         twofactor.check_second_step(conn, row["id"], body.username, body.second_code)
-        return start_session(conn, response, row["id"], body.client)
+        if better:  # an account from before Argon2id
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?", (better, row["id"], row["password_hash"]))
+        audit.add(conn, row["id"], "sign_in", device_name(request))
+        return start_session(conn, request, response, row["id"], body.client)
 
 
 @router.post("/auth/recover")
@@ -203,7 +239,7 @@ def recover(body: Recovery, request: Request, response: Response) -> dict:
         row = conn.execute("SELECT id, recovery_hash FROM users WHERE username = ?", (body.username,)).fetchone()
     if not secret_matches(clean_code(body.code), row and row["recovery_hash"]):
         security.record_failed_login(body.username)
-        raise HTTPException(401, "The username or recovery code is wrong.")
+        raise HTTPException(401, security.SIGN_IN_FAILED)
     password = hash_secret(check_password(body.password, body.username))
     code = new_recovery_code()
     code_hash = hash_secret(clean_code(code))
@@ -212,9 +248,10 @@ def recover(body: Recovery, request: Request, response: Response) -> dict:
         used = conn.execute("UPDATE users SET password_hash = ?, recovery_hash = ? WHERE id = ? AND recovery_hash = ?",
                             (password, code_hash, row["id"], row["recovery_hash"])).rowcount
         if not used:  # the same code was used a moment ago
-            raise HTTPException(401, "The username or recovery code is wrong.")
+            raise HTTPException(401, security.SIGN_IN_FAILED)
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
-        return {**start_session(conn, response, row["id"], body.client), "recovery_code": code}
+        audit.add(conn, row["id"], "password_reset", device_name(request))
+        return {**start_session(conn, request, response, row["id"], body.client), "recovery_code": code}
 
 
 def end_session(response: Response) -> dict:
@@ -239,12 +276,61 @@ class DeleteAccount(BaseModel):
 
 
 @router.get("/me")
-def me(request: Request) -> dict:
-    """The signed-in person, or {"user": null} so the website can ask without an error."""
+def me(request: Request, response: Response) -> dict:
+    """The signed-in person, or {"user": null} so the website can ask without an error. Renews the session once a day."""
     try:
-        return {"user": current_user(request)}
+        user = current_user(request)
     except HTTPException:
         return {"user": None}
+    return renew_session(request, response) or {"user": user}
+
+
+def renew_session(request: Request, response: Response) -> dict | None:
+    """Swap a token older than a day for a new one, so a copied token soon stops working. None if it is still new."""
+    in_app = request.cookies.get(SESSION_COOKIE) != request_token(request)
+    if in_app and request.headers.get("x-app-renew") != "1":
+        return None  # app versions before December 2026 would not save the new token
+    now = datetime.now(timezone.utc)
+    old = token_hash(request_token(request) or "")
+    with get_conn() as conn:
+        row = conn.execute("SELECT user_id, created_at FROM sessions WHERE token_hash = ?", (old,)).fetchone()
+        if row is None or (row["created_at"] or "") > (now - RENEW_AFTER).isoformat(timespec="seconds"):
+            return None
+        conn.execute("UPDATE sessions SET replaced = 1, expires_at = ? WHERE token_hash = ? AND replaced = 0",
+                     ((now + OLD_TOKEN_LIVES).isoformat(timespec="seconds"), old))
+        return start_session(conn, request, response, row["user_id"], "app" if in_app else "web")
+
+
+DEVICE_ID = 16  # the first characters of a token's hash name a device; they cannot be turned back into the token
+
+
+@router.get("/me/sessions")
+def my_devices(request: Request, user: dict = Depends(current_user)) -> list[dict]:
+    """Every device where this account is signed in, the newest use first."""
+    here = token_hash(request_token(request) or "")
+    with get_conn() as conn:
+        rows = conn.execute("""SELECT token_hash, device, created_at, seen_at FROM sessions
+                               WHERE user_id = ? AND expires_at > ? AND (replaced = 0 OR token_hash = ?)
+                               ORDER BY COALESCE(seen_at, '') DESC""", (user["id"], scoring.now_iso(), here)).fetchall()
+    return [{"id": r["token_hash"][:DEVICE_ID], "device": r["device"] or "Unknown device", "since": r["created_at"],
+             "seen_at": r["seen_at"], "here": r["token_hash"] == here} for r in rows]
+
+
+class EndDevice(BaseModel):
+    """Body of POST /me/sessions/end: one device, or every device except this one."""
+
+    id: str | None = Field(None, pattern=r"^[0-9a-f]{16}$")
+
+
+@router.post("/me/sessions/end")
+def end_devices(body: EndDevice, request: Request, user: dict = Depends(current_user)) -> dict:
+    """Sign out another device at once, or all of them."""
+    here = token_hash(request_token(request) or "")
+    with get_conn() as conn:
+        conn.execute("""DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?
+                        AND (replaced = 1 OR token_hash LIKE ?)""", (user["id"], here, f"{body.id or ''}%"))
+        audit.add(conn, user["id"], "devices_signed_out", body.id or "all others")
+    return {"ok": True}
 
 
 @router.post("/me/delete")
@@ -254,6 +340,7 @@ def delete_me(body: DeleteAccount, request: Request, response: Response) -> dict
     confirm_password(user, body.password, request)
     with get_conn() as conn:
         twofactor.turn_off(conn, user["id"])
+        audit.add(conn, user["id"], "account_deleted")
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
         conn.execute("DELETE FROM report_marks WHERE user_id = ?", (user["id"],))
         conn.execute("DELETE FROM drive_people WHERE user_id = ?", (user["id"],))

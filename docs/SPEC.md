@@ -141,7 +141,7 @@ Always add: **"This is general awareness, not medical advice."** (Hindi: "यह
 
 ## 6. Database (Postgres on the live server through `DATABASE_URL`; SQLite `backend/biomantra.db` locally)
 
-Both use the schema in `backend/app/db.py`. Photos are stored in the `photos` table, resized to at most 1600 px, and served at `/uploads/{name}`.
+Both use the schema in `backend/app/db.py`. Photos are stored in the `photos` table, resized to at most 1600 px and saved as WebP, and served at `/uploads/{name}`.
 ```sql
 CREATE TABLE institutions (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
 CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, institution_id INTEGER REFERENCES institutions(id));
@@ -240,6 +240,10 @@ Order matters: run the cheap checks first, AI last.
 - `POST /auth/register` `{username, password, name, institution_id, pow_challenge, pow_nonce}`, `POST /auth/login` `{username, password}`, `POST /auth/recover` `{username, code, password}`, `POST /auth/logout`.
 - The website gets an HttpOnly, SameSite=Strict cookie for 30 days. The phone app sends `"client":"app"` and gets a token for the `Authorization: Bearer` header.
 - `GET /me`, `GET /me/actions`, `POST /me/delete` `{password}`.
+- `GET /me/sessions` lists signed-in devices; `POST /me/sessions/end` `{id?}` signs out one, or all others. `GET /me` renews a session older than a day (the phone app asks for it with `X-App-Renew: 1`).
+- `GET /me/actions?before=&limit=`, `GET /hotspots?after=&limit=`, `GET /admin/people?q=&after=&limit=`: paged lists.
+- `POST /actions` takes an optional `send_key`; the same key returns the first result again.
+- `GET /admin/log` (audit log) and `GET /admin/system` (response times), admins only. Staff accounts need two factor login.
 - Two factor login (`twofactor.py`, `twofactor_api.py`) is optional. `POST /me/2fa/start` `{password}` → key for an authenticator app; `POST /me/2fa/confirm` `{code}` turns it on and returns 8 backup codes once; `POST /me/2fa/off` `{password, code}`; `GET /me/2fa` → `{on, codes_left}`. While it is on, login and recover answer `428` until `second_code` is sent. An admin, or the owner with `ADMIN_TOKEN`, can turn it off for someone: `POST /admin/people/{id}` `{"two_factor_off":true}`.
 - Roles: `member`, `staff` (checks photos, moves reports), `admin` (also gives roles). The first admin is made by signing in on `/admin` with `ADMIN_TOKEN` and changing the role under People.
 
@@ -259,7 +263,7 @@ Order matters: run the cheap checks first, AI last.
 
 `GET /meta` → `{"institutions":[...],"model_metrics":{...}}`. This feeds the sign-up form and the About page.
 
-Static files: `/uploads/{file}`.
+Photos: `/uploads/{file}`, public once the action is approved, otherwise with a signed link (`?e=&s=`). `&small=1` gives a 480 px copy.
 
 ## 10. Frontend (React + Vite + TypeScript, `frontend/`)
 

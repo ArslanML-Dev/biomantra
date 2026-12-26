@@ -10,12 +10,11 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from app import security
+from app import keys, security
 
 STEP_S = 30  # a code is valid for 30 s; one step earlier and later is accepted for phones whose clock is a little off
 BACKUP_CODES = 8
 CODE_NEEDED = "Enter the 6-digit code from your authenticator app, or one of your backup codes."
-CODE_WRONG = "That code is wrong or was already used. Please try the next one."
 
 
 def new_secret() -> str:
@@ -30,8 +29,11 @@ def totp(secret: str, step: int) -> str:
     return f"{(int.from_bytes(digest[start:start + 4], 'big') & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
-def matching_step(secret: str, code: str) -> int | None:
-    """The time step this code belongs to, or None if it is wrong or too old."""
+def matching_step(stored: str, code: str) -> int | None:
+    """The time step this code belongs to, or None if it is wrong or too old. The stored key is encrypted."""
+    secret = keys.unlock(stored)
+    if secret is None:
+        return None
     now = int(time.time()) // STEP_S
     return next((s for s in (now, now - 1, now + 1) if hmac.compare_digest(totp(secret, s), code)), None)
 
@@ -77,7 +79,7 @@ def check_second_step(conn: Any, user_id: int, username: str, code: str | None) 
         raise HTTPException(428, CODE_NEEDED)
     if not use_code(conn, user_id, secret, code):
         security.record_failed_login(username)
-        raise HTTPException(401, CODE_WRONG)
+        raise HTTPException(401, security.SIGN_IN_FAILED)
 
 
 def turn_off(conn: Any, user_id: int) -> None:

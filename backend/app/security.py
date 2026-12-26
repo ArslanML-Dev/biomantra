@@ -4,33 +4,21 @@ import hmac
 import os
 import secrets
 import time
-from collections import deque
 
 from fastapi import Request
 
-_hits: dict[tuple[str, str], deque] = {}
-_used_challenges: dict[str, float] = {}
+from app import keys, store
 
-# One random secret per server start. Restarting only invalidates challenges handed out in the last minutes.
-_SECRET = secrets.token_bytes(32)
+# Without DATA_KEY: one random secret per server start, which only invalidates challenges from the last minutes.
+_SECRET = keys.derive("bot-check") if keys.DATA_KEY else secrets.token_bytes(32)
 CHALLENGE_TTL_S = 10 * 60
 POW_BITS = int(os.getenv("BOT_POW_BITS", "16"))  # ~65k SHA-256 tries on average: well under a second on a phone
 POW_REQUIRED = os.getenv("BOT_CHALLENGE", "on") != "off"
 
 
 def allow(client: str, bucket: str, limit: int, window_s: float = 600.0) -> bool:
-    """Sliding-window rate limit per client and bucket (in memory; fine for one small server)."""
-    now = time.time()
-    hits = _hits.setdefault((client, bucket), deque())
-    while hits and now - hits[0] > window_s:
-        hits.popleft()
-    if len(hits) >= limit:
-        return False
-    hits.append(now)
-    if len(_hits) > 5000:  # forget idle clients so memory stays small
-        for key in [k for k, v in _hits.items() if not v][:1000]:
-            _hits.pop(key, None)
-    return True
+    """Sliding-window rate limit per client and bucket (in Redis when there is one, so a restart does not reset it)."""
+    return store.add_hit(f"{bucket}:{client}", limit, window_s)
 
 
 def client_ip(request: Request) -> str:
@@ -41,11 +29,11 @@ def client_ip(request: Request) -> str:
 
 def recent_count(client: str, bucket: str, window_s: float) -> int:
     """How many hits this client has in the bucket within the window (does not add one)."""
-    now = time.time()
-    return sum(1 for t in _hits.get((client, bucket), ()) if now - t <= window_s)
+    return store.count_hits(f"{bucket}:{client}", window_s)
 
 
 LOGIN_WINDOW_S = 15 * 60
+SIGN_IN_FAILED = "Those details are not right. Please check them and try again."  # one text for every reason
 
 
 def record_failed_login(username: str) -> None:
@@ -88,14 +76,10 @@ def check_pow(challenge: str | None, nonce: str | None) -> str | None:
         return "bot check was not issued by this server"
     if not 0 <= age <= CHALLENGE_TTL_S:
         return "bot check expired: please try again"
-    if challenge in _used_challenges:
-        return "bot check was already used"
     if leading_zero_bits(hashlib.sha256(f"{challenge}:{nonce}".encode()).digest()) < POW_BITS:
         return "bot check answer is wrong"
-    now = time.time()
-    for key in [k for k, t in _used_challenges.items() if now - t > CHALLENGE_TTL_S]:
-        _used_challenges.pop(key, None)
-    _used_challenges[challenge] = now
+    if not store.first_use(f"pow:{challenge}", CHALLENGE_TTL_S):
+        return "bot check was already used"
     return None
 
 
@@ -127,3 +111,12 @@ def valid_admin_session(value: str | None, admin_token: str) -> bool:
     if not body or not hmac.compare_digest(signature.encode(), _sign_session(body, admin_token).encode()):
         return False
     return int(body.split(".")[0]) > time.time()
+
+
+def forged_request(request: Request) -> bool:
+    """True when another website makes a signed-in person's browser send a change (CSRF).
+
+    The cookies are SameSite=Strict already; this is the second lock. Browsers set Sec-Fetch-Site and pages cannot fake it.
+    """
+    return (request.method not in ("GET", "HEAD", "OPTIONS") and bool(request.cookies)
+            and request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"))

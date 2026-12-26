@@ -4,10 +4,10 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from app import accounts, scoring, security, twofactor
+from app import accounts, audit, observe, outbound, scoring, security, store, twofactor
 from app.config import settings
 from app.db import get_conn
 
@@ -16,6 +16,8 @@ ADMIN_COOKIE = "biomantra_admin"
 ADMIN_MAX_FAILURES = 5
 ADMIN_MAX_FAILURES_ALL = 60  # from every address together, because a forwarded address can be faked
 ADMIN_LOCK_S = 15 * 60
+TWO_FACTOR_REQUIRED = os.getenv("STAFF_TWO_FACTOR", "on") != "off"  # a stolen password alone must not open the staff page
+PAGE = 50
 
 
 def check_admin_token(token: str | None, request: Request) -> None:
@@ -43,6 +45,8 @@ def require_staff(request: Request, x_admin_token: str | None = Header(None)) ->
     user = accounts.current_user(request)
     if user["role"] not in ("staff", "admin"):
         raise HTTPException(403, "This page is for campus staff.")
+    if TWO_FACTOR_REQUIRED and not user["two_factor"]:
+        raise HTTPException(403, "Turn on two factor login on your account page first. Staff pages need it.")
     return user
 
 
@@ -63,6 +67,8 @@ class AdminLogin(BaseModel):
 def admin_login(body: AdminLogin, request: Request, response: Response) -> dict:
     """Swap the admin token for an 8-hour cookie that page scripts cannot read."""
     check_admin_token(body.token, request)
+    with get_conn() as conn:
+        audit.add(conn, None, "owner_sign_in", accounts.device_name(request))
     # The website calls this through its own address (/api/admin/...), so the cookie is first-party.
     response.set_cookie(ADMIN_COOKIE, security.new_admin_session(settings.ADMIN_TOKEN),
                         max_age=security.ADMIN_SESSION_S, path="/", httponly=True, samesite="strict",
@@ -137,15 +143,18 @@ def move_report(report_id: int, body: ReportStep, actor: dict = Depends(require_
         note = team if body.step == "assign" else place if body.step == "rename" else ""
         conn.execute("INSERT INTO report_log (hotspot_id, step, note, actor_id, actor_name, at) VALUES (?, ?, ?, ?, ?, ?)",
                      (report_id, body.step, note, actor["id"], actor["name"], stamp))
+        audit.add(conn, actor["id"], f"report_{body.step}", f"report {report_id}")
         return next((r for r in scoring.report_rows(conn, for_staff=True) if r["id"] == report_id), {"id": report_id, "removed": True})
 
 
 @router.get("/people", dependencies=[Depends(require_admin)])
-def people() -> list[dict]:
-    """Every account with its role, for giving staff access."""
+def people(q: str = Query("", max_length=40), after: str = Query("", max_length=24), limit: int = Query(PAGE, ge=1, le=100)) -> list[dict]:
+    """Accounts by username, a page at a time; q looks in names and usernames, after = the last username already shown."""
+    words = "%" + q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     with get_conn() as conn:
         rows = conn.execute(f"""SELECT {accounts.PUBLIC_FIELDS} FROM users u JOIN institutions i ON i.id = u.institution_id
-                                WHERE u.username IS NOT NULL ORDER BY u.role, u.username""").fetchall()
+                                WHERE u.username > ? AND (LOWER(u.name) LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\')
+                                ORDER BY u.username LIMIT ?""", (after, words, words, limit)).fetchall()
     return [accounts.public_user(r) for r in rows]
 
 
@@ -173,4 +182,20 @@ def change_person(user_id: int, body: PersonChange, actor: dict = Depends(requir
             conn.execute("UPDATE users SET recovery_hash = ? WHERE id = ?", (code_hash, user_id))
         if body.two_factor_off:
             twofactor.turn_off(conn, user_id)
+        for changed, event in ((body.role, f"role_{body.role}"), (body.new_code, "new_recovery_code"), (body.two_factor_off, "two_factor_off")):
+            if changed:
+                audit.add(conn, actor["id"], event, f"user {user_id}")
         return {"user": accounts.load_user(conn, user_id), "recovery_code": code}
+
+
+@router.get("/log", dependencies=[Depends(require_admin)])
+def log(before: int | None = Query(None, ge=1), limit: int = Query(PAGE, ge=1, le=100)) -> dict:
+    """The audit log, newest first, and whether every entry is still as it was written."""
+    with get_conn() as conn:
+        return {"entries": audit.page(conn, before, limit), "broken_at": audit.first_broken(conn) if before is None else None}
+
+
+@router.get("/system", dependencies=[Depends(require_admin)])
+def system() -> dict:
+    """Response times per address, the cache in use, and outside services that are failing."""
+    return {**observe.numbers(), "cache": store.status(), "resting": outbound.resting()}
