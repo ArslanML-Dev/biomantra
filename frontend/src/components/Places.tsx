@@ -1,4 +1,4 @@
-// The air in several places side by side: now, the next 24 hours, and the cleanest time to go out.
+// The air in several places side by side: now, the next 24 hours, and the best time to go out.
 import { useEffect, useState } from "react";
 import type { Lang } from "../api";
 import { bandOf, cleanest, span, type Hour } from "../air";
@@ -45,7 +45,7 @@ export default function Places({ lang, place, onPlace }: { lang: Lang; place: Pl
                   <strong>{placeLabel(p, hi)}</strong>
                   <b>{hours?.[0]?.pm25.toFixed(0) ?? ""}</b>
                   <span className="mini" aria-hidden="true">{hours?.map((h) => <i key={h.t} className={["", "a", "b", "c", "d"][bandOf(h.pm25).tier]} style={{ height: `${Math.max(6, (h.pm25 / top) * 100)}%` }} />)}</span>
-                  <small>{hours?.[0] && `${categoryName(lang, bandOf(hours[0].pm25).name)}. `}{best && (hi ? `सबसे साफ़ ${span(best, lang)}` : `Cleanest ${span(best, lang)}`)}</small>
+                  <small>{hours?.[0] && `${categoryName(lang, bandOf(hours[0].pm25).name)}. `}{best && (hi ? `सबसे अच्छा समय ${span(best, lang)}` : `Best time ${span(best, lang)}`)}</small>
                 </button>
                 {saved.some((s) => samePlace(s, p)) && <button className="close" onClick={() => remove(p)} aria-label={hi ? `${placeLabel(p, hi)} हटाएँ` : `Remove ${p.name}`}><CloseIcon /></button>}
               </li>

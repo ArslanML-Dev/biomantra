@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
-import { api, ApiError, uploadUrl, type ActionResult, type Hotspot, type Lang, type User } from "../api";
+import { api, ApiError, uploadUrl, type ActionResult, type Hotspot, type Lang, type ReportKind, type User } from "../api";
 import { clearDraft, loadDraft, saveDraft } from "../draft";
 import { count } from "../track";
 import { useToast } from "../components/Toast";
@@ -44,12 +44,18 @@ function Progress({ step, hi }: { step: Step; hi: boolean }) {
   );
 }
 
-const ACTIONS: { type: ActionType; en: string; hi: string; how: [string, string] }[] = [
-  { type: "dumping_report", en: "Report smoke or dumped waste", hi: "धुआँ या फेंका हुआ कचरा बताएँ", how: ["One photo of the waste or what is burning.", "कचरे या जो जल रहा है उसकी एक फ़ोटो।"] },
+type Choice = { type: ActionType; kind?: ReportKind; en: string; hi: string; how: [string, string] };
+const ACTIONS: Choice[] = [
+  { type: "dumping_report", kind: "smoke", en: "Report burning or smoke", hi: "जलता कचरा या धुआँ बताएँ", how: ["One photo from a safe distance.", "सुरक्षित दूरी से एक फ़ोटो।"] },
+  { type: "dumping_report", kind: "water", en: "Report bad water", hi: "गंदा पानी बताएँ", how: ["One photo of the tap water, the leak or the sewage.", "नल के पानी, टूटी पाइप या सीवर की एक फ़ोटो।"] },
+  { type: "dumping_report", kind: "waste", en: "Report dumped waste", hi: "फेंका हुआ कचरा बताएँ", how: ["One photo of the waste.", "कचरे की एक फ़ोटो।"] },
   { type: "cleanup", en: "I cleaned a spot", hi: "मैंने जगह साफ़ की", how: ["A photo before and a photo after.", "पहले और बाद की फ़ोटो।"] },
   { type: "segregated_bin", en: "I sorted my waste", hi: "मैंने कचरा अलग किया", how: ["One photo of the sorted waste.", "अलग किए कचरे की एक फ़ोटो।"] },
   { type: "sapling", en: "I planted a sapling", hi: "मैंने पौधा लगाया", how: ["One photo of the plant.", "पौधे की एक फ़ोटो।"] },
 ];
+
+/** Name of a choice in the draft kept on this device. Waste keeps the name it had when it was the only report. */
+const keyOf = (a: Choice): string => (a.kind && a.kind !== "waste" ? a.kind : a.type);
 
 // Points when approved (SPEC §8; backend scoring.py is the source of truth).
 const POINTS: Record<ActionType, number> = { sapling: 4, segregated_bin: 2, cleanup: 5, dumping_report: 2 };
@@ -106,23 +112,23 @@ function WebCamera({ hi, onCapture, onCancel }: { hi: boolean; onCapture: (b: Bl
   );
 }
 
-const NEAR_M = 80; // a report this close is probably the same waste
+const NEAR_M = 80; // a report this close is probably the same problem
 
-/** Before a new report: is this waste already reported? One tap adds to that report instead of making a second one. */
-function AlreadyReported({ lang }: { lang: Lang }) {
+/** Before a new report: is this problem already reported? One tap adds to that report instead of making a second one. */
+function AlreadyReported({ lang, kind }: { lang: Lang; kind: ReportKind }) {
   const hi = lang === "hi";
   const [near, setNear] = useState<{ spot: Hotspot; far: number }[]>([]);
   const { mine, toggle, fresh } = useMarks();
   useEffect(() => {
     let live = true;
-    Promise.all([whereAmI(), api.hotspots()]).then(([me, all]) => live && setNear(all.filter((s) => s.open)
+    Promise.all([whereAmI(), api.hotspots()]).then(([me, all]) => live && setNear(all.filter((s) => s.open && (s.kind ?? "waste") === kind)
       .map((spot) => ({ spot, far: metres(me, spot) })).filter((n) => n.far <= NEAR_M).sort((a, b) => a.far - b.far).slice(0, 3))).catch(() => undefined);
     return () => { live = false; };
-  }, []);
+  }, [kind]);
   if (!near.length) return null;
   return (
     <section className="near" aria-live="polite">
-      <h2>{hi ? "क्या यह वही कचरा है?" : "Is it one of these?"}</h2>
+      <h2>{hi ? "क्या यह इनमें से एक है?" : "Is it one of these?"}</h2>
       <ul className="sent">
         {near.map(({ spot: old, far }) => {
           const spot = fresh(old), sent = mine.sent.includes(spot.id), seen = mine.marks[spot.id]?.includes("seen");
@@ -153,7 +159,8 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
   const reportId = Number(params.get("report")) || null; // set when someone sends the proof for a known report
   const [spot, setSpot] = useState<Hotspot | null>(null);
   const [place, setPlace] = useState(params.get("say") ?? ""); // words from the box on the first page
-  const [type, setType] = useState<ActionType | null>(reportId ? "cleanup" : params.get("say") ? "dumping_report" : null);
+  const [pick, setPick] = useState<Choice | null>(() => ACTIONS.find((a) => (reportId ? a.type === "cleanup" : a.kind === (params.get("kind") ?? (params.get("say") ? "waste" : "none")))) ?? null);
+  const type = pick?.type ?? null, kind = pick?.kind ?? null;
   const [before, setBefore] = useState<Blob | null>(null);
   const [camera, setCamera] = useState<Stage | null>(null);
   const [busy, setBusy] = useState<Step | "">("");
@@ -169,7 +176,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
     api.hotspots().then((all) => {
       const found = all.find((h) => h.id === reportId && h.open);
       if (found) setSpot(found);
-      else { setParams({}, { replace: true }); setType(null); setError(hi ? "यह रिपोर्ट पहले ही बंद हो चुकी है।" : "That report is already closed."); }
+      else { setParams({}, { replace: true }); setPick(null); setError(hi ? "यह रिपोर्ट पहले ही बंद हो चुकी है।" : "That report is already closed."); }
     }).catch((e: Error) => setError(e.message));
   }, [reportId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -181,20 +188,20 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
     void loadDraft().then((d) => {
       if (!live) return;
       setRestored(true);
-      const known = ACTIONS.find((a) => a.type === d?.type);
+      const known = ACTIONS.find((a) => keyOf(a) === d?.type);
       if (!d || !known) return;
-      setType(known.type); setPlace(d.place); setBefore(d.before);
+      setPick(known); setPlace(d.place); setBefore(d.before);
       toast(hi ? "आपकी अधूरी रिपोर्ट वापस आ गई" : "Your unfinished report is back", "info", { label: hi ? "हटाएँ" : "Clear", run: reset });
     });
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!restored || reportId || !type || result || (!place && !before)) return;
-    const id = setTimeout(() => void saveDraft({ type, place, before }), 400);
+    if (!restored || reportId || !pick || result || (!place && !before)) return;
+    const id = setTimeout(() => void saveDraft({ type: keyOf(pick), place, before }), 400);
     return () => clearTimeout(id);
-  }, [restored, reportId, type, place, before, result]);
+  }, [restored, reportId, pick, place, before, result]);
 
-  const reset = () => { void clearDraft(); setUnsent(null); setParams({}, { replace: true }); setSpot(null); setPlace(""); setType(null); setBefore(null); setCamera(null); setResult(null); setError(""); setPreview(""); };
+  const reset = () => { void clearDraft(); setUnsent(null); setParams({}, { replace: true }); setSpot(null); setPlace(""); setPick(null); setBefore(null); setCamera(null); setResult(null); setError(""); setPreview(""); };
 
   /** Read GPS, then POST the photo (and the before photo for a cleanup) to /actions. */
   const submit = async (photo: Blob, key: string = crypto.randomUUID()) => {
@@ -214,13 +221,14 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
       form.append("photo", photo, "photo.jpg");
       if (type === "cleanup" && before) form.append("before_photo", before, "before.jpg");
       if (type === "cleanup" && spot) form.append("report_id", String(spot.id));
+      if (kind) form.append("report_kind", kind);
       if (type === "dumping_report" && place.trim()) form.append("place", place.trim());
       setBusy("upload");
       const verifying = setTimeout(() => setBusy("verify"), 900); // upload of a ~1 MB photo, then the server checks
       const answer = await api.submitAction(form).finally(() => clearTimeout(verifying));
       setResult(answer);
       void clearDraft();
-      count("photo_sent", { type, status: answer.status });
+      count("photo_sent", { type: keyOf(pick!), status: answer.status });
       window.scrollTo(0, 0);
     } catch (e) {
       const msg = (e as Error).message || "";
@@ -254,6 +262,8 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
           <h1>{STATUS[result.status][hi ? 1 : 0]}</h1>
           {result.points > 0 && <p className="lead">{hi ? `${result.points} अंक जुड़े।` : `${result.points} points added.`}</p>}
           <ul className="lines">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          {kind === "water" && <p className="urgentnote">{hi ? "ठीक होने तक यह पानी बिना उबाले न पिएँ।" : "Until it is fixed, don't drink this water without boiling it."} <Link to="/help?what=water">{hi ? "क्या करें" : "What to do"}</Link></p>}
+          {kind === "smoke" && <p className="urgentnote">{hi ? "धुएँ से दूर रहें।" : "Stay away from the smoke."} <Link to="/help?what=smoke">{hi ? "क्या करें" : "What to do"}</Link></p>}
           <div className="row">
             <button className="btn" onClick={reset}>{hi ? "एक और भेजें" : "Send another"}</button>
             <Link className="plain" to="/reports">{hi ? "सभी रिपोर्टें" : "See all reports"}</Link>
@@ -264,33 +274,35 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
     );
   }
 
+  const fixed = spot && (spot.kind ?? "waste") !== "waste"; // smoke or water: "solved", not "clean"
   const nextStage: Stage = type === "cleanup" && !before && !spot ? "before" : "after";
   return (
     <>
       <div className="page two">
         <div>
-          <h1>{spot ? (hi ? "सफ़ाई का सबूत" : "Proof that it is clean") : (hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?")}</h1>
+          <h1>{spot ? (fixed ? (hi ? "ठीक होने का सबूत" : "Proof that it is solved") : hi ? "सफ़ाई का सबूत" : "Proof that it is clean") : (hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?")}</h1>
           <p>{spot ? (hi ? `${placeName(spot, lang)}: उसी जगह खड़े होकर एक फ़ोटो लें।` : `${placeName(spot, lang)}: stand at the same spot and take one photo.`)
             : user ? (hi ? `अंक ${user.name} के नाम जुड़ेंगे।` : `Points go to ${user.name}, ${user.institution}.`)
               : (hi ? "एक चुनें, एक फ़ोटो लें। कोई ईमेल नहीं चाहिए।" : "Choose one, take one photo. No email needed.")}</p>
           {!spot && !reportId && <ul className="rows picks" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
             {ACTIONS.map((a) => (
-              <li key={a.type}>
-                <button role="radio" aria-checked={type === a.type} disabled={!!busy}
-                  onClick={() => { setType(a.type); setBefore(null); setCamera(null); setError(""); setUnsent(null); }}>
+              <li key={keyOf(a)}>
+                <button role="radio" aria-checked={pick === a} disabled={!!busy}
+                  onClick={() => { setPick(a); setBefore(null); setCamera(null); setError(""); setUnsent(null); }}>
                   <strong>{hi ? a.hi : a.en}</strong><span>{POINTS[a.type]} {hi ? "अंक" : "points"}</span>
                   <small>{a.how[hi ? 1 : 0]}</small>
                 </button>
               </li>
             ))}
           </ul>}
-          {type === "dumping_report" && !busy && <AlreadyReported lang={lang} />}
+          {kind && !busy && <AlreadyReported lang={lang} kind={kind} />}
           {type === "dumping_report" && !busy && (
             <label>{hi ? "यह कहाँ है? (ज़रूरी नहीं)" : "Where is it? (optional)"}
               <input value={place} maxLength={60} onChange={(e) => setPlace(e.target.value)} placeholder={hi ? "जैसे कैंटीन के पीछे" : "For example, behind the canteen"} />
             </label>
           )}
-          {type === "dumping_report" && !busy && <p className="note">{hi ? "आग फैल रही हो तो पहले " : "If the fire is spreading, first call "}<a href="tel:101">101</a>{hi ? " पर फ़ोन करें।" : "."}</p>}
+          {kind === "water" && !busy && <p className="note">{hi ? "बदबू, रंग या स्वाद अलग हो तो पानी न पिएँ। " : "If it smells, looks or tastes wrong, don't drink it. "}<Link to="/help?what=water">{hi ? "पानी सुरक्षित कैसे करें" : "How to make water safe"}</Link></p>}
+          {kind === "smoke" && !busy && <p className="note">{hi ? "आग फैल रही हो तो पहले " : "If the fire is spreading, first call "}<a href="tel:101">101</a>{hi ? " पर फ़ोन करें।" : "."}</p>}
           {type && camera && <WebCamera hi={hi} onCapture={(b) => handlePhoto(camera, b)} onCancel={() => setCamera(null)} />}
           {before && !busy && <p className="good">{hi ? "पहले की फ़ोटो ली गई। अब सफ़ाई के बाद की लें।" : "The first photo is saved. Now take one after cleaning."}</p>}
           {!busy && type && !user && <div className="joinbox"><AccountForm lang={lang} title={hi ? "किसके नाम से भेजें?" : "Who is sending it?"} onDone={onUser} /></div>}

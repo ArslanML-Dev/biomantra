@@ -16,8 +16,25 @@ export default function About() {
     <div className="page prose">
       <section>
         <h1>About and accuracy</h1>
-        <p>Bio Mantra forecasts tomorrow's PM2.5 for the campus area, explains it in plain English/Hindi, and rewards
-          eco-actions only when a live photo passes an anti-fraud check and an AI check. Uncertain cases go to a human reviewer.</p>
+        <p>Bio Mantra helps you stay safe in the air, heat and water around you, and gets what spoils them fixed. It forecasts tomorrow's
+          PM2.5 for the campus area, picks times to go out that avoid dust and dangerous heat, and follows every report until a photo shows
+          it is solved. A photo has to pass an anti-fraud check first. A model checks litter, and a person checks smoke, water and anything unsure.</p>
+      </section>
+
+      <section>
+        <h2>The problems it works on</h2>
+        <ul>
+          <li><strong>Heat and dust together.</strong> In ten Indian cities, deaths rose about 15% on two-day heatwaves (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11790314/">de Bont and others, 2024</a>).
+            In 620 cities in 36 countries, not including India, heat was linked to more deaths when PM2.5 was high (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10702017/">Stafoggia and others, 2023</a>).
+            So every "best time" here leaves out dangerous heat first and then looks for the cleanest air.</li>
+          <li><strong>Burning waste.</strong> India and China together make about half of the world's particle pollution from burning household waste, by one model (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8748894/">Gómez-Sanabria and others, 2022</a>).
+            How much is burned is very uncertain. Report it with one photo from a safe distance.</li>
+          <li><strong>Unsafe tap water.</strong> A review of 565 reported cholera outbreaks in India from 2011 to 2020 names dirty drinking water, including leaking pipes, as one of the causes (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9099871/">Muzembo and others, 2022</a>).
+            Report the tap, leak or sewer, and see on the Help page how to make water safe.</li>
+          <li><strong>Reports that reach someone.</strong> In a trial on 160 waterways in China, water got cleaner when volunteers' findings went to the government, while posters showing them made no measurable difference (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8307295/">Buntaine and others, 2021</a>).
+            So each open report has a button that sends it to the city office.</li>
+        </ul>
+        <p className="note">These studies explain why we built this. They do not show that Bio Mantra itself lowers illness or pollution.</p>
       </section>
 
       <section>
@@ -73,10 +90,11 @@ export default function About() {
         <h2>Data sources</h2>
         <ul>
           <li>PM2.5: Open-Meteo Air Quality API (CAMS model data), hourly, from Aug 2022. OpenWeather was planned but no API key was used.</li>
-          <li>Weather: Open-Meteo historical archive and forecast APIs (temperature, humidity, wind, rain).</li>
+          <li>Weather: Open-Meteo historical archive and forecast APIs (temperature, "feels like" temperature, humidity, wind, rain).</li>
           <li>Photo AI: Ultralytics YOLOv8n pretrained on the COCO dataset.</li>
           <li>Map tiles, routes and nearby places: © OpenStreetMap contributors, through OSRM (routes), Photon (place search) and Overpass (nearby places).</li>
-          <li>Asthma first steps on the Help page: NHS, United Kingdom.</li>
+          <li>First steps on the Help page: NHS, United Kingdom (asthma), Directorate General of Health Services, India (heat) and CDC, United States (water).</li>
+          <li>Heat limits: the "danger" (41 °C) and "extreme caution" (32 °C) levels of the NOAA heat index, applied to Open-Meteo's "feels like" temperature. The two are worked out differently, so treat them as a guide.</li>
           <li>Photos: Gautam Buddha University by Him2586 (CC BY-SA 3.0), Greater Noida expressway by ⌡K (CC BY-SA 2.0), burning waste by Biswarup Ganguly (CC BY 3.0), all from Wikimedia Commons, resized. The haze and evening light are added by this site.</li>
         </ul>
       </section>
@@ -87,6 +105,9 @@ export default function About() {
           <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station.</li>
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>
+          <li><strong>Smoke and water:</strong> no model here can judge these photos, so a person looks at each one. A photo cannot show that water is safe; only a lab test can.
+            We do not test water and have no live water-quality data.</li>
+          <li><strong>Heat:</strong> "feels like" is a forecast for the area in general. Direct sun, hot roads and heavy clothes make it worse.</li>
           <li><strong>Hourly outlook:</strong> the hour by hour bars on Today are Open-Meteo's CAMS model forecast, not our LightGBM model
             (which predicts only tomorrow's 24-hour mean). The advice there is general awareness, not medical advice.</li>
           <li><strong>The picture is not a camera:</strong> the haze on the photo is drawn from the PM2.5 number of the chosen hour. It shows more or less dust, not what the campus looks like at that moment.</li>

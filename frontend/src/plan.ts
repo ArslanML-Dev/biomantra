@@ -1,5 +1,6 @@
-// The sums behind "Plan my day": how much PM2.5 a person breathes in while outside, and when that is least.
-import type { Hour } from "./air";
+// The sums behind "Plan my day": how much PM2.5 a person breathes in while outside, and when that is least
+// without sending anyone out in dangerous heat.
+import { TOO_HOT, TOO_HOT_FOR_EFFORT, hottest, isBetter, tooHotBy, type Hour } from "./air";
 
 export type Kind = "walk" | "run" | "play" | "cycle" | "sit";
 export type Who = "adult" | "child";
@@ -12,7 +13,7 @@ export const KINDS: Record<Kind, { name: [string, string]; effort: Effort; minut
   cycle: { name: ["Cycle ride", "साइकिल"], effort: "moderate", minutes: 30 },
   sit: { name: ["Sit outside", "बाहर बैठना"], effort: "rest", minutes: 60 },
 };
-type Effort = "rest" | "light" | "moderate" | "high";
+export type Effort = "rest" | "light" | "moderate" | "high";
 // Air breathed in, m³ per minute: means from US EPA Exposure Factors Handbook (2011), table 6-2, ages 21-31 and 6-11.
 export const BREATH: Record<Who, Record<Effort, number>> = {
   adult: { rest: 0.0042, light: 0.012, moderate: 0.026, high: 0.05 },
@@ -42,6 +43,15 @@ export function dose(a: Pick<Activity, "kind" | "minutes" | "mask">, offset: num
   return a.mask ? sum * MASK_LETS_IN : sum;
 }
 
+/** "Feels like" from which this effort is risky. */
+export const heatLimit = (effort: Effort): number => (effort === "moderate" || effort === "high" ? TOO_HOT_FOR_EFFORT : TOO_HOT);
+/** The hottest "feels like" during one activity that starts `offset` half hours from now. */
+export const feelsDuring = (a: Pick<Activity, "minutes">, offset: number, hours: Hour[]): number | undefined =>
+  hottest(hours.slice(Math.floor(offset / 2), Math.ceil((offset + a.minutes / STEP_MIN) / 2)));
+/** Whole degrees above what is safe for this activity; 0 when it is fine. */
+export const heatOf = (a: Pick<Activity, "kind" | "minutes">, offset: number, hours: Hour[]): number => tooHotBy(feelsDuring(a, offset, hours), heatLimit(KINDS[a.kind].effort));
+export const totalHeat = (plan: Activity[], hours: Hour[]): number => plan.reduce((sum, a) => sum + heatOf(a, offsetOf(a.slot, hours), hours), 0);
+
 /** The whole plan, in µg. */
 export const totalDose = (plan: Activity[], hours: Hour[], who: Who): number =>
   plan.reduce((sum, a) => sum + dose(a, offsetOf(a.slot, hours), hours, who), 0);
@@ -54,20 +64,20 @@ export function meanDuring(a: Activity, hours: Hour[]): number {
   return sum / n;
 }
 
-/** Move every activity to its cleanest free time between 6 am and 9 pm; the hardest effort chooses first. */
+/** Move every activity to its best free time between 6 am and 9 pm: out of the heat first, then the cleanest air; the hardest effort chooses first. */
 export function cleanestPlan(plan: Activity[], hours: Hour[], who: Who): Activity[] {
   const taken = new Set<number>();
   const moved = new Map<number, number>();
   const cost = (a: Activity) => a.minutes * BREATH[who][KINDS[a.kind].effort];
   for (const a of [...plan].sort((x, y) => cost(y) - cost(x))) {
     const n = a.minutes / STEP_MIN;
-    let best = -1, least = Infinity;
+    let best = -1, least = Infinity, coolest = Infinity;
     for (let from = 0; from < SLOTS; from++) {
       const slot = slotAt(from, hours);
       if (slot < 12 || slot + n > 42 || from + n > SLOTS) continue;
       if (Array.from({ length: n }, (_, k) => taken.has(from + k)).some(Boolean)) continue;
-      const d = dose(a, from, hours, who);
-      if (d < least - 1e-9) { least = d; best = from; }
+      const d = dose(a, from, hours, who), heat = heatOf(a, from, hours);
+      if (isBetter(heat, d, coolest, least)) { least = d; coolest = heat; best = from; }
     }
     if (best < 0) { moved.set(a.id, a.slot); continue; } // the day is full: leave it where it is
     for (let k = 0; k < n; k++) taken.add(best + k);

@@ -10,7 +10,7 @@ import { dateTime, dayMonth } from "../air";
 import { api, ApiError, PEOPLE_PAGE, uploadUrl, type Hotspot, type Log, type SystemNumbers, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
 import { distance, metres, walkingOrder, walkLink, whereAmI, type Point } from "../near";
 import { CAMPUS } from "../places";
-import { placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
+import { KIND_NAMES, kindName, placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
 
 const native = Capacitor.isNativePlatform(); // the owner sign-in needs the website's cookie
 
@@ -21,6 +21,9 @@ const KEY_CLASSES: Record<string, string[]> = {
 };
 
 const TYPES: Record<string, string> = { sapling: "Sapling", segregated_bin: "Sorted waste", cleanup: "Clean-up", dumping_report: "Dumped waste" };
+/** What a photo claims to show: "Bad water", or "Clean-up: Bad water" for the proof that it is solved. */
+const claim = (item: ReviewItem): string => (!item.report_kind || item.report_kind === "waste" ? TYPES[item.action_type]
+  : item.action_type === "cleanup" ? `Solved: ${KIND_NAMES[item.report_kind][0].toLowerCase()}` : KIND_NAMES[item.report_kind][0]);
 
 /** Loads a list and reloads it after each change; shows the server's message when something is refused. */
 function useList<T>(load: () => Promise<T[]>): { list: T[] | null; error: string; busy: boolean; retry: () => void; act: (job: Promise<unknown>) => void } {
@@ -53,11 +56,11 @@ function ReviewCard({ item, busy, chosen, onChoose, onDecide }: { item: ReviewIt
   };
   return (
     <div className="item">
-      <div className="spread"><label className="pickone"><input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select ${TYPES[item.action_type]} from ${item.user_name}`} /><h3>{TYPES[item.action_type]}</h3></label><span className="note">{item.user_name}</span></div>
+      <div className="spread"><label className="pickone"><input type="checkbox" checked={chosen} onChange={onChoose} aria-label={`Select ${claim(item)} from ${item.user_name}`} /><h3>{claim(item)}</h3></label><span className="note">{item.user_name}</span></div>
       {item.before_photo_url && <figure><img className="photo" src={uploadUrl(item.before_photo_url)} alt="Before" /><figcaption>Before</figcaption></figure>}
       <figure><img className="photo" src={uploadUrl(item.photo_url)} alt="Photo to check" loading="lazy" />{item.before_photo_url && <figcaption>After</figcaption>}</figure>
       {item.place && <p>{item.place}</p>}
-      <p className="note">Model confidence {item.confidence?.toFixed(2)}, {new Date(item.server_time).toLocaleString()}</p>
+      <p className="note">{item.confidence === null ? "Not checked by the model" : `Model confidence ${item.confidence.toFixed(2)}`}, {new Date(item.server_time).toLocaleString()}</p>
       <ul className="tags">
         {item.detections.map((d, i) => <li key={i} className={KEY_CLASSES[item.action_type]?.includes(d.name) ? "key" : ""}>{d.name} {d.conf.toFixed(2)}</li>)}
       </ul>
@@ -139,8 +142,9 @@ function ReportCard({ spot, onMove, onDrive }: { spot: Hotspot; onMove: (change:
   return (
     <div className="item">
       <div className="spread"><h3>{placeName(spot, "en")}</h3><span className={spot.open ? "bad" : "good"}>{late ? "Late" : stepText(spot, "en")}</span></div>
+      <p className="note">{kindName(spot, "en")}</p>
       <StepBar done={stepOf(spot)} />
-      {spot.photo_url && <img className="photo" src={uploadUrl(spot.photo_url)} alt="Reported waste" loading="lazy" />}
+      {spot.photo_url && <img className="photo" src={uploadUrl(spot.photo_url)} alt="Photo sent with the report" loading="lazy" />}
       <p className="note">Reported {dayMonth(spot.created_at, "en")}{spot.assigned_to && `. ${spot.assigned_to}${spot.due_at ? `, due ${dayMonth(spot.due_at, "en")}` : ""}`}</p>
       {(spot.seen > 0 || spot.dirty_again > 0) && <p><b>{spot.open ? `${spot.seen + 1} people reported it` : `${spot.dirty_again} ${spot.dirty_again === 1 ? "person says" : "people say"} it is dirty again`}</b></p>}
       {spot.typed_place && <p className="note">The sender wrote: {spot.typed_place}</p>}
@@ -171,9 +175,9 @@ function ReportCard({ spot, onMove, onDrive }: { spot: Hotspot; onMove: (change:
 const isLate = (s: Hotspot) => !!(s.open && !s.fixed_at && s.due_at && new Date(s.due_at) < new Date());
 const daysOpen = (s: Hotspot) => Math.floor((Date.now() - new Date(s.created_at).getTime()) / 86400000);
 
-/** How soon a report needs someone: late first, then dirty again, then by people and days waiting. */
+/** How soon a report needs someone: late first, then dirty again, then smoke and water, then by people and days waiting. */
 const urgency = (s: Hotspot): number =>
-  !s.open ? s.dirty_again * 40 - 1000 * Number(!s.dirty_again) : (isLate(s) ? 100 : 0) + (s.assigned_to ? 0 : 30) + s.seen * 10 + Math.min(30, daysOpen(s)) - (s.fixed_at ? 60 : 0);
+  !s.open ? s.dirty_again * 40 - 1000 * Number(!s.dirty_again) : (isLate(s) ? 100 : 0) + (s.assigned_to ? 0 : 30) + ((s.kind ?? "waste") === "waste" ? 0 : 25) + s.seen * 10 + Math.min(30, daysOpen(s)) - (s.fixed_at ? 60 : 0);
 
 const VIEWS: { key: string; name: string; has: (s: Hotspot) => boolean }[] = [
   { key: "new", name: "Need a team", has: (s) => s.open && !s.assigned_to },

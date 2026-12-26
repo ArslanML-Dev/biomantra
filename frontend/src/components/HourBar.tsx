@@ -11,12 +11,13 @@ export default function HourBar({ hours, best, at, playing, onPlay, onPick, lang
   const hi = lang === "hi";
   const top = Math.max(60, ...hours.map((h) => h.pm25));
   const now = hours[at], band = categoryName(lang, bandOf(now.pm25).name);
+  const feels = now.feels === undefined ? "" : hi ? `, ${now.feels.toFixed(0)}° जैसा` : `, feels like ${now.feels.toFixed(0)}°C`;
   const when = isToday(now.t) ? clock(now.t, lang) : dayClock(now.t, lang);
   const marks = [0, 6, 12, 18, 23].filter((k) => k < hours.length).map((k) => hours[k]);
   return (
     <div className="hourbar">
       <button className="play" onClick={onPlay} aria-label={playing ? (hi ? "रोकें" : "Pause") : hi ? "24 घंटे चलाएँ" : "Play the 24 hours"}>{playing ? <PauseIcon /> : <PlayIcon />}</button>
-      <p className="read"><b>{now.pm25.toFixed(0)}</b><span>{band}<small>{hi ? `PM2.5, ${when}` : `PM2.5 at ${when}`}</small></span></p>
+      <p className="read"><b>{now.pm25.toFixed(0)}</b><span>{band}<small>{hi ? `PM2.5, ${when}` : `PM2.5 at ${when}`}{feels}</small></span></p>
       <div className="track24">
         <div className="bars" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${hours.length}, 1fr)` }}>
           {hours.map((h, i) => (
@@ -26,7 +27,7 @@ export default function HourBar({ hours, best, at, playing, onPlay, onPick, lang
         </div>
         <div className="ticks" aria-hidden="true">{marks.map((h, i) => <span key={h.t}>{i ? clock(h.t, lang) : hi ? "अभी" : "Now"}</span>)}</div>
         <input type="range" min={0} max={hours.length - 1} value={at} onChange={(e) => onPick(Number(e.target.value))}
-          aria-label={hi ? "घंटा चुनें" : "Hour"} aria-valuetext={`${when}, ${now.pm25.toFixed(0)}, ${band}`} />
+          aria-label={hi ? "घंटा चुनें" : "Hour"} aria-valuetext={`${when}, ${now.pm25.toFixed(0)}, ${band}${feels}`} />
       </div>
     </div>
   );

@@ -750,3 +750,5 @@ td select { min-width: 9em; }
 .reviewgrid .item { content-visibility: auto; contain-intrinsic-size: auto 560px; }
 @media (min-width: 900px) { .tour { inset: auto 28px 28px auto; width: 400px; } }
 @media (prefers-reduced-motion: reduce) { .tour { animation: none; } .chips button:active { transform: none; } }
+.vision { margin-top: 26px; font-size: 21px; font-weight: 500; line-height: 1.35; }
+.urgentnote a { color: inherit; font-weight: 650; }

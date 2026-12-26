@@ -7,7 +7,7 @@ import "leaflet/dist/leaflet.css";
 import type { Hotspot, Lang } from "../api";
 import type { Point } from "../near";
 import { CAMPUS } from "../places";
-import { placeName, stepText } from "./ReportSteps";
+import { kindName, placeName, stepText } from "./ReportSteps";
 import { reducedMotion } from "./hooks";
 
 /** Moves the map to the chosen spot. */
@@ -39,7 +39,7 @@ export default function SpotMap({ spots, picked, me, lang, onPick }: Props) {
         {spots.map((s) => (
           <Marker key={s.id} position={[s.lat, s.lon]} icon={pin(s, s.id === picked?.id)} eventHandlers={{ click: () => onPick(s.id) }}
             title={`${placeName(s, lang)}: ${stepText(s, lang)}`}>
-            <Tooltip direction="top" offset={[0, -14]}>{placeName(s, lang)}: {stepText(s, lang)}</Tooltip>
+            <Tooltip direction="top" offset={[0, -14]}>{kindName(s, lang)}, {placeName(s, lang)}: {stepText(s, lang)}</Tooltip>
           </Marker>
         ))}
       </MapContainer>

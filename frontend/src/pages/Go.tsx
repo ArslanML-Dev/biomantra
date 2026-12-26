@@ -1,7 +1,7 @@
 // The cleaner way: the same trip on foot, by cycle or by road, with the dust each one means for every hour you could leave.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { bandOf, clock, dayClock, isToday, type Hour } from "../air";
+import { bandOf, clock, dayClock, heatMissing, isToday, type Hour } from "../air";
 import type { Lang } from "../api";
 import Listen from "../components/Listen";
 import SpotPicker from "../components/SpotPicker";
@@ -9,7 +9,7 @@ import { categoryName, t } from "../i18n";
 import { distance } from "../near";
 import { CAMPUS, fetchHours, placeLabel, type Place } from "../places";
 import { calendarLink } from "../plan";
-import { MODES, bestHour, between, findSpots, findWays, mapsLink, wayDose, type Mode, type Way } from "../routes";
+import { MODES, bestHour, between, findSpots, findWays, mapsLink, wayDose, wayFeels, wayHeat, type Mode, type Way } from "../routes";
 
 const WayMap = lazy(() => import("../components/WayMap")); // the map library is large, so it loads only when there is a way to show
 const TONES = ["", "a", "b", "c", "d"];
@@ -87,9 +87,18 @@ export default function Go({ lang }: { lang: Lang }) {
   const top = Math.max(...day, 1);
   const label = (h: Hour) => (isToday(h.t) ? clock(h.t, lang) : dayClock(h.t, lang));
   const less = day.length ? Math.round((1 - day[best] / day[at]) * 100) : 0;
-  const advice = way && hours && (less >= 5
+  const feels = way && hours ? wayFeels(way, at, hours) : undefined, feelsBest = way && hours ? wayFeels(way, best, hours) : undefined;
+  const heatNow = way && hours ? wayHeat(way, at, hours) : 0;
+  const cooler = !!way && !!hours && wayHeat(way, best, hours) < heatNow; // the heat is the reason to wait, not the dust
+  const move = cooler || (less >= 5 && !!way && !!hours && wayHeat(way, best, hours) <= heatNow);
+  const advice = way && hours && (cooler
+    ? hi ? `तब ${feels?.toFixed(0)}° जैसी गर्मी लगेगी, इस तरह जाने के लिए ज़्यादा है। ${label(hours[best])} पर निकलें, तब ${feelsBest?.toFixed(0)}° जैसा होगा।`
+      : `It feels like ${feels?.toFixed(0)}°C then, too hot to travel this way. Leave at ${label(hours[best])}, when it feels like ${feelsBest?.toFixed(0)}°C.`
+    : heatNow ? hi ? `पूरे दिन बहुत गर्मी है (${feels?.toFixed(0)}° जैसी)। हो सके तो न जाएँ, या पानी साथ रखें और छाँव में रुकें।`
+      : `It is too hot for this all day (feels like ${feels?.toFixed(0)}°C). Put it off if you can, or carry water and rest in the shade.`
+    : move
     ? hi ? `${label(hours[best])} पर निकलें तो ${less}% कम धूल साँस में जाएगी।` : `Leave at ${label(hours[best])} and you breathe in ${less}% less dust.`
-    : hi ? "यही निकलने का सबसे साफ़ समय है।" : "This is about the cleanest time to leave.");
+    : hi ? "यही निकलने का सबसे अच्छा समय है।" : "This is about the best time to leave.");
 
   return (
     <>
@@ -98,7 +107,7 @@ export default function Go({ lang }: { lang: Lang }) {
         <div className="wrap">
           <div className="words">
             <h1>{hi ? "साफ़ रास्ता, सही समय" : "The cleaner way there"}</h1>
-            <p className="lead">{hi ? "पैदल, साइकिल या कैब। देखें किसमें कम धूल साँस में जाती है और कब निकलना ठीक है।" : "On foot, by cycle or by cab. See which one puts less dust in your lungs, and when to leave."}</p>
+            <p className="lead">{hi ? "पैदल, साइकिल या कैब। देखें किसमें कम धूल साँस में जाती है और धूल और गर्मी से बचने के लिए कब निकलें।" : "On foot, by cycle or by cab. See which one puts less dust in your lungs, and when to leave to miss the worst dust and heat."}</p>
           </div>
           <form className="ends2" onSubmit={(e) => e.preventDefault()}>
             <SpotPicker label={hi ? "कहाँ से" : "From"} lang={lang} spot={from} onSpot={(p) => change("from", p)} />
@@ -141,12 +150,12 @@ export default function Go({ lang }: { lang: Lang }) {
                 <input type="range" min={0} max={day.length - 1} value={at} onChange={(e) => setAt(Number(e.target.value))} aria-label={hi ? "निकलने का समय" : "Time you leave"}
                   aria-valuetext={`${label(hours[at])}, ${day[at].toFixed(0)} µg`} />
               </div>
-              <p className="sum2" aria-live="polite"><b>{at === 0 ? (hi ? "अभी" : "Now") : label(hours[at])}</b>: {day[at].toFixed(0)} µg. {categoryName(lang, bandOf(hours[at].pm25).name)}, PM2.5 {hours[at].pm25.toFixed(0)}.</p>
-              <p>{advice}</p>
+              <p className="sum2" aria-live="polite"><b>{at === 0 ? (hi ? "अभी" : "Now") : label(hours[at])}</b>: {day[at].toFixed(0)} µg. {categoryName(lang, bandOf(hours[at].pm25).name)}, PM2.5 {hours[at].pm25.toFixed(0)}{feels !== undefined && (hi ? `, ${feels.toFixed(0)}° जैसा` : `, feels like ${feels.toFixed(0)}°C`)}.</p>
+              <p>{advice} {heatMissing(hours, lang)}</p>
               {mode === "ride" && <p className="note">{hi ? "कैब में आपको कम धूल मिलती है, पर सबकी हवा में धुआँ जुड़ता है। हवा ठीक हो तो पैदल या साइकिल से जाएँ।" : "A cab means less dust for you and more smoke for everyone else. When the air is good, walk or cycle."}</p>}
               <div className="row">
-                {less >= 5 && <button className="btn" onClick={() => setAt(best)}>{hi ? `${label(hours[best])} चुनें` : `Leave at ${label(hours[best])}`}</button>}
-                <a className={less >= 5 ? "plain" : "btn"} target="_blank" rel="noreferrer" href={mapsLink(from, to, mode)}>{hi ? "रास्ता शुरू करें" : "Start directions"}</a>
+                {move && <button className="btn" onClick={() => setAt(best)}>{hi ? `${label(hours[best])} चुनें` : `Leave at ${label(hours[best])}`}</button>}
+                <a className={move ? "plain" : "btn"} target="_blank" rel="noreferrer" href={mapsLink(from, to, mode)}>{hi ? "रास्ता शुरू करें" : "Start directions"}</a>
                 <a className="plain" target="_blank" rel="noreferrer" href={calendarLink(hi ? `${placeLabel(to, true)} के लिए निकलें` : `Leave for ${to.name}`, new Date(hours[at].t), way.minutes, `PM2.5 ${hours[at].pm25.toFixed(0)} µg/m³. ${mapsLink(from, to, mode)}`, to.name)}>{hi ? "कैलेंडर में रखें" : "Add to calendar"}</a>
                 <Listen lang={lang} text={`${MODES[mode].name[i]}, ${lasts(way.minutes, hi)}. ${advice}`} />
               </div>

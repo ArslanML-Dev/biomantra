@@ -27,9 +27,9 @@ def week_start(now: datetime) -> datetime:
 
 def close_nearest_hotspot(conn: Any, action_id: int, lat: float, lon: float,
                           when: str) -> int | None:
-    """Close the nearest open hotspot within 150 m of a cleanup; return its id."""
+    """Close the nearest open waste report within 150 m of a cleanup; return its id. Smoke and water need their own proof."""
     open_spots = conn.execute(
-        "SELECT id, lat, lon FROM hotspots WHERE cleaned_action_id IS NULL AND removed_at IS NULL").fetchall()
+        "SELECT id, lat, lon FROM hotspots WHERE cleaned_action_id IS NULL AND removed_at IS NULL AND kind = 'waste'").fetchall()
     near = [(haversine_km(lat, lon, s["lat"], s["lon"]), s["id"]) for s in open_spots]
     near = [n for n in near if n[0] <= HOTSPOT_CLOSE_KM]
     if not near:
@@ -67,7 +67,7 @@ def add_community(conn: Any, rows: list[dict]) -> list[dict]:
 
 
 def report_rows(conn: Any, for_staff: bool = False) -> list[dict]:
-    """Every dumping report that is not taken down, with how far it has come and its photos.
+    """Every report (waste, smoke or water) that is not taken down, with how far it has come and its photos.
 
     What the sender typed about the place is shown to staff only; the public sees the name staff confirmed.
     """
@@ -75,7 +75,7 @@ def report_rows(conn: Any, for_staff: bool = False) -> list[dict]:
                            LEFT JOIN actions a ON a.id = h.action_id
                            LEFT JOIN actions c ON c.id = h.cleaned_action_id
                            WHERE h.removed_at IS NULL ORDER BY h.id""").fetchall()
-    return add_community(conn, [{"id": r["id"], "lat": r["lat"], "lon": r["lon"], "place": r["place"] or None,
+    return add_community(conn, [{"id": r["id"], "kind": r["kind"], "lat": r["lat"], "lon": r["lon"], "place": r["place"] or None,
              "sent_at": r["server_time"], "created_at": r["created_at"],
              "assigned_to": r["assigned_to"], "assigned_at": r["assigned_at"], "due_at": r["due_at"],
              "fixed_at": r["fixed_at"], "open": r["cleaned_action_id"] is None, "cleaned_at": r["cleaned_at"],
@@ -91,8 +91,8 @@ def apply_approval(conn: Any, action_id: int) -> int:
     when = action["reviewed_at"] or action["server_time"]
     conn.execute("UPDATE actions SET points = ? WHERE id = ?", (points, action_id))
     if action["action_type"] == "dumping_report":
-        conn.execute("INSERT INTO hotspots (action_id, lat, lon, created_at) VALUES (?, ?, ?, ?)",
-                     (action_id, action["lat"], action["lon"], when))
+        conn.execute("INSERT INTO hotspots (action_id, lat, lon, created_at, kind) VALUES (?, ?, ?, ?, ?)",
+                     (action_id, action["lat"], action["lon"], when, action["report_kind"] or "waste"))
     if action["action_type"] == "cleanup" and action["hotspot_id"]:
         close_hotspot(conn, action["hotspot_id"], action_id, when)
     elif action["action_type"] == "cleanup":

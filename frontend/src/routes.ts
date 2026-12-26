@@ -1,9 +1,9 @@
 // Getting from one place to another: find both ends, ask for the way on foot, by cycle and by road, and work out
 // how much PM2.5 each one means for every hour you could leave. Free OpenStreetMap services, called from this device.
-import { hourIn, type Hour } from "./air";
+import { hottest, hourIn, isBetter, tooHotBy, type Hour } from "./air";
 import { BASE, type Point } from "./near";
 import { CAMPUS, searchPlaces, type Place } from "./places";
-import { BREATH } from "./plan";
+import { BREATH, heatLimit } from "./plan";
 
 export type Mode = "walk" | "cycle" | "ride";
 export type Way = { mode: Mode; minutes: number; metres: number; line: [number, number][] };
@@ -56,19 +56,23 @@ export function wayDose(way: Way, from: number, hours: Hour[]): number {
   return sum;
 }
 
-/** The hour to leave, between 6 am and 9 pm in the next day, with the least dust. */
+/** The hottest "feels like" on the way when leaving at hour `from`, and whole degrees above what is safe that way of travelling. */
+export const wayFeels = (way: Way, from: number, hours: Hour[]): number | undefined => hottest(hours.slice(from, from + Math.ceil(way.minutes / 60)));
+export const wayHeat = (way: Way, from: number, hours: Hour[]): number => tooHotBy(wayFeels(way, from, hours), heatLimit(MODES[way.mode].effort));
+
+/** The hour to leave, between 6 am and 9 pm in the next day: out of dangerous heat, then with the least dust. */
 export function bestHour(way: Way, hours: Hour[]): number {
-  let best = 0, least = Infinity;
+  let best = 0, least = Infinity, coolest = Infinity;
   hours.slice(0, 24).forEach((h, i) => {
     if (hourIn(h.t) < 6 || hourIn(h.t) > 20) return;
-    const d = wayDose(way, i, hours);
-    if (d < least) { least = d; best = i; }
+    const d = wayDose(way, i, hours), heat = wayHeat(way, i, hours);
+    if (isBetter(heat, d, coolest, least)) { least = d; coolest = heat; best = i; }
   });
   return best;
 }
 
-/** Average the hourly air of the two ends, since a long trip crosses both. */
-export const between = (a: Hour[], b: Hour[]): Hour[] => a.map((h, i) => ({ t: h.t, pm25: b[i] ? (h.pm25 + b[i].pm25) / 2 : h.pm25 }));
+/** Average the hourly air of the two ends, since a long trip crosses both; for heat the hotter end counts. */
+export const between = (a: Hour[], b: Hour[]): Hour[] => a.map((h, i) => ({ t: h.t, pm25: b[i] ? (h.pm25 + b[i].pm25) / 2 : h.pm25, feels: hottest(b[i] ? [h, b[i]] : [h]) }));
 
 /** Turn-by-turn directions in Google Maps. */
 export function mapsLink(from: Point, to: Point, mode: Mode): string {

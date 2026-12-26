@@ -14,6 +14,7 @@ export default function Together({ spot, lang }: { spot: Hotspot; lang: Lang }) 
   const { mine, toggle, join } = useMarks();
   const hi = lang === "hi";
   const own = mine.marks[spot.id] ?? [], sent = mine.sent.includes(spot.id);
+  const waste = (spot.kind ?? "waste") === "waste";
   const drive = spot.drive, coming = !!drive && mine.drives.includes(drive.id);
   return (
     <>
@@ -28,10 +29,11 @@ export default function Together({ spot, lang }: { spot: Hotspot; lang: Lang }) 
         </div>
       )}
       <p className="count" key={`${spot.seen}-${spot.dirty_again}`}>{spot.open ? seenText(spot, hi)
+        : spot.dirty_again && !waste ? (hi ? `${spot.dirty_again} लोगों ने कहा कि समस्या फिर है` : `${spot.dirty_again} ${spot.dirty_again === 1 ? "person says" : "people say"} it is back`)
         : spot.dirty_again ? (hi ? `${spot.dirty_again} लोगों ने कहा कि यहाँ फिर कचरा है` : `${spot.dirty_again} ${spot.dirty_again === 1 ? "person says" : "people say"} it is dirty again`) : seenText(spot, hi)}</p>
       <div className="row tight">
         {spot.open && !sent && <button className="toggle" aria-pressed={own.includes("seen")} onClick={() => void toggle(spot, "seen")}>{hi ? "मुझे भी दिखा" : "I see it too"}</button>}
-        {!spot.open && <button className="toggle" aria-pressed={own.includes("dirty")} onClick={() => void toggle(spot, "dirty")}>{hi ? "यहाँ फिर कचरा है" : "It's dirty again"}</button>}
+        {!spot.open && <button className="toggle" aria-pressed={own.includes("dirty")} onClick={() => void toggle(spot, "dirty")}>{waste ? (hi ? "यहाँ फिर कचरा है" : "It's dirty again") : hi ? "समस्या फिर है" : "It's back"}</button>}
         {!sent && <button className="toggle follow" aria-pressed={own.includes("follow")} onClick={() => void toggle(spot, "follow")}><Heart full={own.includes("follow")} />{own.includes("follow") ? (hi ? "ख़बर मिलेगी" : "Following") : hi ? "ख़बर रखें" : "Follow"}</button>}
       </div>
     </>

@@ -1,6 +1,11 @@
 // How far a report has come: photo sent, photo checked, assigned, fixed, proof photo.
 import { dateTime, dayMonth } from "../air";
-import type { Hotspot, Lang } from "../api";
+import type { Hotspot, Lang, ReportKind } from "../api";
+
+export const KIND_NAMES: Record<ReportKind, [string, string]> = {
+  waste: ["Dumped waste", "फेंका हुआ कचरा"], smoke: ["Burning waste or smoke", "जलता कचरा या धुआँ"], water: ["Bad water", "गंदा पानी"],
+};
+export const kindName = (h: Hotspot, lang: Lang): string => KIND_NAMES[h.kind ?? "waste"][lang === "hi" ? 1 : 0];
 
 export const STEPS: [string, string][] = [
   ["Photo sent", "फ़ोटो भेजी गई"], ["Photo checked", "फ़ोटो जाँची गई"], ["Assigned", "ज़िम्मेदारी दी गई"],
@@ -10,10 +15,10 @@ export const STEPS: [string, string][] = [
 /** Number of steps done, 1 to 5. A report is only listed after its photo was checked, so it starts at 2. */
 export const stepOf = (h: Hotspot): number => (!h.open ? 5 : h.fixed_at ? 4 : h.assigned_to ? 3 : 2);
 
-/** "Clean", or the last step done. */
+/** "Clean" (or "Solved" for smoke and water), or the last step done. */
 export const stepText = (h: Hotspot, lang: Lang): string => {
   const hi = lang === "hi" ? 1 : 0;
-  return h.open ? STEPS[stepOf(h) - 1][hi] : hi ? "साफ़" : "Clean";
+  return h.open ? STEPS[stepOf(h) - 1][hi] : (h.kind ?? "waste") !== "waste" ? (hi ? "हल हुआ" : "Solved") : hi ? "साफ़" : "Clean";
 };
 
 /** What to call the spot. */
@@ -26,7 +31,7 @@ export function stepNote(h: Hotspot, step: number, lang: Lang): string {
   if (step === 1) return at(h.sent_at);
   if (step === 2) return at(h.created_at);
   if (step === 3) {
-    if (!h.assigned_to) return hi ? "किसी स्वयंसेवक ने साफ़ किया" : "A volunteer cleaned it";
+    if (!h.assigned_to) return hi ? "किसी स्वयंसेवक ने ठीक किया" : "A volunteer sorted it out";
     return h.due_at && h.open && !h.fixed_at
       ? (hi ? `${h.assigned_to}, ${dayMonth(h.due_at, lang)} तक` : `${h.assigned_to}, due by ${dayMonth(h.due_at, lang)}`)
       : h.assigned_to;
