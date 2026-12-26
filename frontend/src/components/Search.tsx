@@ -9,13 +9,13 @@ import { placeName, stepText } from "./ReportSteps";
 
 const PAGES: { to: string; name: [string, string]; words: string }[] = [
   { to: "/", name: ["Today's air", "आज की हवा"], words: "home today now hour best time" },
-  { to: "/plan", name: ["Plan my day", "दिन की योजना"], words: "plan schedule calendar dose mask run walk cricket योजना" },
+  { to: "/plan", name: ["Plan my day", "दिन की योजना"], words: "plan heat hot schedule calendar dose mask run walk cricket योजना" },
   { to: "/go", name: ["Find the cleaner way", "साफ़ रास्ता"], words: "route way directions travel cab cycle commute leave रास्ता" },
   { to: "/air", name: ["Air right now: gases, UV and heat", "हवा अभी: गैसें, UV और गर्मी"], words: "aqi pm10 no2 ozone uv heat temperature compare" },
   { to: "/air?view=map", name: ["Air across India", "पूरे भारत की हवा"], words: "map india city cities cleanest worst नक्शा" },
-  { to: "/act", name: ["Report smoke or waste", "धुआँ या कचरा बताएँ"], words: "report garbage waste dump burning kachra photo cleanup sapling points कचरा" },
+  { to: "/act", name: ["Report smoke, waste or bad water", "धुआँ, कचरा या गंदा पानी बताएँ"], words: "report water sewage leak tap pani garbage waste dump burning kachra photo cleanup sapling points कचरा" },
   { to: "/reports", name: ["All reports", "सभी रिपोर्टें"], words: "reports map status clean followed रिपोर्ट" },
-  { to: "/help", name: ["Trouble breathing, smoke or fire", "साँस की तकलीफ़, धुआँ या आग"], words: "help emergency 112 108 asthma inhaler ambulance fire sos मदद" },
+  { to: "/help", name: ["Help: breathing, heat stroke, unsafe water, fire", "मदद: साँस, लू, गंदा पानी, आग"], words: "help heat stroke loo lu boil water ors smoke emergency 112 108 asthma inhaler ambulance fire sos मदद" },
   { to: "/near?what=hospital", name: ["Hospitals near me", "पास के अस्पताल"], words: "hospital doctor clinic aspatal near अस्पताल" },
   { to: "/near?what=chemist", name: ["Chemists near me", "पास की दवा दुकान"], words: "chemist pharmacy medicine dawa mask n95 दवा" },
   { to: "/near?what=park", name: ["Parks near me", "पास के पार्क"], words: "park garden पार्क" },

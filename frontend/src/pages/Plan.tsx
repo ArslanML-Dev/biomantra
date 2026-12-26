@@ -1,15 +1,16 @@
-// Plan my day: slide each activity through the next 24 hours and watch how much PM2.5 lands on the filter paper.
+// Plan my day: slide each activity through the next 24 hours and watch how much PM2.5 lands on the filter paper and how hot it is.
 import Tabs from "../components/Tabs";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Lang } from "../api";
-import { bandOf, isToday, type Hour } from "../air";
+import { bandOf, heatMissing, isToday, type Hour } from "../air";
+import { heatBand } from "../environment";
 import { categoryName, t } from "../i18n";
 import FilterPaper, { GRAIN_UG } from "../components/FilterPaper";
 import PlacePicker from "../components/PlacePicker";
 import { useToast } from "../components/Toast";
 import { CloseIcon } from "../icons";
 import { chosenPlace, fetchHours, placeLabel, type Place } from "../places";
-import { KINDS, SLOTS, WHO_DAY, calendarLink, cleanestPlan, dose, meanDuring, offsetOf, savePlan, savedPlan, slotAt, timeAt, totalDose,
+import { KINDS, SLOTS, WHO_DAY, calendarLink, cleanestPlan, dose, feelsDuring, heatOf, meanDuring, offsetOf, savePlan, savedPlan, slotAt, timeAt, totalDose, totalHeat,
   type Activity, type Kind, type Who } from "../plan";
 
 const TONES = ["", "a", "b", "c", "d"]; // bar shade per advice tier 1-4
@@ -37,6 +38,7 @@ function Row({ a, hours, who, lang, place, onChange, onRemove }: RowProps) {
   const offset = Math.min(offsetOf(a.slot, hours), SLOTS - n);
   const name = KINDS[a.kind].name[hi];
   const pm = meanDuring(a, hours), band = categoryName(lang, bandOf(pm).name);
+  const feels = feelsDuring(a, offset, hours), hot = heatOf(a, offset, hours) > 0;
   const start = timeAt(offset, hours), end = timeAt(offset + n, hours);
   const when = `${halfClock(start, lang)} ${hi ? "से" : "to"} ${halfClock(end, lang)}`;
   const later = isToday(start.toISOString()) ? "" : hi ? ", कल" : ", tomorrow";
@@ -71,10 +73,11 @@ function Row({ a, hours, who, lang, place, onChange, onRemove }: RowProps) {
         </div>
         <div className="block" style={{ left: `${(offset / SLOTS) * 100}%`, width: `${(n / SLOTS) * 100}%` }}
           role="slider" tabIndex={0} aria-label={hi ? `${name} का समय` : `Time for ${name.toLowerCase()}`} aria-valuemin={0} aria-valuemax={SLOTS - n} aria-valuenow={offset}
-          aria-valuetext={`${when}${later}, ${band}`} onKeyDown={keys} />
+          aria-valuetext={`${when}${later}, ${band}${feels === undefined ? "" : hi ? `, ${feels.toFixed(0)}° जैसा` : `, feels like ${feels.toFixed(0)}°C`}`} onKeyDown={keys} />
       </div>
       <div className="ticks" aria-hidden="true">{[0, 12, 24, 36, 48].map((k) => <span key={k}>{k ? halfClock(timeAt(k, hours), lang) : hi ? "अभी" : "Now"}</span>)}</div>
-      <p><b>{when}{later}</b>. {band}, {pm.toFixed(0)} µg/m³. {hi ? `साँस में ${dose(a, offset, hours, who).toFixed(0)} µg।` : `You breathe in ${dose(a, offset, hours, who).toFixed(0)} µg.`}</p>
+      <p><b>{when}{later}</b>. {band}, {pm.toFixed(0)} µg/m³. {hi ? `साँस में ${dose(a, offset, hours, who).toFixed(0)} µg।` : `You breathe in ${dose(a, offset, hours, who).toFixed(0)} µg.`}{feels !== undefined && (hi ? ` ${feels.toFixed(0)}° जैसा लगेगा।` : ` Feels like ${feels.toFixed(0)}°C.`)}</p>
+      {hot && feels !== undefined && <p className="bad">{hi ? `इस काम के लिए ज़्यादा गर्मी। ${heatBand(feels).adviceHi}` : `Too hot for this. ${heatBand(feels).advice}`}</p>}
       <div className="opts">
         <span className="stepper">
           <button disabled={a.minutes <= 30} onClick={() => onChange({ ...a, minutes: a.minutes - 30 })} aria-label={hi ? "30 मिनट कम" : "30 minutes less"}>−</button>
@@ -116,7 +119,9 @@ export default function Plan({ lang }: { lang: Lang }) {
   const better = useMemo(() => (hours ? cleanestPlan(plan, hours, who) : plan), [plan, hours, who]);
   const least = hours ? totalDose(better, hours, who) : 0;
   const saves = now - least;
-  const worthIt = now > 0 && saves / now >= 0.03;
+  const heat = hours ? totalHeat(plan, hours) : 0, heatThen = hours ? totalHeat(better, hours) : 0;
+  const cooler = heatThen < heat; // leaving the heat matters more than a little less dust
+  const worthIt = cooler || (heatThen === heat && now > 0 && saves / now >= 0.03);
   const share = Math.round((now / WHO_DAY[who]) * 100);
 
   const undo = { label: hi ? "वापस लाएँ" : "Undo", run: () => update({ plan }) }; // back to the plan as it is now
@@ -126,14 +131,14 @@ export default function Plan({ lang }: { lang: Lang }) {
   };
   const tidy = () => {
     update({ plan: better });
-    toast(hi ? `${saves.toFixed(0)} µg कम साँस में जाएगा` : `That is ${saves.toFixed(0)} µg less to breathe in`, "good", undo);
+    toast(cooler ? (hi ? "अब ज़्यादा गर्मी वाले समय से बाहर" : "Moved out of the worst heat") : hi ? `${saves.toFixed(0)} µg कम साँस में जाएगा` : `That is ${saves.toFixed(0)} µg less to breathe in`, "good", undo);
   };
 
   return (
     <div className="page plan">
       <h1>{hi ? "बाहर का समय तय करें" : "Plan your time outside"}</h1>
-      <p>{hi ? "हर काम को दिन में आगे-पीछे खिसकाएँ। काग़ज़ दिखाता है कि कितनी महीन धूल साँस में जाएगी।"
-        : "Slide each activity through the day. The paper shows how much fine dust you would breathe in."}</p>
+      <p>{hi ? "हर काम को दिन में आगे-पीछे खिसकाएँ। काग़ज़ दिखाता है कि कितनी महीन धूल साँस में जाएगी, और गर्मी ज़्यादा हो तो वह भी लिखा आता है।"
+        : "Slide each activity through the day. The paper shows how much fine dust you would breathe in, and each one says if it is too hot."}</p>
       <PlacePicker lang={lang} place={place} onPlace={(p) => { setHours(null); setPlace(p); }} />
       {error && <p role="alert">{error} <button className="plain" onClick={() => setTries((n) => n + 1)}>{t(lang, "retry")}</button></p>}
       {!hours && !error && <div className="desk" aria-busy="true"><div className="papers"><div className="skel round" /><div><div className="skel big" /><div className="skel" /></div></div><div><div className="skel tall" /><div className="skel" /><div className="skel tall" /><div className="skel" /></div></div>}
@@ -144,8 +149,10 @@ export default function Plan({ lang }: { lang: Lang }) {
             <div aria-live="polite">
               <p className="sum"><b>{now.toFixed(0)}</b> µg</p>
               <p>{hi ? `WHO की दिन भर की सीमा वाली हवा में 24 घंटे साँस लेने का ${share}%।` : `${share}% of what a whole day in air at the WHO limit would give you.`}</p>
-              {worthIt ? <button className="btn" onClick={tidy}>{hi ? `सबसे साफ़ समय चुनें, ${Math.round((saves / now) * 100)}% कम` : `Move to the cleanest times, ${Math.round((saves / now) * 100)}% less`}</button>
-                : plan.length > 0 && <p className="good">{hi ? "आपकी योजना सबसे साफ़ समय पर है।" : "Your plan is already at the cleanest times."}</p>}
+              {worthIt ? <button className="btn" onClick={tidy}>{cooler ? (hi ? "ज़्यादा गर्मी से बाहर रखें" : "Move out of the worst heat") : hi ? `सबसे साफ़ समय चुनें, ${Math.round((saves / now) * 100)}% कम` : `Move to the cleanest times, ${Math.round((saves / now) * 100)}% less`}</button>
+                : plan.length > 0 && (heat > 0 ? <p className="bad">{hi ? "पूरे दिन गर्मी ज़्यादा है। अंदर करें या टाल दें।" : "It is too hot for this all day. Do it indoors, or on another day."}</p>
+                  : <p className="good">{hi ? "आपकी योजना सबसे अच्छे समय पर है।" : "Your plan is already at the best times."}</p>)}
+              {heatMissing(hours, lang) && <p className="note">{heatMissing(hours, lang)}</p>}
             </div>
           </div>
           <div>
@@ -164,8 +171,8 @@ export default function Plan({ lang }: { lang: Lang }) {
               </div>
             )}
             <p className="note">{hi
-              ? `एक दाना = ${GRAIN_UG} µg। हिसाब: घंटेवार PM2.5 (Open-Meteo CAMS, इलाके का औसत, आपकी गली का नहीं) × साँस की औसत मात्रा (US EPA)। ठीक से लगा N95 लगभग 90% रोकता है। यह अनुमान है, चिकित्सा सलाह नहीं।`
-              : `One grain is ${GRAIN_UG} µg. It is hourly PM2.5 (Open-Meteo CAMS, an area average and not your street) times average breathing rates from the US EPA. A well-fitted N95 stops about 90%. This is an estimate, not medical advice.`}</p>
+              ? `एक दाना = ${GRAIN_UG} µg। हिसाब: घंटेवार PM2.5 (Open-Meteo CAMS, इलाके का औसत, आपकी गली का नहीं) × साँस की औसत मात्रा (US EPA)। ठीक से लगा N95 लगभग 90% रोकता है। गर्मी: बैठने या चलने के लिए 41° और मेहनत के लिए 32° जैसा लगने से ऊपर का समय छोड़ा जाता है (NOAA हीट इंडेक्स)। यह अनुमान है, चिकित्सा सलाह नहीं।`
+              : `One grain is ${GRAIN_UG} µg. It is hourly PM2.5 (Open-Meteo CAMS, an area average and not your street) times average breathing rates from the US EPA. A well-fitted N95 stops about 90%. Times that feel like 41°C or more, or 32°C for hard effort, are avoided (NOAA heat index). This is an estimate, not medical advice.`}</p>
           </div>
         </div>
       )}

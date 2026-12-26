@@ -109,6 +109,9 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
         "CREATE INDEX IF NOT EXISTS idx_actions_before ON actions(before_photo_path)"]),
     (2, "when the nightly backup ran", [
         "CREATE TABLE IF NOT EXISTS backup_runs (id INTEGER PRIMARY KEY, at TEXT NOT NULL, table_rows INTEGER, photos INTEGER, bytes INTEGER)"]),
+    (3, "what a report is about: waste, smoke or water", [
+        "ALTER TABLE actions ADD COLUMN report_kind TEXT",
+        "ALTER TABLE hotspots ADD COLUMN kind TEXT NOT NULL DEFAULT 'waste'"]),
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]

@@ -1,7 +1,7 @@
-// Help: what to do for breathing trouble, smoke or a fire, and one tap to call. It needs no data, so it also opens offline.
+// Help: what to do for breathing trouble, heat stroke, unsafe water, smoke or a fire, and one tap to call. It needs no data, so it also opens offline.
 import Tabs from "../components/Tabs";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { Lang } from "../api";
 import { useToast } from "../components/Toast";
 import { PhoneIcon } from "../icons";
@@ -11,7 +11,7 @@ const CALLS: { number: string; name: [string, string]; main?: boolean }[] = [
   { number: "112", name: ["Any emergency", "कोई भी आपात स्थिति"], main: true },
   { number: "108", name: ["Ambulance", "एम्बुलेंस"] }, { number: "101", name: ["Fire", "आग"] },
 ];
-type Kind = "breath" | "smoke" | "fire";
+type Kind = "breath" | "heat" | "water" | "smoke" | "fire";
 // Asthma steps: NHS, "How to treat an asthma attack" (nhs.uk/conditions/asthma), read on 26 December 2026.
 const STEPS: Record<Kind, { name: [string, string]; now: [string, string]; steps: [string, string][] }> = {
   breath: { name: ["Trouble breathing", "साँस में तकलीफ़"],
@@ -21,6 +21,23 @@ const STEPS: Record<Kind, { name: [string, string]; now: [string, string]; steps
       ["Blue reliever inhaler: 1 puff every 30 to 60 seconds until you feel better, up to 10 puffs. Shake it between puffs, and use a spacer if you have one.", "नीला रिलीवर इनहेलर: आराम होने तक हर 30 से 60 सेकंड में 1 पफ़, ज़्यादा से ज़्यादा 10। हर बार हिलाएँ, स्पेसर हो तो लगाएँ।"],
       ["AIR or MART inhaler: 1 puff every 1 to 3 minutes, up to 6 puffs.", "AIR या MART इनहेलर: हर 1 से 3 मिनट में 1 पफ़, ज़्यादा से ज़्यादा 6।"],
       ["If your doctor gave you a plan with other numbers, follow that plan.", "डॉक्टर ने अलग मात्रा बताई है तो वही मानें।"]] },
+  // Heat: Directorate General of Health Services advisory, 18 May 2026. Water: CDC, "How to Make Water Safe in an Emergency". Both read on 26 December 2026.
+  heat: { name: ["Heat stroke", "लू लगना"],
+    now: ["Call 108 or 112 now if someone who is very hot is confused, has fainted or has stopped sweating.",
+      "अगर किसी का शरीर बहुत गर्म है और वह उलझन में है, बेहोश है या पसीना आना बंद हो गया है, तो अभी 108 या 112 पर फ़ोन करें।"],
+    steps: [["Move them to a cool, shaded place right away.", "उन्हें तुरंत ठंडी, छाँव वाली जगह ले जाएँ।"],
+      ["Put cold water on as much skin as you can, and fan them.", "जितनी हो सके उतनी त्वचा पर ठंडा पानी डालें और पंखा करें।"],
+      ["If they are fully awake, give them water. Give nothing to drink to someone who has fainted or is confused.", "पूरी तरह होश में हों तो पानी दें। बेहोश या उलझन में हों तो कुछ न पिलाएँ।"],
+      ["Keep cooling them until help comes.", "मदद आने तक ठंडा करते रहें।"],
+      ["To prevent it, stay out of the sun from 12 to 3 pm, and drink water even when you aren't thirsty.", "बचाव के लिए 12 से 3 बजे तक धूप से दूर रहें और प्यास न हो तब भी पानी पिएँ।"]] },
+  water: { name: ["Unsafe water", "गंदा पानी"],
+    now: ["See a doctor today for severe vomiting, diarrhoea or a high fever. Call 108 or 112 if someone is too weak to drink or stand.",
+      "तेज़ उल्टी, दस्त या तेज़ बुखार हो तो आज ही डॉक्टर को दिखाएँ। कोई पानी पीने या खड़े होने लायक न हो तो 108 या 112 पर फ़ोन करें।"],
+    steps: [["If tap water smells, looks or tastes wrong, don't drink it, cook with it or brush your teeth with it.", "नल के पानी की गंध, रंग या स्वाद अलग हो तो उसे न पिएँ, न उससे खाना बनाएँ, न दाँत साफ़ करें।"],
+      ["If it is cloudy, first pour it through a clean cloth. Then keep it at a rolling boil for 1 minute, or 3 minutes in the mountains above 2,000 m.", "पानी मटमैला हो तो पहले साफ़ कपड़े से छानें। फिर 1 मिनट तक अच्छी तरह खौलाएँ। 2,000 मीटर से ऊँचे पहाड़ों में 3 मिनट।"],
+      ["Let it cool, and keep it in a clean container with a lid.", "ठंडा होने दें और साफ़, ढके बर्तन में रखें।"],
+      ["Boiling does not remove fuel or chemicals. If the water smells of them, use bottled water.", "उबालने से तेल या रसायन नहीं हटते। ऐसी गंध हो तो बोतल का पानी लें।"],
+      ["Tell your neighbours and the city water office, and report it here with one photo.", "पड़ोसियों और जल विभाग को बताएँ, और यहाँ एक फ़ोटो से रिपोर्ट करें।"]] },
   smoke: { name: ["Smoke around me", "आसपास धुआँ"],
     now: ["If the smoke is thick or someone feels faint, move them away from it and call 112.", "धुआँ घना हो या किसी को चक्कर आए तो उन्हें दूर ले जाएँ और 112 पर फ़ोन करें।"],
     steps: [["Move away from the smoke, or go indoors and close the windows and doors.", "धुएँ से दूर जाएँ, या अंदर जाकर खिड़की-दरवाज़े बंद करें।"],
@@ -36,7 +53,9 @@ const STEPS: Record<Kind, { name: [string, string]; now: [string, string]; steps
 export default function Help({ lang }: { lang: Lang }) {
   const hi = lang === "hi", i = hi ? 1 : 0;
   const toast = useToast();
-  const [kind, setKind] = useState<Kind>("breath");
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("what") ?? "", kind: Kind = asked in STEPS ? asked as Kind : "breath";
+  const setKind = (k: Kind) => setParams({ what: k }, { replace: true, preventScrollReset: true });
   const [finding, setFinding] = useState(false);
 
   /** Send a map link of where the phone is, through whatever app the person picks. */
@@ -68,9 +87,9 @@ export default function Help({ lang }: { lang: Lang }) {
       </Tabs>
       <p className="urgentnote">{now.now[i]}</p>
       <ol className="todo">{now.steps.map((s) => <li key={s[0]}>{s[i]}</li>)}</ol>
-      {kind === "smoke" && <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report it"}</Link>}
-      <p className="note end">{hi ? "यह सामान्य प्राथमिक जानकारी है, डॉक्टर की सलाह की जगह नहीं। दमे के चरण: NHS (ब्रिटेन)। यह पेज बिना इंटरनेट भी खुलता है, अगर आप साइट पहले खोल चुके हैं।"
-        : "General first steps, not a replacement for a doctor. The asthma steps are from the NHS in the UK. This page also opens without internet once you have visited the site."} <a href="https://www.nhs.uk/conditions/asthma/" target="_blank" rel="noreferrer">nhs.uk</a></p>
+      {(kind === "smoke" || kind === "water") && <Link className="btn" to={`/act?kind=${kind}`}>{hi ? "रिपोर्ट करें" : "Report it"}</Link>}
+      <p className="note end">{hi ? "यह सामान्य प्राथमिक जानकारी है, डॉक्टर की सलाह की जगह नहीं। दमे के चरण: NHS (ब्रिटेन)। लू: भारत का स्वास्थ्य सेवा महानिदेशालय। पानी: CDC (अमेरिका)। यह पेज बिना इंटरनेट भी खुलता है, अगर आप साइट पहले खोल चुके हैं।"
+        : "General first steps, not a replacement for a doctor. The asthma steps follow the NHS in the UK, the heat steps India's Directorate General of Health Services, and the water steps the CDC in the US. This page also opens without internet once you have visited the site."} <a href="https://www.nhs.uk/conditions/asthma/" target="_blank" rel="noreferrer">nhs.uk</a>, <a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/may/doc2026518872201.pdf" target="_blank" rel="noreferrer">pib.gov.in</a>, <a href="https://www.cdc.gov/water-emergency/about/index.html" target="_blank" rel="noreferrer">cdc.gov</a></p>
     </div>
   );
 }

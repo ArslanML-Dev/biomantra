@@ -1,12 +1,12 @@
-// Reports: every checked dumping report, how far it has come, its photo, and the same spots on a map.
+// Reports: every checked report of waste, smoke or bad water, how far it has come, its photo, and the same spots on a map.
 import Tabs from "../components/Tabs";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { dateTime, dayMonth } from "../air";
-import { api, openDataUrl, uploadUrl, type Hotspot, type Lang } from "../api";
+import { api, openDataUrl, uploadUrl, type Hotspot, type Lang, type ReportKind } from "../api";
 import { t } from "../i18n";
 import View from "../components/View";
-import { STEPS, StepBar, placeName, stepNote, stepOf, stepText } from "../components/ReportSteps";
+import { STEPS, StepBar, kindName, placeName, stepNote, stepOf, stepText } from "../components/ReportSteps";
 import BeforeAfter from "../components/BeforeAfter";
 import Example from "../components/Example";
 import Together, { seenText } from "../components/Together";
@@ -20,19 +20,26 @@ const SpotMap = lazy(() => import("../components/SpotMap")); // the map library 
 
 type Order = "new" | "most" | "near";
 const SHOWS: { key: string; name: [string, string]; has: (s: Hotspot) => boolean }[] = [
-  { key: "all", name: ["All", "सभी"], has: () => true }, { key: "open", name: ["Still dirty", "अभी गंदी"], has: (s) => s.open }, { key: "clean", name: ["Clean", "साफ़"], has: (s) => !s.open },
+  { key: "all", name: ["All", "सभी"], has: () => true }, { key: "open", name: ["Open", "बाकी"], has: (s) => s.open }, { key: "clean", name: ["Solved", "हल हुई"], has: (s) => !s.open },
 ];
+
+const REPORT_WORDS: Record<ReportKind, [string, string]> = {
+  waste: ["Dumped waste", "Please arrange a clean-up. Burning waste here would make the air worse for everyone nearby."],
+  smoke: ["Burning waste or smoke", "Please put it out safely, remove the waste and stop it being burned here again."],
+  water: ["Dirty tap water, a leak or sewage", "Please test the water, repair the pipe or drain, and tell people here when the water is safe to drink."],
+};
 
 /** Plain-text complaint for a spot, ready to forward to the municipal body or the Swachhata app. */
 function reportText(h: Hotspot): string {
+  const [what, ask] = REPORT_WORDS[h.kind ?? "waste"];
   return [
-    `Dumped waste reported on Bio Mantra (#${h.id}). The photo, time and place were checked.`,
+    `${what} reported on Bio Mantra (#${h.id}). The photo, time and place were checked.`,
     `Reported: ${dateTime(h.created_at, "en")}.`,
     h.place ? `Place: ${h.place}` : "",
     h.seen ? `${h.seen + 1} people have reported it.` : "",
     `Location: https://www.openstreetmap.org/?mlat=${h.lat}&mlon=${h.lon}#map=18/${h.lat}/${h.lon}`,
     h.photo_url ? `Photo: ${uploadUrl(h.photo_url)}` : "",
-    "Please arrange a clean-up. Burning waste here makes the air worse for everyone nearby.",
+    ask,
   ].filter(Boolean).join("\n");
 }
 
@@ -40,7 +47,7 @@ function reportText(h: Hotspot): string {
 function Detail({ spot, lang }: { spot: Hotspot; lang: Lang }) {
   const hi = lang === "hi" ? 1 : 0;
   const toast = useToast();
-  const done = stepOf(spot);
+  const done = stepOf(spot), waste = (spot.kind ?? "waste") === "waste";
   const share = async () => {
     const text = reportText(spot);
     try {
@@ -51,6 +58,8 @@ function Detail({ spot, lang }: { spot: Hotspot; lang: Lang }) {
   return (
     <>
       <h2>{placeName(spot, lang)}</h2>
+      <p className="note">{kindName(spot, lang)}</p>
+      {spot.open && spot.kind === "water" && <p className="urgentnote">{hi ? "यहाँ का पानी उबालकर ही पिएँ।" : "Boil the water here before you drink it."} <Link to="/help?what=water">{hi ? "क्या करें" : "What to do"}</Link></p>}
       {spot.photo_url && spot.proof_url ? <BeforeAfter key={spot.id} before={spot.photo_url} after={spot.proof_url} lang={lang} />
         : spot.photo_url && <img className="photo" src={uploadUrl(spot.photo_url)} alt={hi ? "रिपोर्ट की फ़ोटो" : "Photo sent with the report"} />}
       <Together spot={spot} lang={lang} />
@@ -60,8 +69,8 @@ function Detail({ spot, lang }: { spot: Hotspot; lang: Lang }) {
         ))}
       </ol>
       <div className="row">
-        {spot.open && <Link className="btn" to={`/act?report=${spot.id}`}>{hi ? "सफ़ाई की फ़ोटो भेजें" : "It's clean now, send proof"}</Link>}
-        {spot.open && <button className="plain" onClick={() => void share()}>{hi ? "नगर निगम को भेजें" : "Send to the city office"}</button>}
+        {spot.open && <Link className={waste ? "btn" : "btn quiet"} to={`/act?report=${spot.id}`}>{waste ? (hi ? "सफ़ाई की फ़ोटो भेजें" : "It's clean now, send proof") : hi ? "ठीक होने की फ़ोटो भेजें" : "It's solved, send proof"}</Link>}
+        {spot.open && <button className={waste ? "plain" : "btn"} onClick={() => void share()}>{hi ? "नगर निगम को भेजें" : "Send to the city office"}</button>}
         <a className="plain" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${spot.lat}&mlon=${spot.lon}#map=18/${spot.lat}/${spot.lon}`}>{hi ? "जगह खोलें" : "Open the location"}</a>
       </div>
     </>
@@ -124,15 +133,15 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
 
   const clean = all.filter((s) => !s.open).length;
   const title = !spots ? (hi ? "रिपोर्टें" : "Reports")
-    : spots.length ? (hi ? `${spots.length} में से ${clean} जगहें साफ़` : `${clean} of ${spots.length} spots are clean`)
+    : spots.length ? (hi ? `${spots.length} में से ${clean} समस्याएँ हल` : `${clean} of ${spots.length} problems solved`)
       : (hi ? "अभी कोई रिपोर्ट नहीं" : "No reports yet");
 
   return (
     <>
       <View photo="smoke" pm={smoke} hour={13} lang={lang} title={title} className="reports">
         <p className="lead">{error || (!spots ? t(lang, "loading")
-          : spots.length ? (hi ? "जितना काम बाकी है, तस्वीर में उतना धुआँ है। सफ़ाई होते ही छँट जाता है।" : "The smoke in the picture is the work still to do. It clears as each spot is cleaned.")
-            : (hi ? "कैंपस पर कचरा दिखे तो एक फ़ोटो भेजें। वह सफ़ाई होने तक यहाँ दिखेगी।" : "If you see dumped waste on campus, send one photo. You can follow it here until it is cleaned."))}</p>
+          : spots.length ? (hi ? "जितना काम बाकी है, तस्वीर में उतना धुआँ है। समस्या हल होते ही छँट जाता है।" : "The smoke in the picture is the work still to do. It clears as each problem is solved.")
+            : (hi ? "कैंपस पर धुआँ, कचरा या गंदा पानी दिखे तो एक फ़ोटो भेजें। वह ठीक होने तक यहाँ दिखेगी।" : "If you see smoke, dumped waste or bad water on campus, send one photo. You can follow it here until it is solved."))}</p>
         <div className="row">
           <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report a problem"}</Link>
           {error && <button className="plain" onClick={load}>{t(lang, "retry")}</button>}
@@ -163,7 +172,7 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
               {sorted.map((s) => (
                 <li key={s.id}><button aria-pressed={s.id === picked?.id} onClick={() => pick(s.id)}>
                   <strong>{placeName(s, lang)}</strong><span className={s.open ? "bad" : "good"}>{stepText(s, lang)}</span>
-                  <small>{[me && distance(metres(me, s), hi), dayMonth(s.created_at, lang), seenText(s, hi), s.drive && (hi ? `सफ़ाई का दिन ${dayMonth(s.drive.starts_at, lang)}` : `clean-up day ${dayMonth(s.drive.starts_at, lang)}`)].filter(Boolean).join(", ")}<StepBar done={stepOf(s)} /></small></button></li>
+                  <small>{[kindName(s, lang), me && distance(metres(me, s), hi), dayMonth(s.created_at, lang), seenText(s, hi), s.drive && (hi ? `सफ़ाई का दिन ${dayMonth(s.drive.starts_at, lang)}` : `clean-up day ${dayMonth(s.drive.starts_at, lang)}`)].filter(Boolean).join(", ")}<StepBar done={stepOf(s)} /></small></button></li>
               ))}
             </ul>
           )}

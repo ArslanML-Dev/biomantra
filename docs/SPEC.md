@@ -164,6 +164,8 @@ CREATE TABLE hotspots (
   lat REAL, lon REAL, created_at TEXT, cleaned_action_id INTEGER, cleaned_at TEXT
 );
 ```
+Migration 3 adds `actions.report_kind` (null for other actions) and `hotspots.kind` (`waste`, `smoke` or `water`; older rows are `waste`). `action_type` stays `dumping_report` for all three, so older apps keep working.
+
 **Seed data:**
 - **Institutions:** CSE-DS, CSE-AI, CSE-AIML, CSE-IT, ECE.
 - **Users:** two per institution, with demo names.
@@ -184,6 +186,7 @@ Order matters: run the cheap checks first, AI last.
      - *Prototype stand-in:* COCO has no "bin" class. Explain this on the About page.
    - `cleanup`: requires `before_photo`; count litter objects (conf ≥ 0.25) before and after. Pass if `after < before`; confidence = `min(1, (before - after) / max(1, before))`.
    - `dumping_report`: at least 2 litter objects; confidence = mean of the top-2 confidences.
+   - Reports of `smoke` and `water`, and the proof that they are solved, skip the model and always become **needs_review**: the litter model cannot judge them.
 5. **Decision:**
    - `conf ≥ AUTO_APPROVE` → **approved**
    - `REVIEW_FLOOR ≤ conf < AUTO_APPROVE` → **needs_review**
@@ -221,7 +224,7 @@ Order matters: run the cheap checks first, AI last.
 
 `POST /actions` (multipart/form-data)
 - Needs a signed-in person (see Accounts below), who gets the points.
-- Fields: `action_type`, `lat`, `lon`, `client_time` (ISO 8601), `photo` (file), `before_photo` (file, cleanup only), `place` (optional, dumping reports), `report_id` (cleanup of a known report: its own photo is the "before", and the new photo must be taken within 150 m of it).
+- Fields: `action_type`, `lat`, `lon`, `client_time` (ISO 8601), `photo` (file), `before_photo` (file, cleanup only), `place` (optional, dumping reports), `report_kind` (optional, dumping reports: `waste` (default), `smoke` or `water`), `report_id` (cleanup of a known report: its own photo is the "before", and the new photo must be taken within 150 m of it).
 - Response:
 ```json
 {"id":17,"status":"needs_review","confidence":0.48,"points":0,
@@ -234,7 +237,7 @@ Order matters: run the cheap checks first, AI last.
 [{"rank":1,"id":2,"name":"CSE-DS","points_total":40,"points_week":22,"goal":50,"progress":0.44}]
 ```
 
-`GET /hotspots` → one row per checked dumping report: `id`, `lat`, `lon`, `place`, `sent_at`, `created_at` (checked), `assigned_to`, `assigned_at`, `due_at`, `fixed_at`, `open`, `cleaned_at`, `photo_url`, `proof_url`.
+`GET /hotspots` → one row per checked report: `id`, `kind`, `lat`, `lon`, `place`, `sent_at`, `created_at` (checked), `assigned_to`, `assigned_at`, `due_at`, `fixed_at`, `open`, `cleaned_at`, `photo_url`, `proof_url`.
 
 **Accounts** (`backend/app/accounts.py`). No email is needed; a recovery code is shown once at sign-up.
 - `POST /auth/register` `{username, password, name, institution_id, pow_challenge, pow_nonce}`, `POST /auth/login` `{username, password}`, `POST /auth/recover` `{username, code, password}`, `POST /auth/logout`.
@@ -284,6 +287,7 @@ Photos: `/uploads/{file}`, public once the action is approved, otherwise with a 
    - Show a result screen: the status badge, the reasons, the points and the detections list.
    - **On the website (not native):** show "Actions can only be submitted from the Bio Mantra app," using `Capacitor.isNativePlatform()`.
 3. **`/leaderboard`:** Users / Institutions tabs, ranked list and weekly progress bars.
+   - **Best time, heat first** (`air.ts`, `plan.ts`, `routes.ts`): of the possible times, take the ones least above the heat limit, then the one with the least PM2.5. The limit is 41 °C "feels like" (Open-Meteo `apparent_temperature`), or 32 °C for running, sport and other effort. If the heat forecast is missing, the page says so and uses PM2.5 alone.
 4. **`/map`:** a Leaflet map centred on (LAT, LON), with a forecast circle in the category colour and red markers for open hotspots.
 5. **`/admin`:**
    - Ask for the token (store it in `sessionStorage`).

@@ -13,7 +13,12 @@ const WORDS: [Kind, RegExp][] = [
   ["walk", /\b(walk\w*|stroll|sair|tahal\w*|ghoom\w*|ghum\w*|go out|step out|bahar|outside)\b|सैर|टहल|घूम|बाहर/],
 ];
 const HELP = /can'?t breathe|cannot breathe|breathless|trouble breathing|asthma attack|ambulance|emergency|\bsaans\b|साँस|सांस|एम्बुलेंस/;
-const WASTE = /\b(garbage|trash|litter|waste|dump\w*|smoke|burn\w*|kachr\w*|kooda|kuda|dhua\w*|jal raha|jala\w*)\b|कचर|कूड़|धुआ|धुएँ|जल रह/;
+const HEAT = /\b(heat ?stroke|sun ?stroke|heat exhaustion|loo lag\w*|lu lag\w*)\b|लू लग/;
+const WATER = /\b(water|tap|pipe|pani|paani|nal)\b|पानी|नल/;
+const ILL = /\b(ill|sick|vomit\w*|diarrh\w*|loose motions?|ulti|dast|boil\w*)\b|उल्टी|दस्त|उबाल/;
+const BAD_WATER = /\b(sewage|sewer|gutter)\b|सीवर|गटर/, BAD = /\b(dirty|bad|brown|yellow|black|muddy|smell\w*|stink\w*|leak\w*|burst|broken|ganda|gandaa|gande|badbu\w*|unsafe|contaminated)\b|गंदा|गंदे|बदबू|टूट|रिस/;
+const SMOKE = /\b(smoke|burn\w*|dhua\w*|jal raha|jala\w*)\b|धुआ|धुएँ|जल रह/;
+const WASTE = /\b(garbage|trash|litter|waste|dump\w*|kachr\w*|kooda|kuda)\b|कचर|कूड़/;
 const NEAR: [string, RegExp][] = [
   ["hospital", /\b(hospital|doctor|clinic|aspatal|haspatal)\b|अस्पताल|डॉक्टर/],
   ["chemist", /\b(chemist|pharmacy|medical store|medicine|dawa\w*|buy .*mask)\b|दवा|केमिस्ट/],
@@ -62,9 +67,12 @@ function minutesIn(text: string): number | null {
 
 export function understand(said: string): Asked {
   const text = said.trim().toLowerCase().replace(/\s+/g, " ");
+  if (HEAT.test(text)) return { type: "page", to: "/help?what=heat" };
+  if (WATER.test(text) && ILL.test(text)) return { type: "page", to: "/help?what=water" };
   if (HELP.test(text)) return { type: "page", to: "/help" };
   const isQuestion = /^(why|what|how|who|is|are|does|do|kyun|kyon|kya|क्यों|क्या|कैसे)\b|^(क्यों|क्या|कैसे)/.test(text);
-  if (WASTE.test(text) && !isQuestion) return { type: "page", to: `/act?say=${encodeURIComponent(said.trim().slice(0, 60))}` };
+  const report = BAD_WATER.test(text) || (WATER.test(text) && BAD.test(text)) ? "water" : SMOKE.test(text) ? "smoke" : WASTE.test(text) ? "waste" : null;
+  if (report && !isQuestion) return { type: "page", to: `/act?kind=${report}&say=${encodeURIComponent(said.trim().slice(0, 60))}` };
   const kind = WORDS.find(([, r]) => r.test(text))?.[0];
   const way = isQuestion ? null : trip(text);
   if (way) return { type: "page", to: `/go?${new URLSearchParams({ ...(way.from ? { from: way.from } : {}), to: way.to })}` };

@@ -31,7 +31,7 @@ export default function IndiaMap({ lang, onPlace }: { lang: Lang; onPlace: (p: P
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
 
-  const load = () => { setFailed(false); fetchHours(CITIES).then((all) => setAir(all.map((h) => h.slice(0, 24)))).catch(() => setFailed(true)); };
+  const load = () => { setFailed(false); fetchHours(CITIES, false).then((all) => setAir(all.map((h) => h.slice(0, 24)))).catch(() => setFailed(true)); };
   useEffect(load, []);
   useEffect(() => {
     if (!playing) return;

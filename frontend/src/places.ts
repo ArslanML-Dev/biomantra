@@ -38,6 +38,7 @@ export async function searchPlaces(words: string, hi: boolean, signal: AbortSign
   return results.map((r) => ({ name: r.name, region: [r.admin2, r.admin1].filter((x) => x && x !== r.name).join(", "), lat: r.latitude, lon: r.longitude }));
 }
 
+type HourlyHeat = { hourly: { time: string[]; apparent_temperature: (number | null)[] } };
 type HourlyAnswer = { hourly: { time: string[]; pm2_5: (number | null)[] } };
 
 const AIR_KEY = "air:";
@@ -47,17 +48,34 @@ const fromNow = (hours: Hour[]): Hour[] => {
   return hours.filter((h) => new Date(h.t).getTime() >= from).slice(0, 36);
 };
 
-/** Hourly PM2.5 from this hour on, up to 36 hours, for each place in order. One request for all of them.
- *  The answer is kept on this device; without internet the hours still ahead come from there. */
-export async function fetchHours(places: Place[]): Promise<Hour[][]> {
-  const list = (pick: (p: Place) => number) => places.map((p) => pick(p).toFixed(4)).join(",");
-  const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${list((p) => p.lat)}&longitude=${list((p) => p.lon)}&hourly=pm2_5&forecast_days=3&timezone=GMT`;
+/** "Feels like" for each place, by hour. Without an answer the air still shows, so this never fails. */
+async function fetchHeat(where: string): Promise<Map<string, number>[]> {
   try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    const resp = await fetch(`https://api.open-meteo.com/v1/forecast?${where}&hourly=apparent_temperature&forecast_days=3&timezone=GMT`, { signal: AbortSignal.timeout(8000) });
+    if (!resp.ok) return [];
+    const body = await resp.json() as HourlyHeat | HourlyHeat[];
+    return (Array.isArray(body) ? body : [body]).map(({ hourly }) => new Map(hourly.time.flatMap((time, k) => {
+      const feels = hourly.apparent_temperature[k];
+      return feels === null ? [] : [[time, feels] as const];
+    })));
+  } catch { return []; }
+}
+
+/** Hourly PM2.5 (and heat, unless not wanted) from this hour on, up to 36 hours, for each place in order. One request for all of them.
+ *  The answer is kept on this device; without internet the hours still ahead come from there. */
+export async function fetchHours(places: Place[], withHeat = true): Promise<Hour[][]> {
+  const list = (pick: (p: Place) => number) => places.map((p) => pick(p).toFixed(4)).join(",");
+  const where = `latitude=${list((p) => p.lat)}&longitude=${list((p) => p.lon)}`;
+  const url = `https://air-quality-api.open-meteo.com/v1/air-quality?${where}&hourly=pm2_5&forecast_days=3&timezone=GMT`;
+  try {
+    const [resp, heat] = await Promise.all([fetch(url, { signal: AbortSignal.timeout(20000) }), withHeat ? fetchHeat(where) : []]);
     if (!resp.ok) throw new Error(`Open-Meteo ${resp.status}`);
     const body = await resp.json() as HourlyAnswer | HourlyAnswer[]; // one place gives an object, several give a list
     return (Array.isArray(body) ? body : [body]).map(({ hourly }, i) => {
-      const hours = hourly.time.map((time, k) => ({ t: `${time}:00Z`, pm25: hourly.pm2_5[k] })).filter((h): h is Hour => h.pm25 !== null);
+      const hours = hourly.time.flatMap((time, k): Hour[] => {
+        const pm25 = hourly.pm2_5[k];
+        return pm25 === null ? [] : [{ t: `${time}:00Z`, pm25, feels: heat[i]?.get(time) }];
+      });
       if (places.length <= MAX_PLACES + 1) localStorage.setItem(airKey(places[i]), JSON.stringify(hours));
       return fromNow(hours);
     });

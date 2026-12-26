@@ -103,7 +103,10 @@ export type Meta = {
 export type LeaderRow = {
   rank: number; id: number; name: string; points_total: number; points_week: number; goal: number; progress: number;
 };
+/** What a report is about. */
+export type ReportKind = "waste" | "smoke" | "water";
 export type Hotspot = {
+  kind?: ReportKind; // missing = waste, from a server before this was added
   id: number; lat: number; lon: number; created_at: string; open: boolean; cleaned_at: string | null; photo_url?: string | null;
   place: string | null; assigned_to: string | null; assigned_at: string | null; due_at: string | null;
   fixed_at: string | null; sent_at: string | null; proof_url: string | null; typed_place?: string | null; // typed_place: staff only
@@ -122,7 +125,7 @@ export type ReportStep = {
   step: "assign" | "fixed" | "reopen" | "rename" | "remove"; team?: string; days?: number; place?: string;
 };
 export type MyAction = {
-  place: string | null; report_id: number | null;
+  place: string | null; report_id: number | null; report_kind: ReportKind | null;
   id: number; action_type: string; status: ActionResult["status"]; points: number; confidence: number | null;
   reasons: string[]; server_time: string; photo_url: string;
 };
@@ -154,8 +157,8 @@ export type ActionResult = {
   points: number; reasons: string[]; detections: Detection[];
 };
 export type ReviewItem = {
-  place: string | null;
-  id: number; user_name: string; action_type: string; confidence: number; server_time: string;
+  place: string | null; report_kind: ReportKind | null;
+  id: number; user_name: string; action_type: string; confidence: number | null; server_time: string;
   photo_url: string; before_photo_url: string | null; detections: Detection[]; reasons: string[];
 };
 

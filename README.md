@@ -32,7 +32,9 @@
 
 Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
 
-So Bio Mantra does two jobs. It forecasts **tomorrow's PM2.5 and CPCB air-quality category** for my campus and explains it in one plain English or Hindi sentence using SHAP. And it **rewards real eco-actions**: you take a live photo on your phone, the server checks it is not faked or reused, YOLOv8 looks at it, and only then do you get points. Dumping reports that pass become hotspots on the map until someone verifies a clean-up.
+**The aim: stay safe in the air, heat and water around you, and get what spoils them fixed.**
+
+So Bio Mantra does two jobs. It forecasts **tomorrow's PM2.5 and CPCB air-quality category** for my campus and explains it in one plain English or Hindi sentence using SHAP. And it **rewards real eco-actions**: you take a live photo on your phone, the server checks it is not faked or reused, YOLOv8 looks at it, and only then do you get points. Reports of dumped waste, burning and bad water that pass become hotspots on the map until someone proves they are solved. A person, not the model, checks smoke and water.
 
 It is my B.Tech CSE (Data Science) mini project: one FastAPI backend, and one React codebase that ships as both the website and the Android app through Capacitor.
 
@@ -61,6 +63,17 @@ Today opens on a photo of Gautam Buddha University. Its haze, light and street l
 
 - **1.67 million deaths** in India in 2019 were attributable to air pollution, **17.8% of all deaths** in the country that year. ([India State-Level Disease Burden Initiative, *The Lancet Planetary Health*, 2021](https://doi.org/10.1016/S2542-5196(20)30298-9))
 - The same study put the economic loss from these deaths and illness at **US$36.8 billion, 1.36% of India's GDP**.
+
+## Problems it works on, and the papers behind them
+
+| Problem | What the paper found | What answers it here |
+|---|---|---|
+| Heat and dust together | Two-day heatwaves: about 15% more daily deaths in 10 Indian cities ([2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11790314/)). Heat was linked to more deaths when PM2.5 was high, in 620 cities outside India ([2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10702017/)) | Every "best time" leaves out dangerous heat first, then picks the cleanest air. Heat stroke steps in Help |
+| Burning waste | India and China together: about half of the world's particle pollution from burning household waste, by one model ([2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC8748894/)) | Report smoke with one photo, followed until it is solved |
+| Unsafe tap water | 565 reported cholera outbreaks in India, 2011 to 2020; dirty drinking water is one cause ([2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9099871/)) | Report the tap, leak or sewer. Steps to make water safe in Help |
+| Reports that go nowhere | 160 waterways in China: water improved when findings went to the government, with no measurable change from posters ([2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8307295/)) | "Send to the city office" on every open report |
+
+These studies explain the choice of problems. They do not measure Bio Mantra itself.
 
 ## The whole thing on one page
 

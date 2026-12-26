@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, cachedForecast, type Forecast, type Hotspot, type Lang } from "../api";
-import { bandOf, cleanest, clock, dateTime, hourIn, isToday, span, type Hour, type Window } from "../air";
+import { TOO_HOT, bandOf, cleanest, clock, dateTime, heatMissing, hottest, hourIn, isToday, span, type Hour, type Window } from "../air";
 import { understand, type Wish } from "../ask";
 import { shareCard } from "../card";
 import { categoryName, t } from "../i18n";
@@ -13,23 +13,23 @@ import PlacePicker from "../components/PlacePicker";
 import PmChart from "../components/PmChart";
 import Say from "../components/Say";
 import View, { type ViewHandle } from "../components/View";
-import { StepBar, placeName, stepOf, stepText } from "../components/ReportSteps";
+import { StepBar, kindName, placeName, stepOf, stepText } from "../components/ReportSteps";
 import { useToast } from "../components/Toast";
 import { reducedMotion } from "../components/hooks";
 import { usePull } from "../components/usePull";
 import { ArrowIcon, IndiaIcon, LungsIcon, PlaceIcon, PlanIcon, RouteIcon, ShareIcon, SmokeIcon } from "../icons";
 import { chosenPlace, fetchHours, placeLabel, samePlace, CAMPUS, type Place } from "../places";
-import { KINDS, addToPlan, cleanestPlan, dose, meanDuring, offsetOf, slotAt, timeAt, type Activity, type Kind, type Who } from "../plan";
+import { KINDS, addToPlan, cleanestPlan, dose, feelsDuring, heatLimit, heatOf, meanDuring, offsetOf, slotAt, timeAt, type Activity, type Kind, type Who } from "../plan";
 
 const RETRY_SECONDS = [5, 10, 20, 30]; // automatic retries while the free server wakes up
 const REFRESH_MS = 30 * 60 * 1000; // refresh the air every 30 min while the tab is visible
 
 const TASKS = [
   { to: "/go", icon: RouteIcon, name: ["Find the cleaner way", "साफ़ रास्ता खोजें"], note: ["Walk, cycle or cab, and when to leave", "पैदल, साइकिल या कैब, और कब निकलें"] },
-  { to: "/act", icon: SmokeIcon, name: ["Report smoke or waste", "धुआँ या कचरा बताएँ"], note: ["One photo, followed until it is clean", "एक फ़ोटो, सफ़ाई होने तक"] },
-  { to: "/help", icon: LungsIcon, name: ["Trouble breathing", "साँस में तकलीफ़"], note: ["What to do now, and who to call", "अभी क्या करें, किसे फ़ोन करें"], urgent: true },
+  { to: "/act", icon: SmokeIcon, name: ["Report smoke, waste or bad water", "धुआँ, कचरा या गंदा पानी बताएँ"], note: ["One photo, followed until it is solved", "एक फ़ोटो, ठीक होने तक"] },
+  { to: "/help", icon: LungsIcon, name: ["Need help now", "अभी मदद चाहिए"], note: ["Breathing, heat stroke, unsafe water, fire", "साँस, लू, गंदा पानी, आग"], urgent: true },
   { to: "/near", icon: PlaceIcon, name: ["Near me", "मेरे पास"], note: ["Hospitals, chemists, parks, indoor places", "अस्पताल, दवा, पार्क, अंदर की जगहें"] },
-  { to: "/plan", icon: PlanIcon, name: ["Plan my day", "दिन की योजना"], note: ["See the dust you would breathe in", "देखें कितनी धूल साँस में जाएगी"] },
+  { to: "/plan", icon: PlanIcon, name: ["Plan my day", "दिन की योजना"], note: ["Miss the worst dust and heat", "ज़्यादा धूल और गर्मी से बचें"] },
   { to: "/air?view=map", icon: IndiaIcon, name: ["Air across India", "पूरे भारत की हवा"], note: ["Play the next 24 hours on a map", "अगले 24 घंटे नक्शे पर चलाएँ"] },
 ];
 
@@ -57,14 +57,15 @@ const PEOPLE: { kind: Kind; who: Who; name: [string, string]; hours: number; adv
     ["Stay in with the windows closed. See a doctor for any breathing trouble.", "खिड़कियाँ बंद रखकर अंदर रहें। साँस में तकलीफ़ हो तो डॉक्टर से मिलें।"]] },
 ];
 
-/** The big answer for the day, from the cleanest two hours. */
+/** The big answer for the day, from the best two hours. */
 function answer(best: Window | null, hours: Hour[], lang: Lang): string {
   const hi = lang === "hi";
   if (!best) return hi ? "आज की हवा" : "The air today";
   const worst = Math.max(...hours.slice(0, 24).map((h) => h.pm25));
-  if (worst <= 60) return hi ? "बाहर जाएँ, हवा ठीक है" : "Go out any time, the air is fine";
+  const hot = (hottest(hours.slice(0, 24)) ?? 0) >= TOO_HOT;
+  if (worst <= 60 && !hot) return hi ? "बाहर जाएँ, हवा ठीक है" : "Go out any time, the air is fine";
   const day = isToday(best.start) ? "" : hi ? "कल " : " tomorrow";
-  if (best.pm25 > 120) return hi ? `अंदर रहें, या ${day}${span(best, lang)} के बीच निकलें` : `Stay in, or go out ${span(best, lang)}${day}`;
+  if (best.pm25 > 120 || (best.feels ?? 0) >= TOO_HOT) return hi ? `अंदर रहें, या ${day}${span(best, lang)} के बीच निकलें` : `Stay in, or go out ${span(best, lang)}${day}`;
   return hi ? `${day}${span(best, lang)} के बीच बाहर जाएँ` : `Go out between ${span(best, lang, "and")}${day}`;
 }
 
@@ -125,17 +126,20 @@ function tell(wish: Wish, hours: Hour[], lang: Lang): Told {
   const from = offsetOf(slot, hours), start = timeAt(from, hours), pm = meanDuring(a, hours), band = bandOf(pm);
   const mine = dose(a, from, hours, wish.who), least = dose({ ...a }, offsetOf(best, hours), hours, wish.who);
   const less = Math.round((1 - least / mine) * 100);
+  const feels = feelsDuring(a, from, hours), heat = heatOf(a, from, hours), then = offsetOf(best, hours);
+  const cooler = heatOf(a, then, hours) < heat, feelsThen = feelsDuring(a, then, hours);
   const day = (d: Date) => (isToday(d.toISOString()) ? "" : hi ? " कल" : " tomorrow");
   const bestStart = timeAt(offsetOf(best, hours), hours), bestWhen = `${halfClock(bestStart, lang)}${day(bestStart)}`;
   const name = KINDS[wish.kind].name[i], when = `${halfClock(start, lang)}${day(start)}`;
-  const verdict = band.tier === 1 ? (hi ? "ठीक है" : "is fine") : band.tier === 2 ? (hi ? "चलेगा, पर आराम से" : "is okay, take it easy") : band.tier === 3 ? (hi ? "कम रखें" : "is better kept short") : hi ? "न करें" : "is best skipped";
+  const verdict = heat ? (hi ? "ज़्यादा गर्मी है" : "is too hot") : band.tier === 1 ? (hi ? "ठीक है" : "is fine") : band.tier === 2 ? (hi ? "चलेगा, पर आराम से" : "is okay, take it easy") : band.tier === 3 ? (hi ? "कम रखें" : "is better kept short") : hi ? "न करें" : "is best skipped";
   const kid = wish.who === "child" ? (hi ? "बच्चे की" : "A child") : hi ? "आपकी" : "You";
   return {
-    big: wish.slot === null ? (hi ? `${name} के लिए सबसे साफ़ समय ${when}` : `${name}: ${when} is the cleanest time`) : hi ? `${when} ${name.toLowerCase()}: ${verdict}` : `${name} at ${when} ${verdict}`,
-    line: hi ? `तब PM2.5 ${pm.toFixed(0)} है, ${categoryName(lang, band.name)}। ${kid} साँस में लगभग ${mine.toFixed(0)} µg धूल जाएगी।`
-      : `PM2.5 is ${pm.toFixed(0)} then, ${band.name.toLowerCase()}. ${kid} would breathe in about ${mine.toFixed(0)} µg of dust${wish.mask ? " with an N95 that fits" : ""}.`,
+    big: wish.slot === null ? (hi ? `${name} के लिए सबसे अच्छा समय ${when}` : `${name}: ${when} is the best time`) : hi ? `${when} ${name.toLowerCase()}: ${verdict}` : `${name} at ${when} ${verdict}`,
+    line: hi ? `तब PM2.5 ${pm.toFixed(0)} है, ${categoryName(lang, band.name)}। ${kid} साँस में लगभग ${mine.toFixed(0)} µg धूल जाएगी।${feels === undefined ? "" : ` ${feels.toFixed(0)}° जैसा लगेगा।`}`
+      : `PM2.5 is ${pm.toFixed(0)} then, ${band.name.toLowerCase()}. ${kid} would breathe in about ${mine.toFixed(0)} µg of dust${wish.mask ? " with an N95 that fits" : ""}.${feels === undefined ? "" : ` It feels like ${feels.toFixed(0)}°C.`}`,
     activity: { kind: a.kind, slot, minutes: a.minutes, mask: a.mask }, who: wish.who, at: Math.min(hours.length - 1, Math.floor(from / 2)),
-    better: wish.slot !== null && less >= 8 ? { slot: best, text: hi ? `${bestWhen} पर ${less}% कम` : `${bestWhen} means ${less}% less` } : null,
+    better: wish.slot !== null && cooler ? { slot: best, text: hi ? `${bestWhen} पर ${feelsThen?.toFixed(0)}° जैसा` : `${bestWhen} feels like ${feelsThen?.toFixed(0)}°C` }
+      : wish.slot !== null && !heat && less >= 8 ? { slot: best, text: hi ? `${bestWhen} पर ${less}% कम` : `${bestWhen} means ${less}% less` } : null,
   };
 }
 
@@ -202,11 +206,13 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
 
   const pm = hours[at]?.pm25 ?? 60;
   const worst = hours.reduce<Hour | null>((a, h) => (!a || h.pm25 > a.pm25 ? h : a), null);
+  const peak = hours.reduce<Hour | null>((a, h) => ((h.feels ?? -99) > (a?.feels ?? TOO_HOT - 0.01) ? h : a), null); // the hottest hour, if it is dangerous
   const big = told?.big ?? (hours.length ? answer(best, hours, lang) : hi ? "आज की हवा" : "When to go outside today");
-  const line = told?.line ?? (best && worst
+  const heatLine = !peak || told ? "" : hi ? ` ${clock(peak.t, lang)} बजे ${peak.feels!.toFixed(0)}° जैसी गर्मी लगेगी, धूप से दूर रहें।` : ` It feels like ${peak.feels!.toFixed(0)}°C around ${clock(peak.t, lang)}, so stay out of the sun then.`;
+  const line = (told?.line ?? (best && worst
     ? hi ? `तब PM2.5 ${best.pm25.toFixed(0)} है, ${categoryName(lang, bandOf(best.pm25).name)}। सबसे ख़राब ${clock(worst.t, lang)} बजे, ${worst.pm25.toFixed(0)}।`
       : `PM2.5 is ${best.pm25.toFixed(0)} then, ${bandOf(best.pm25).name.toLowerCase()}. The worst is ${worst.pm25.toFixed(0)}, around ${clock(worst.t, lang)}.`
-    : air.failed ? (hi ? "घंटेवार हवा अभी नहीं मिल रही।" : "The hourly air is not available right now.") : hi ? "हवा देखी जा रही है…" : "Checking the air…");
+    : air.failed ? (hi ? "घंटेवार हवा अभी नहीं मिल रही।" : "The hourly air is not available right now.") : hi ? "हवा देखी जा रही है…" : "Checking the air…")) + heatLine + (heatMissing(hours, lang) && ` ${heatMissing(hours, lang)}`);
 
   const say = (words: string) => {
     const asked = understand(words);
@@ -228,7 +234,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
   const lastDay = lately.length ? lately.reduce((sum, h) => sum + h.pm25, 0) / lately.length : forecast?.pm25_now ?? 0;
   const tomorrow = forecast && categoryName(lang, forecast.category);
   const clean = spots?.filter((s) => !s.open).length ?? 0;
-  const latest = spots?.filter((s) => s.open).at(-1) ?? spots?.at(-1);
+  const latest = spots?.filter((s) => s.open && s.kind === "water").at(-1) ?? spots?.filter((s) => s.open && s.kind === "smoke").at(-1) ?? spots?.filter((s) => s.open).at(-1) ?? spots?.at(-1);
 
   return (
     <>
@@ -250,6 +256,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         </div>
       </View>
 
+      <p className="wrap vision">{hi ? "अपने आसपास की हवा, गर्मी और पानी में सुरक्षित रहें, और जो इन्हें बिगाड़ता है उसे ठीक करवाएँ।" : "Stay safe in the air, heat and water around you, and get what spoils them fixed."}</p>
       <nav className="tasks wrap" aria-label={hi ? "आप क्या करना चाहते हैं" : "What do you need"}>
         {TASKS.map(({ to, icon: Icon, name, note, urgent }) => (
           <Link key={to} to={to} className={urgent ? "urgent" : undefined}><Icon /><strong>{name[i]}</strong><span>{note[i]}</span></Link>
@@ -260,16 +267,16 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         <section className="band rise">
           <div className="wrap">
             <h2>{hi ? "कौन बाहर जा रहा है?" : "Who is going out?"}</h2>
-            <p>{hi ? "हर किसी का सबसे साफ़ समय अलग है। चुनें और ऊपर देखें।" : "Each needs a different stretch of clean air. Tap one to see that hour in the view above."}</p>
+            <p>{hi ? "हर किसी का सही समय अलग है, धूल और गर्मी दोनों देखकर। चुनें और ऊपर देखें।" : "Each needs a different stretch, away from the worst dust and heat. Tap one to see that hour in the view above."}</p>
             <ul className="people">
               {PEOPLE.map((p) => {
-                const w = cleanest(hours, p.hours);
+                const limit = heatLimit(KINDS[p.kind].effort), w = cleanest(hours, p.hours, limit);
                 return w && (
                   <li key={p.name[0]}><button onClick={() => { setWish(null); setPlaying(false); setPicked(hours.findIndex((h) => h.t === w.start)); window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }); }}>
                     <strong>{p.name[i]}</strong>
                     <b>{span(w, lang)}{!isToday(w.start) && <small>{hi ? " कल" : " tomorrow"}</small>}</b>
                     <Strip hours={hours} from={hours.findIndex((h) => h.t === w.start)} length={p.hours} />
-                    <span>{p.advice[bandOf(w.pm25).tier - 1][i]}</span></button></li>
+                    <span>{(w.feels ?? 0) >= limit ? (hi ? "तब भी गर्मी ज़्यादा है। छाँव या अंदर रहें, पानी पिएँ।" : "Too hot even then. Stay in the shade or indoors, and drink water.") : p.advice[bandOf(w.pm25).tier - 1][i]}</span></button></li>
                 );
               })}
             </ul>
@@ -315,10 +322,10 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
       <section className="band photo rise" style={{ backgroundImage: "url(/photos/smoke.webp)" }}>
         <div className="wrap split">
           <div>
-            <h2>{spots?.length ? (hi ? `${spots.length} में से ${clean} जगहें साफ़` : `${clean} of ${spots.length} spots are clean`)
-              : (hi ? "कचरा दिखे तो बताएँ" : "Seen dumped waste?")}</h2>
-            <p>{hi ? "जलता और फेंका हुआ कचरा कैंपस की हवा ख़राब करता है। हर रिपोर्ट तब तक यहाँ रहती है जब तक फ़ोटो से साबित न हो कि जगह साफ़ है।"
-              : "Burning and dumped waste make the campus air worse. Every report is followed here until a photo proves the spot is clean."}</p>
+            <h2>{spots?.length ? (hi ? `${spots.length} में से ${clean} समस्याएँ हल` : `${clean} of ${spots.length} problems solved`)
+              : (hi ? "धुआँ, कचरा या गंदा पानी दिखा?" : "Seen smoke, waste or bad water?")}</h2>
+            <p>{hi ? "जलता कचरा हवा बिगाड़ता है, और टूटी पाइप या सीवर पीने का पानी। हर रिपोर्ट तब तक यहाँ रहती है जब तक फ़ोटो से साबित न हो कि समस्या हल हुई।"
+              : "Burning waste spoils the air, and a leaking pipe or sewer can spoil drinking water. Every report is followed here until a photo proves it is solved."}</p>
             <div className="row">
               <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report a problem"}</Link>
               <Link className="plain" to="/reports">{hi ? "सभी रिपोर्टें" : "See all reports"}</Link>
@@ -326,7 +333,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
           </div>
           {latest && (
             <Link className="latest" to={`/reports?id=${latest.id}`}>
-              <h3>{placeName(latest, lang)}</h3><span>{stepText(latest, lang)}</span><StepBar done={stepOf(latest)} />
+              <h3>{placeName(latest, lang)}</h3><span>{kindName(latest, lang)}. {stepText(latest, lang)}{latest.open && latest.kind === "water" && (hi ? "। यहाँ का पानी उबालकर पिएँ।" : ". Boil the water here before you drink it.")}</span><StepBar done={stepOf(latest)} />
             </Link>
           )}
           <p className="credit">{hi ? "उदाहरण की फ़ोटो" : "Example photo"}: Biswarup Ganguly, CC BY 3.0</p>

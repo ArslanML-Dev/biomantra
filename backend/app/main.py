@@ -339,7 +339,7 @@ ACTIONS_PER_USER_HOUR = 12
 def open_report(report_id: int) -> Any:
     """The report a clean-up photo is for, or 409 if it is not waiting any more."""
     with get_conn() as conn:
-        spot = conn.execute("""SELECT h.id, h.lat, h.lon, a.photo_path FROM hotspots h JOIN actions a ON a.id = h.action_id
+        spot = conn.execute("""SELECT h.id, h.lat, h.lon, h.kind, a.photo_path FROM hotspots h JOIN actions a ON a.id = h.action_id
                                WHERE h.id = ? AND h.cleaned_action_id IS NULL AND h.removed_at IS NULL""",
                             (report_id,)).fetchone()
     if spot is None:
@@ -367,11 +367,13 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
                   client_time: str = Form(..., max_length=40), photo: UploadFile = File(...),
                   before_photo: UploadFile | None = File(None),
                   place: str = Form("", max_length=60), report_id: int | None = Form(None),
+                  report_kind: Literal["waste", "smoke", "water"] = Form("waste"),
                   pow_challenge: str | None = Form(None, max_length=120),
                   pow_nonce: str | None = Form(None, max_length=20),
                   send_key: str | None = Form(None, pattern=r"^[A-Za-z0-9-]{16,64}$")) -> dict:
     """Verify a photo (rate limit, bot check, fraud gate, then YOLO) and store the result.
 
+    The photo model only knows litter, so a person decides about smoke and water, and about the proof that they are gone.
     A clean-up of a known report (report_id) is compared with that report's own photo.
     send_key is the same when the app repeats a send whose answer got lost: the first result is returned again.
     """
@@ -388,6 +390,7 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
     spot = open_report(report_id) if action_type == "cleanup" and report_id is not None else None
     if action_type == "cleanup" and before_photo is None and spot is None:
         raise HTTPException(400, "cleanup needs a before_photo")
+    by_person = (action_type == "dumping_report" and report_kind != "waste") or (spot is not None and spot["kind"] != "waste")
     if not PHOTO_SLOTS.acquire(timeout=PHOTO_WAIT_S):  # say so instead of piling up work until the server falls over
         raise HTTPException(503, "Many photos are being checked right now. Please send it again in a minute.", {"Retry-After": "60"})
     try:
@@ -410,7 +413,10 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
         detections: list[dict] = []
         confidence = None
         status = "rejected"
-        if not reasons:  # AI runs only after the cheap checks pass, and without holding a database connection
+        if not reasons and by_person:
+            status = "needs_review"
+            reasons.append(verify.REASON_PERSON)
+        elif not reasons:  # AI runs only after the cheap checks pass, and without holding a database connection
             detections = verify.detect(image)
             before = verify.detect(before_image) if before_image else None
             confidence = round(verify.ai_check(action_type, detections, before), 3)
@@ -422,13 +428,14 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
     with get_conn() as conn:
         saved = conn.execute("""
             INSERT INTO actions (user_id, action_type, photo_path, before_photo_path, lat, lon,
-              client_time, server_time, phash, status, reasons, confidence, detections, model_version, place, hotspot_id, send_key)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id""", (
+              client_time, server_time, phash, status, reasons, confidence, detections, model_version, place, hotspot_id, send_key, report_kind)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id""", (
             user_id, action_type, save_image(conn, image),
             spot["photo_path"] if spot else save_image(conn, before_image) if before_image else None, lat, lon, client_time,
             server_now.isoformat(timespec="seconds"), phash, status, json.dumps(reasons),
             confidence, json.dumps(detections), verify.MODEL_VERSION, " ".join(place.split()) or None,
-            spot["id"] if spot else None, send_key)).fetchone()
+            spot["id"] if spot else None, send_key,
+            report_kind if action_type == "dumping_report" else None)).fetchone()
         if saved is None:  # the same send arrived twice in one moment
             raise HTTPException(409, "This photo is already being saved. Please try again.")
         action_id = saved["id"]
@@ -449,7 +456,7 @@ def get_leaderboard(scope: Literal["users", "institutions"] = "institutions") ->
 
 
 def hotspot_rows() -> list[dict]:
-    """Every dumping report with its steps and photos; open = not yet proven clean."""
+    """Every report with its steps and photos; open = not yet proven clean."""
     def make() -> list[dict]:
         with get_conn() as conn:
             return scoring.report_rows(conn)
@@ -471,7 +478,7 @@ def hotspots_geojson() -> dict:
             "license": "CC BY 4.0, Bio Mantra community data (verified reports)"}
 
 
-CSV_FIELDS = ["id", "place", "lat", "lon", "created_at", "assigned_to", "assigned_at", "fixed_at", "open", "cleaned_at",
+CSV_FIELDS = ["id", "kind", "place", "lat", "lon", "created_at", "assigned_to", "assigned_at", "fixed_at", "open", "cleaned_at",
               "seen", "photo_url", "proof_url"]
 
 
@@ -497,13 +504,13 @@ def my_actions(user: dict = Depends(accounts.current_user), limit: int = Query(3
     """The signed-in person's own photos with status, reasons and points, newest first; before = the last id already shown."""
     with get_conn() as conn:
         rows = conn.execute("""SELECT a.id, a.action_type, a.status, a.points, a.confidence, a.reasons, a.server_time,
-                                      a.photo_path, a.place, h.id AS report_id
+                                      a.photo_path, a.place, a.report_kind, h.id AS report_id
                                FROM actions a LEFT JOIN hotspots h ON h.action_id = a.id AND h.removed_at IS NULL
                                WHERE a.user_id = ? AND a.id < ? ORDER BY a.id DESC LIMIT ?""",
                             (user["id"], before or 2**31 - 1, limit)).fetchall()
     return [{"id": r["id"], "action_type": r["action_type"], "status": r["status"], "points": r["points"],
              "confidence": r["confidence"], "reasons": json.loads(r["reasons"]), "server_time": r["server_time"],
-             "place": r["place"], "report_id": r["report_id"],
+             "place": r["place"], "report_kind": r["report_kind"], "report_id": r["report_id"],
              "photo_url": keys.photo_link(r["photo_path"])} for r in rows]
 
 
@@ -548,13 +555,13 @@ def stats() -> dict:
 def review_queue() -> list[dict]:
     """The 60 oldest actions waiting for a human reviewer, with photo URLs and detections."""
     with get_conn() as conn:
-        rows = conn.execute("""SELECT a.*, u.name AS user_name FROM actions a
-                               JOIN users u ON u.id = a.user_id
+        rows = conn.execute("""SELECT a.*, u.name AS user_name, h.kind AS spot_kind FROM actions a
+                               JOIN users u ON u.id = a.user_id LEFT JOIN hotspots h ON h.id = a.hotspot_id
                                WHERE a.status = 'needs_review' ORDER BY a.id LIMIT 60""").fetchall()
     return [{"id": r["id"], "user_id": r["user_id"], "user_name": r["user_name"],
              "action_type": r["action_type"], "confidence": r["confidence"],
              "server_time": r["server_time"], "lat": r["lat"], "lon": r["lon"],
-             "place": r["place"], "report_id": r["hotspot_id"],
+             "place": r["place"], "report_kind": r["report_kind"] or r["spot_kind"], "report_id": r["hotspot_id"],
              "photo_url": keys.photo_link(r["photo_path"]),
              "before_photo_url": keys.photo_link(r["before_photo_path"]) if r["before_photo_path"] else None,
              "detections": json.loads(r["detections"] or "[]"),
@@ -565,12 +572,16 @@ def review_queue() -> list[dict]:
 def review_assist(action_id: int) -> dict:
     """AI second opinion (Gemini vision, or rules offline) on one action waiting for review."""
     with get_conn() as conn:
-        row = conn.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
+        row = conn.execute("""SELECT a.*, h.kind AS spot_kind FROM actions a LEFT JOIN hotspots h ON h.id = a.hotspot_id
+                              WHERE a.id = ?""", (action_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "action not found")
     before = load_photo(row["before_photo_path"]) if row["before_photo_path"] else None
-    return genai.review_assist(row["action_type"], row["confidence"], json.loads(row["detections"] or "[]"),
-                               load_photo(row["photo_path"]), before)
+    advice = genai.review_assist(row["action_type"], row["confidence"], json.loads(row["detections"] or "[]"),
+                               load_photo(row["photo_path"]), before, row["report_kind"] or row["spot_kind"])
+    if advice is None:
+        raise HTTPException(503, "The photo model can't judge smoke or water. Please look at the photo yourself.")
+    return advice
 
 
 @app.post("/admin/review/{action_id}")
