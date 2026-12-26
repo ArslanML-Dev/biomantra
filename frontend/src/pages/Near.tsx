@@ -2,12 +2,11 @@
 import Tabs from "../components/Tabs";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Capacitor } from "@capacitor/core";
 import type { Lang } from "../api";
 import SpotPicker from "../components/SpotPicker";
 import { t } from "../i18n";
 import { PhoneIcon } from "../icons";
-import { distance, metres } from "../near";
+import { BASE, distance, metres } from "../near";
 import { chosenPlace, type Place } from "../places";
 import { mapsLink } from "../routes";
 
@@ -21,7 +20,6 @@ const KINDS: Record<What, { name: [string, string]; note: [string, string]; sear
   indoor: { name: ["Play indoors", "अंदर खेलें"], note: ["Gyms and sports centres for the days the air is bad.", "ख़राब हवा वाले दिनों के लिए जिम और खेल केंद्र।"], search: "sports centre" },
 };
 /** The phone app has no server of its own, so it asks the website. */
-const BASE = Capacitor.isNativePlatform() ? "https://biomantra.vercel.app" : "";
 
 export default function Near({ lang }: { lang: Lang }) {
   const hi = lang === "hi", i = hi ? 1 : 0;

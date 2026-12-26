@@ -1,8 +1,8 @@
 // Getting from one place to another: find both ends, ask for the way on foot, by cycle and by road, and work out
 // how much PM2.5 each one means for every hour you could leave. Free OpenStreetMap services, called from this device.
 import { hourIn, type Hour } from "./air";
-import type { Point } from "./near";
-import { CAMPUS, type Place } from "./places";
+import { BASE, type Point } from "./near";
+import { CAMPUS, searchPlaces, type Place } from "./places";
 import { BREATH } from "./plan";
 
 export type Mode = "walk" | "cycle" | "ride";
@@ -17,9 +17,10 @@ type Feature = { properties: Record<string, string | undefined>; geometry: { coo
 
 /** Streets, stations, buildings and towns in India that match a name, nearest to `around` first. */
 export async function findSpots(words: string, around: Point = CAMPUS, signal?: AbortSignal): Promise<Place[]> {
-  const q = new URLSearchParams({ q: words, limit: "6", lat: String(around.lat), lon: String(around.lon), bbox: "68,6,98,37" });
-  const resp = await fetch(`https://photon.komoot.io/api/?${q}`, { signal: signal ?? AbortSignal.timeout(15000) });
-  if (!resp.ok) throw new Error(`Photon ${resp.status}`);
+  const q = new URLSearchParams({ q: words, lat: String(around.lat), lon: String(around.lon) });
+  const resp = await fetch(`${BASE}/api/find?${q}`, { signal: signal ?? AbortSignal.timeout(12000) }).catch(() => null);
+  signal?.throwIfAborted(); // the person typed on: this answer is no longer wanted
+  if (!resp?.ok) return searchPlaces(words, false, signal ?? AbortSignal.timeout(8000)); // towns only, but better than nothing
   const { features } = await resp.json() as { features: Feature[] };
   const seen = new Set<string>();
   return features.filter((f) => f.properties.name && f.properties.countrycode === "IN").map((f) => {
