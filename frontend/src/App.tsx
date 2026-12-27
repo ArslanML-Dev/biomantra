@@ -19,6 +19,8 @@ import { count } from "./track";
 // Pages other than Today load on demand, so the first screen downloads less.
 const Plan = lazy(() => import("./pages/Plan"));
 const Go = lazy(() => import("./pages/Go"));
+const Week = lazy(() => import("./pages/Week"));
+const Roof = lazy(() => import("./pages/Roof"));
 const Near = lazy(() => import("./pages/Near"));
 const Act = lazy(() => import("./pages/Act"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard"));
@@ -31,7 +33,7 @@ const Environment = lazy(() => import("./pages/Environment"));
 
 // The pages behind each main link, shown as tabs under the header.
 const GROUPS: { paths: string[]; tabs: { to: string; name: [string, string] }[] }[] = [
-  { paths: ["/plan", "/go"], tabs: [{ to: "/plan", name: ["Plan my day", "दिन की योजना"] }, { to: "/go", name: ["Cleaner way", "साफ़ रास्ता"] }] },
+  { paths: ["/plan", "/go", "/week"], tabs: [{ to: "/plan", name: ["Plan my day", "दिन की योजना"] }, { to: "/go", name: ["Cleaner way", "साफ़ रास्ता"] }, { to: "/week", name: ["Week ahead", "आगे के 7 दिन"] }] },
   { paths: ["/act", "/reports", "/map", "/leaderboard"], tabs: [{ to: "/act", name: ["Send a photo", "फ़ोटो भेजें"] }, { to: "/reports", name: ["All reports", "सभी रिपोर्टें"] }, { to: "/leaderboard", name: ["Points", "अंक"] }] },
   { paths: ["/air"], tabs: [{ to: "/air", name: ["Right now", "अभी"] }, { to: "/air?view=map", name: ["Across India", "पूरा भारत"] }] },
   { paths: ["/help", "/near"], tabs: [{ to: "/help", name: ["What to do", "क्या करें"] }, { to: "/near", name: ["Near me", "मेरे पास"] }] },
@@ -144,6 +146,8 @@ export default function App() {
               <Route path="/" element={<Home lang={lang} onAsk={setAsking} />} />
               <Route path="/plan" element={<Plan lang={lang} />} />
               <Route path="/go" element={<Go lang={lang} />} />
+              <Route path="/week" element={<Week lang={lang} />} />
+              <Route path="/roof" element={<Roof lang={lang} />} />
               <Route path="/near" element={<Near lang={lang} />} />
               <Route path="/help" element={<Help lang={lang} />} />
               <Route path="/act" element={user === undefined ? waiting : <Act lang={lang} user={user} onUser={setUser} />} />
@@ -165,6 +169,7 @@ export default function App() {
         <div className="wrap">
           <p>{t(lang, "awareness")}</p>
           <button onClick={() => setAsking("")}>{t(lang, "ask")}</button>
+          <Link to="/roof">{hi ? "आपकी छत" : "Your roof"}</Link>
           <Link to="/leaderboard">{t(lang, "leaderboard")}</Link>
           <Link to="/about">{t(lang, "about")}</Link>
           {canSetServer && <Link to="/settings">{t(lang, "settings")}</Link>}

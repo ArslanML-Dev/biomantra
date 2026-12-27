@@ -1,4 +1,4 @@
-"""Reports about smoke and water: a person decides, and only their own proof closes them."""
+"""Reports about anything but waste: a person decides, and only their own proof closes them."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,11 +11,11 @@ STAFF = {"X-Admin-Token": settings.ADMIN_TOKEN}
 
 def never(image) -> list[dict]:
     """Stands in for the photo model where it must not run."""
-    raise AssertionError("the litter model has nothing to say about smoke or water")
+    raise AssertionError("the litter model has nothing to say about this")
 
 
-@pytest.mark.parametrize("kind", ["smoke", "water"])
-def test_a_person_checks_smoke_and_water(client: TestClient, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:  # noqa: F811
+@pytest.mark.parametrize("kind", ["smoke", "water", "drain", "tree"])
+def test_a_person_checks_everything_but_waste(client: TestClient, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:  # noqa: F811
     """No litter in the photo, still not turned down; it is listed with its kind once staff approve it, and so is the proof."""
     monkeypatch.setattr(verify, "detect", never)
     sent = post_action(client, action_type="dumping_report", report_kind=kind)

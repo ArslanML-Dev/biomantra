@@ -175,7 +175,7 @@ function ReportCard({ spot, onMove, onDrive }: { spot: Hotspot; onMove: (change:
 const isLate = (s: Hotspot) => !!(s.open && !s.fixed_at && s.due_at && new Date(s.due_at) < new Date());
 const daysOpen = (s: Hotspot) => Math.floor((Date.now() - new Date(s.created_at).getTime()) / 86400000);
 
-/** How soon a report needs someone: late first, then dirty again, then smoke and water, then by people and days waiting. */
+/** How soon a report needs someone: late first, then dirty again, then anything but waste, then by people and days waiting. */
 const urgency = (s: Hotspot): number =>
   !s.open ? s.dirty_again * 40 - 1000 * Number(!s.dirty_again) : (isLate(s) ? 100 : 0) + (s.assigned_to ? 0 : 30) + ((s.kind ?? "waste") === "waste" ? 0 : 25) + s.seen * 10 + Math.min(30, daysOpen(s)) - (s.fixed_at ? 60 : 0);
 

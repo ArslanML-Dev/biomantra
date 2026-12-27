@@ -164,7 +164,7 @@ CREATE TABLE hotspots (
   lat REAL, lon REAL, created_at TEXT, cleaned_action_id INTEGER, cleaned_at TEXT
 );
 ```
-Migration 3 adds `actions.report_kind` (null for other actions) and `hotspots.kind` (`waste`, `smoke` or `water`; older rows are `waste`). `action_type` stays `dumping_report` for all three, so older apps keep working.
+Migration 3 adds `actions.report_kind` (null for other actions) and `hotspots.kind` (`waste`, `smoke`, `water`, `drain` or `tree`; older rows are `waste`). `action_type` stays `dumping_report` for all of them, so older apps keep working.
 
 **Seed data:**
 - **Institutions:** CSE-DS, CSE-AI, CSE-AIML, CSE-IT, ECE.
@@ -186,7 +186,7 @@ Order matters: run the cheap checks first, AI last.
      - *Prototype stand-in:* COCO has no "bin" class. Explain this on the About page.
    - `cleanup`: requires `before_photo`; count litter objects (conf ≥ 0.25) before and after. Pass if `after < before`; confidence = `min(1, (before - after) / max(1, before))`.
    - `dumping_report`: at least 2 litter objects; confidence = mean of the top-2 confidences.
-   - Reports of `smoke` and `water`, and the proof that they are solved, skip the model and always become **needs_review**: the litter model cannot judge them.
+   - Reports of `smoke`, `water`, `drain` and `tree`, and the proof that they are solved, skip the model and always become **needs_review**: the litter model cannot judge them.
 5. **Decision:**
    - `conf ≥ AUTO_APPROVE` → **approved**
    - `REVIEW_FLOOR ≤ conf < AUTO_APPROVE` → **needs_review**
@@ -224,7 +224,7 @@ Order matters: run the cheap checks first, AI last.
 
 `POST /actions` (multipart/form-data)
 - Needs a signed-in person (see Accounts below), who gets the points.
-- Fields: `action_type`, `lat`, `lon`, `client_time` (ISO 8601), `photo` (file), `before_photo` (file, cleanup only), `place` (optional, dumping reports), `report_kind` (optional, dumping reports: `waste` (default), `smoke` or `water`), `report_id` (cleanup of a known report: its own photo is the "before", and the new photo must be taken within 150 m of it).
+- Fields: `action_type`, `lat`, `lon`, `client_time` (ISO 8601), `photo` (file), `before_photo` (file, cleanup only), `place` (optional, dumping reports), `report_kind` (optional, dumping reports: `waste` (default), `smoke`, `water`, `drain` or `tree`), `report_id` (cleanup of a known report: its own photo is the "before", and the new photo must be taken within 150 m of it).
 - Response:
 ```json
 {"id":17,"status":"needs_review","confidence":0.48,"points":0,

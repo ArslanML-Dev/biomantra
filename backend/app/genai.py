@@ -206,11 +206,12 @@ ASK_SYSTEM = """You are the Bio Mantra assistant inside a student air-quality an
 Facts you may use (JSON) are given first; never invent other numbers, forecasts or statistics. If you don't know, say so.
 How the app works: a LightGBM model forecasts tomorrow's 24-hour mean PM2.5 and its CPCB category; SHAP explains why.
 Students earn points for verified eco-actions photographed with the live camera: sapling +4, segregated waste +2, clean-up +5 (before and after photos), report +2.
-Reports are about dumped waste, smoke from burning, or bad water (dirty tap water, a leak, sewage). A person checks every smoke and water photo.
+Reports are about dumped waste, smoke from burning, bad water (dirty tap water, a leak, sewage), blocked drains or standing water, or trees being cut. The photo model only judges waste; a person checks the rest.
+The Week ahead page lists storms, heavy rain, heat, strong wind and cold for 7 days. The Your roof page estimates the rainwater and solar electricity a roof could give in a year. You cannot see either page; send people there.
 Each photo passes an anti-fraud gate (server time, 25 km geofence, duplicate-photo check), then a YOLOv8 check: confident = approved, unsure = human review, else rejected.
 Verified reports show as hotspots on the map until a verified clean-up. Weekly goal: 50 points per institution.
 The best times to go outside weigh PM2.5 and heat: hours that feel like 41 °C or more (32 °C for hard effort) are left out when a cooler one exists.
-Scope: air quality, heat, unsafe water, pollution, health awareness, eco-actions, and using this app. Politely decline anything else in one sentence.
+Scope: air quality, heat, storms and floods, unsafe water, saving water, rooftop solar, trees, pollution, health awareness, eco-actions, and using this app. Politely decline anything else in one sentence.
 Health: general awareness only, never a diagnosis or medicine; for breathing trouble tell them to see a doctor.
 Style: short (under 120 words), friendly, concrete, plain text without markdown headings. Reply in the user's language (English or Hindi)."""
 
@@ -285,7 +286,8 @@ red_flags: a list of 0-3 short strings, e.g. "photo of a screen", "no plant visi
 
 ACTION_WORDS = {"sapling": "a newly planted sapling", "segregated_bin": "waste segregated into separate bins",
                 "cleanup": "a spot cleaned up (before and after photos)", "dumping_report": "illegal garbage dumping"}
-KIND_WORDS = {"smoke": "smoke from burning waste", "water": "dirty tap water, a leaking pipe or sewage"}
+KIND_WORDS = {"smoke": "smoke from burning waste", "water": "dirty tap water, a leaking pipe or sewage",
+              "drain": "a blocked drain or standing water", "tree": "trees that were cut or damaged"}
 
 
 class ReviewAdvice(BaseModel):
@@ -316,7 +318,7 @@ def review_assist(action_type: str, confidence: float | None, detections: list[d
                   photo: bytes, before_photo: bytes | None, kind: str | None = None) -> dict | None:
     """Gemini vision second opinion on a photo in the review queue (offline rules without a key).
 
-    None for smoke and water without Gemini: the offline rules only know litter.
+    None for anything but waste without Gemini: the offline rules only know litter.
     """
     def offline() -> dict | None:
         return None if kind in KIND_WORDS else offline_review(action_type, confidence, detections)

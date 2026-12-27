@@ -17,6 +17,11 @@ const HEAT = /\b(heat ?stroke|sun ?stroke|heat exhaustion|loo lag\w*|lu lag\w*)\
 const WATER = /\b(water|tap|pipe|pani|paani|nal)\b|पानी|नल/;
 const ILL = /\b(ill|sick|vomit\w*|diarrh\w*|loose motions?|ulti|dast|boil\w*)\b|उल्टी|दस्त|उबाल/;
 const BAD_WATER = /\b(sewage|sewer|gutter)\b|सीवर|गटर/, BAD = /\b(dirty|bad|brown|yellow|black|muddy|smell\w*|stink\w*|leak\w*|burst|broken|ganda|gandaa|gande|badbu\w*|unsafe|contaminated)\b|गंदा|गंदे|बदबू|टूट|रिस/;
+const DRAIN = /\b(water ?logg\w*|drain\w*|naali|nali|naala|standing water|stagnant)\b|नाली|नाला|जलभराव|जमा पानी/;
+const TREE = /\b(tree|trees|ped)\b.*\b(cut\w*|fell\w*|chop\w*|kaat\w*|kat\w*)\b|\b(cut\w*|fell\w*|chop\w*)\b.*\b(tree|trees)\b|पेड़.*(काट|कट)/;
+const FLOOD = /\b(flood\w*|baadh|badh)\b|बाढ़/, BOLT = /\b(lightning|struck|bijli gir\w*)\b|बिजली गिर/;
+const WEATHER = /\b(rain|raining|barish|baarish|storm\w*|thunder\w*|aandhi|toofan|weather|mausam)\b|बारिश|तूफ़ान|आँधी|मौसम/;
+const ROOF = /\b(solar|rain ?water|roof\w*|chhat|surya ghar)\b|सोलर|छत|सूर्य घर/;
 const SMOKE = /\b(smoke|burn\w*|dhua\w*|jal raha|jala\w*)\b|धुआ|धुएँ|जल रह/;
 const WASTE = /\b(garbage|trash|litter|waste|dump\w*|kachr\w*|kooda|kuda)\b|कचर|कूड़/;
 const NEAR: [string, RegExp][] = [
@@ -69,11 +74,15 @@ export function understand(said: string): Asked {
   const text = said.trim().toLowerCase().replace(/\s+/g, " ");
   if (HEAT.test(text)) return { type: "page", to: "/help?what=heat" };
   if (WATER.test(text) && ILL.test(text)) return { type: "page", to: "/help?what=water" };
+  if (BOLT.test(text)) return { type: "page", to: "/help?what=storm" };
+  if (FLOOD.test(text)) return { type: "page", to: "/help?what=flood" };
   if (HELP.test(text)) return { type: "page", to: "/help" };
   const isQuestion = /^(why|what|how|who|is|are|does|do|kyun|kyon|kya|क्यों|क्या|कैसे)\b|^(क्यों|क्या|कैसे)/.test(text);
-  const report = BAD_WATER.test(text) || (WATER.test(text) && BAD.test(text)) ? "water" : SMOKE.test(text) ? "smoke" : WASTE.test(text) ? "waste" : null;
+  if (ROOF.test(text) && !BAD.test(text) && !/^(why|who|kyun|kyon|क्यों)\b/.test(text)) return { type: "page", to: "/roof" };
+  const report = TREE.test(text) ? "tree" : DRAIN.test(text) ? "drain" : BAD_WATER.test(text) || (WATER.test(text) && BAD.test(text)) ? "water" : SMOKE.test(text) ? "smoke" : WASTE.test(text) ? "waste" : null;
   if (report && !isQuestion) return { type: "page", to: `/act?kind=${report}&say=${encodeURIComponent(said.trim().slice(0, 60))}` };
   const kind = WORDS.find(([, r]) => r.test(text))?.[0];
+  if (!kind && WEATHER.test(text) && !/^(why|how|who|kyun|kyon|क्यों)/.test(text)) return { type: "page", to: "/week" };
   const way = isQuestion ? null : trip(text);
   if (way) return { type: "page", to: `/go?${new URLSearchParams({ ...(way.from ? { from: way.from } : {}), to: way.to })}` };
   const near = NEAR.find(([, r]) => r.test(text))?.[0];

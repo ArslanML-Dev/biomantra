@@ -17,19 +17,22 @@ import { StepBar, kindName, placeName, stepOf, stepText } from "../components/Re
 import { useToast } from "../components/Toast";
 import { reducedMotion } from "../components/hooks";
 import { usePull } from "../components/usePull";
-import { ArrowIcon, IndiaIcon, LungsIcon, PlaceIcon, PlanIcon, RouteIcon, ShareIcon, SmokeIcon } from "../icons";
+import { ArrowIcon, IndiaIcon, LungsIcon, PlaceIcon, PlanIcon, RoofIcon, RouteIcon, ShareIcon, SmokeIcon, StormIcon } from "../icons";
 import { chosenPlace, fetchHours, placeLabel, samePlace, CAMPUS, type Place } from "../places";
 import { KINDS, addToPlan, cleanestPlan, dose, feelsDuring, heatLimit, heatOf, meanDuring, offsetOf, slotAt, timeAt, type Activity, type Kind, type Who } from "../plan";
+import { dayName, fetchWeek, risksOf, type Day } from "../week";
 
 const RETRY_SECONDS = [5, 10, 20, 30]; // automatic retries while the free server wakes up
 const REFRESH_MS = 30 * 60 * 1000; // refresh the air every 30 min while the tab is visible
 
 const TASKS = [
   { to: "/go", icon: RouteIcon, name: ["Find the cleaner way", "साफ़ रास्ता खोजें"], note: ["Walk, cycle or cab, and when to leave", "पैदल, साइकिल या कैब, और कब निकलें"] },
-  { to: "/act", icon: SmokeIcon, name: ["Report smoke, waste or bad water", "धुआँ, कचरा या गंदा पानी बताएँ"], note: ["One photo, followed until it is solved", "एक फ़ोटो, ठीक होने तक"] },
-  { to: "/help", icon: LungsIcon, name: ["Need help now", "अभी मदद चाहिए"], note: ["Breathing, heat stroke, unsafe water, fire", "साँस, लू, गंदा पानी, आग"], urgent: true },
+  { to: "/act", icon: SmokeIcon, name: ["Report a problem", "समस्या बताएँ"], note: ["Smoke, waste, water, drains or trees", "धुआँ, कचरा, पानी, नाली या पेड़"] },
+  { to: "/help", icon: LungsIcon, name: ["Need help now", "अभी मदद चाहिए"], note: ["Breathing, heat, storm, flood, water, fire", "साँस, लू, तूफ़ान, बाढ़, पानी, आग"], urgent: true },
   { to: "/near", icon: PlaceIcon, name: ["Near me", "मेरे पास"], note: ["Hospitals, chemists, parks, indoor places", "अस्पताल, दवा, पार्क, अंदर की जगहें"] },
   { to: "/plan", icon: PlanIcon, name: ["Plan my day", "दिन की योजना"], note: ["Miss the worst dust and heat", "ज़्यादा धूल और गर्मी से बचें"] },
+  { to: "/week", icon: StormIcon, name: ["Week ahead", "आगे के 7 दिन"], note: ["Storms, heavy rain and heat", "तूफ़ान, भारी बारिश और गर्मी"] },
+  { to: "/roof", icon: RoofIcon, name: ["Your roof", "आपकी छत"], note: ["Rainwater and solar it could give", "कितना पानी और कितनी बिजली"] },
   { to: "/air?view=map", icon: IndiaIcon, name: ["Air across India", "पूरे भारत की हवा"], note: ["Play the next 24 hours on a map", "अगले 24 घंटे नक्शे पर चलाएँ"] },
 ];
 
@@ -180,6 +183,13 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
   const bestAt = best ? hours.findIndex((h) => h.t === best.start) : 0;
   const told = useMemo(() => (wish && all.length >= 24 ? tell(wish, all, lang) : null), [wish, all, lang]);
 
+  const [warned, setWarned] = useState<Day | null>(null); // the first dangerous day of the next three; today's heat is already in the line above
+  useEffect(() => {
+    let live = true;
+    setWarned(null);
+    fetchWeek(place).then((w) => live && setWarned(w.days.slice(0, 3).find((d) => risksOf(d).some((r) => r.kind !== "heat")) ?? null)).catch(() => undefined);
+    return () => { live = false; };
+  }, [place]);
   useEffect(() => { api.hotspots().then(setSpots).catch(() => undefined); }, []);
 
   // Opening: the hours pass once over the photo and stop at the best one.
@@ -256,7 +266,8 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         </div>
       </View>
 
-      <p className="wrap vision">{hi ? "अपने आसपास की हवा, गर्मी और पानी में सुरक्षित रहें, और जो इन्हें बिगाड़ता है उसे ठीक करवाएँ।" : "Stay safe in the air, heat and water around you, and get what spoils them fixed."}</p>
+      <p className="wrap vision">{hi ? "ख़राब हवा, गर्मी, तूफ़ान और गंदे पानी से सुरक्षित रहें, जो आसपास बिगाड़ता है उसे ठीक करवाएँ, और अपनी छत की बारिश और धूप काम में लाएँ।" : "Stay safe from bad air, heat, storms and unsafe water, get what spoils your area fixed, and use the rain and sun on your own roof."}</p>
+      {warned && <div className="wrap"><p className="urgentnote">{risksOf(warned).filter((r) => r.kind !== "heat").map((r) => <span key={r.kind}><b>{dayName(warned.date, lang)}: {r.name[i]}.</b> {r.todo[i]} </span>)}<Link to="/week">{hi ? "पूरा हफ़्ता देखें" : "See the week ahead"}</Link></p></div>}
       <nav className="tasks wrap" aria-label={hi ? "आप क्या करना चाहते हैं" : "What do you need"}>
         {TASKS.map(({ to, icon: Icon, name, note, urgent }) => (
           <Link key={to} to={to} className={urgent ? "urgent" : undefined}><Icon /><strong>{name[i]}</strong><span>{note[i]}</span></Link>
@@ -323,9 +334,9 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         <div className="wrap split">
           <div>
             <h2>{spots?.length ? (hi ? `${spots.length} में से ${clean} समस्याएँ हल` : `${clean} of ${spots.length} problems solved`)
-              : (hi ? "धुआँ, कचरा या गंदा पानी दिखा?" : "Seen smoke, waste or bad water?")}</h2>
-            <p>{hi ? "जलता कचरा हवा बिगाड़ता है, और टूटी पाइप या सीवर पीने का पानी। हर रिपोर्ट तब तक यहाँ रहती है जब तक फ़ोटो से साबित न हो कि समस्या हल हुई।"
-              : "Burning waste spoils the air, and a leaking pipe or sewer can spoil drinking water. Every report is followed here until a photo proves it is solved."}</p>
+              : (hi ? "आसपास कुछ बिगड़ा दिखा?" : "Seen something spoiling your area?")}</h2>
+            <p>{hi ? "जलता कचरा, टूटी पाइप, बंद नाली, कटते पेड़। हर रिपोर्ट तब तक यहाँ रहती है जब तक फ़ोटो से साबित न हो कि समस्या हल हुई।"
+              : "Burning waste, a leaking pipe, a blocked drain, trees being cut. Every report is followed here until a photo proves it is solved."}</p>
             <div className="row">
               <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report a problem"}</Link>
               <Link className="plain" to="/reports">{hi ? "सभी रिपोर्टें" : "See all reports"}</Link>
