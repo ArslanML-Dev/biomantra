@@ -15,6 +15,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { MarksProvider, useMarks } from "./marks";
 import { useScrollMemory } from "./scroll";
 import { count } from "./track";
+import { describePage } from "./title";
 
 // Pages other than Today load on demand, so the first screen downloads less.
 const Plan = lazy(() => import("./pages/Plan"));
@@ -77,6 +78,7 @@ export default function App() {
   const navigate = useNavigate();
   useScrollMemory();
   useEffect(() => count("$pageview"), [path]);
+  useEffect(() => describePage(path, lang), [path, lang]);
 
   const setLang = (next: Lang) => { localStorage.setItem("lang", next); setLangState(next); };
   const setUser = (next: User | null) => {
