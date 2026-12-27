@@ -4,6 +4,7 @@ import type { Hotspot, Lang, ReportKind } from "../api";
 
 export const KIND_NAMES: Record<ReportKind, [string, string]> = {
   waste: ["Dumped waste", "फेंका हुआ कचरा"], smoke: ["Burning waste or smoke", "जलता कचरा या धुआँ"], water: ["Bad water", "गंदा पानी"],
+  drain: ["Blocked drain or standing water", "बंद नाली या जमा पानी"], tree: ["Trees cut or damaged", "पेड़ काटे या नुकसान पहुँचाया"],
 };
 export const kindName = (h: Hotspot, lang: Lang): string => KIND_NAMES[h.kind ?? "waste"][lang === "hi" ? 1 : 0];
 
@@ -15,7 +16,7 @@ export const STEPS: [string, string][] = [
 /** Number of steps done, 1 to 5. A report is only listed after its photo was checked, so it starts at 2. */
 export const stepOf = (h: Hotspot): number => (!h.open ? 5 : h.fixed_at ? 4 : h.assigned_to ? 3 : 2);
 
-/** "Clean" (or "Solved" for smoke and water), or the last step done. */
+/** "Clean" (or "Solved" for anything but waste), or the last step done. */
 export const stepText = (h: Hotspot, lang: Lang): string => {
   const hi = lang === "hi" ? 1 : 0;
   return h.open ? STEPS[stepOf(h) - 1][hi] : (h.kind ?? "waste") !== "waste" ? (hi ? "हल हुआ" : "Solved") : hi ? "साफ़" : "Clean";

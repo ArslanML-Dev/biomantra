@@ -48,6 +48,8 @@ type Choice = { type: ActionType; kind?: ReportKind; en: string; hi: string; how
 const ACTIONS: Choice[] = [
   { type: "dumping_report", kind: "smoke", en: "Report burning or smoke", hi: "जलता कचरा या धुआँ बताएँ", how: ["One photo from a safe distance.", "सुरक्षित दूरी से एक फ़ोटो।"] },
   { type: "dumping_report", kind: "water", en: "Report bad water", hi: "गंदा पानी बताएँ", how: ["One photo of the tap water, the leak or the sewage.", "नल के पानी, टूटी पाइप या सीवर की एक फ़ोटो।"] },
+  { type: "dumping_report", kind: "drain", en: "Report a blocked drain", hi: "बंद नाली या जमा पानी बताएँ", how: ["One photo of the drain or the standing water.", "नाली या जमा पानी की एक फ़ोटो।"] },
+  { type: "dumping_report", kind: "tree", en: "Report tree cutting", hi: "पेड़ कटने की सूचना दें", how: ["One photo of the tree or the stump, from a safe distance.", "पेड़ या ठूँठ की एक फ़ोटो, सुरक्षित दूरी से।"] },
   { type: "dumping_report", kind: "waste", en: "Report dumped waste", hi: "फेंका हुआ कचरा बताएँ", how: ["One photo of the waste.", "कचरे की एक फ़ोटो।"] },
   { type: "cleanup", en: "I cleaned a spot", hi: "मैंने जगह साफ़ की", how: ["A photo before and a photo after.", "पहले और बाद की फ़ोटो।"] },
   { type: "segregated_bin", en: "I sorted my waste", hi: "मैंने कचरा अलग किया", how: ["One photo of the sorted waste.", "अलग किए कचरे की एक फ़ोटो।"] },
@@ -274,7 +276,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
     );
   }
 
-  const fixed = spot && (spot.kind ?? "waste") !== "waste"; // smoke or water: "solved", not "clean"
+  const fixed = spot && (spot.kind ?? "waste") !== "waste"; // anything but waste is "solved", not "clean"
   const nextStage: Stage = type === "cleanup" && !before && !spot ? "before" : "after";
   return (
     <>
@@ -303,6 +305,8 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
           )}
           {kind === "water" && !busy && <p className="note">{hi ? "बदबू, रंग या स्वाद अलग हो तो पानी न पिएँ। " : "If it smells, looks or tastes wrong, don't drink it. "}<Link to="/help?what=water">{hi ? "पानी सुरक्षित कैसे करें" : "How to make water safe"}</Link></p>}
           {kind === "smoke" && !busy && <p className="note">{hi ? "आग फैल रही हो तो पहले " : "If the fire is spreading, first call "}<a href="tel:101">101</a>{hi ? " पर फ़ोन करें।" : "."}</p>}
+          {kind === "drain" && !busy && <p className="note">{hi ? "जमा पानी में न उतरें। उसमें खुला गड्ढा या बिजली का तार हो सकता है। " : "Don't step into the water. It can hide an open drain or a live wire. "}<Link to="/help?what=flood">{hi ? "क्या करें" : "What to do"}</Link></p>}
+          {kind === "tree" && !busy && <p className="note">{hi ? "पेड़ काटने वालों से बहस न करें। कई शहरों में पेड़ काटने की अनुमति लगती है, जाँच दफ़्तर करेगा।" : "Don't argue with the people cutting. Many cities require permission to cut a tree, and the office can check it."}</p>}
           {type && camera && <WebCamera hi={hi} onCapture={(b) => handlePhoto(camera, b)} onCancel={() => setCamera(null)} />}
           {before && !busy && <p className="good">{hi ? "पहले की फ़ोटो ली गई। अब सफ़ाई के बाद की लें।" : "The first photo is saved. Now take one after cleaning."}</p>}
           {!busy && type && !user && <div className="joinbox"><AccountForm lang={lang} title={hi ? "किसके नाम से भेजें?" : "Who is sending it?"} onDone={onUser} /></div>}

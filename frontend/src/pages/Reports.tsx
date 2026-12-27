@@ -1,4 +1,4 @@
-// Reports: every checked report of waste, smoke or bad water, how far it has come, its photo, and the same spots on a map.
+// Reports: every checked report of waste, smoke, bad water, blocked drains or cut trees, how far it has come, its photo, and the same spots on a map.
 import Tabs from "../components/Tabs";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -26,6 +26,8 @@ const SHOWS: { key: string; name: [string, string]; has: (s: Hotspot) => boolean
 const REPORT_WORDS: Record<ReportKind, [string, string]> = {
   waste: ["Dumped waste", "Please arrange a clean-up. Burning waste here would make the air worse for everyone nearby."],
   smoke: ["Burning waste or smoke", "Please put it out safely, remove the waste and stop it being burned here again."],
+  drain: ["Blocked drain or standing water", "Please clear the drain and remove the standing water. It floods the road and lets mosquitoes breed."],
+  tree: ["Trees cut or damaged", "Please check whether this cutting has permission, stop it if it does not, and tell us what will be planted instead."],
   water: ["Dirty tap water, a leak or sewage", "Please test the water, repair the pipe or drain, and tell people here when the water is safe to drink."],
 };
 
@@ -141,7 +143,7 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
       <View photo="smoke" pm={smoke} hour={13} lang={lang} title={title} className="reports">
         <p className="lead">{error || (!spots ? t(lang, "loading")
           : spots.length ? (hi ? "जितना काम बाकी है, तस्वीर में उतना धुआँ है। समस्या हल होते ही छँट जाता है।" : "The smoke in the picture is the work still to do. It clears as each problem is solved.")
-            : (hi ? "कैंपस पर धुआँ, कचरा या गंदा पानी दिखे तो एक फ़ोटो भेजें। वह ठीक होने तक यहाँ दिखेगी।" : "If you see smoke, dumped waste or bad water on campus, send one photo. You can follow it here until it is solved."))}</p>
+            : (hi ? "कैंपस पर धुआँ, कचरा, गंदा पानी, बंद नाली या कटते पेड़ दिखें तो एक फ़ोटो भेजें। वह ठीक होने तक यहाँ दिखेगी।" : "If you see smoke, dumped waste, bad water, a blocked drain or trees being cut on campus, send one photo. You can follow it here until it is solved."))}</p>
         <div className="row">
           <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report a problem"}</Link>
           {error && <button className="plain" onClick={load}>{t(lang, "retry")}</button>}

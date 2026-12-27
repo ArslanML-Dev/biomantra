@@ -104,7 +104,7 @@ export type LeaderRow = {
   rank: number; id: number; name: string; points_total: number; points_week: number; goal: number; progress: number;
 };
 /** What a report is about. */
-export type ReportKind = "waste" | "smoke" | "water";
+export type ReportKind = "waste" | "smoke" | "water" | "drain" | "tree";
 export type Hotspot = {
   kind?: ReportKind; // missing = waste, from a server before this was added
   id: number; lat: number; lon: number; created_at: string; open: boolean; cleaned_at: string | null; photo_url?: string | null;

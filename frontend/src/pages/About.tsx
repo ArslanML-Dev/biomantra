@@ -16,9 +16,9 @@ export default function About() {
     <div className="page prose">
       <section>
         <h1>About and accuracy</h1>
-        <p>Bio Mantra helps you stay safe in the air, heat and water around you, and gets what spoils them fixed. It forecasts tomorrow's
+        <p>Bio Mantra helps you stay safe from bad air, heat, storms and unsafe water, gets what spoils your area fixed, and shows what the rain and sun on your own roof could give. It forecasts tomorrow's
           PM2.5 for the campus area, picks times to go out that avoid dust and dangerous heat, and follows every report until a photo shows
-          it is solved. A photo has to pass an anti-fraud check first. A model checks litter, and a person checks smoke, water and anything unsure.</p>
+          it is solved. A photo has to pass an anti-fraud check first. A model checks litter, and a person checks every other kind of report and anything unsure.</p>
       </section>
 
       <section>
@@ -31,6 +31,11 @@ export default function About() {
             How much is burned is very uncertain. Report it with one photo from a safe distance.</li>
           <li><strong>Unsafe tap water.</strong> A review of 565 reported cholera outbreaks in India from 2011 to 2020 names dirty drinking water, including leaking pipes, as one of the causes (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9099871/">Muzembo and others, 2022</a>).
             Report the tap, leak or sewer, and see on the Help page how to make water safe.</li>
+          <li><strong>Storms and extreme weather.</strong> A study counted 55,456 reported lightning deaths in India from 2000 to 2022, about 2,400 a year (<a href="https://www.business-standard.com/india-news/central-and-eastern-india-account-for-77-of-lightning-deaths-new-study-126120101215_1.html">Business Standard, 2026</a>).
+            Week ahead shows which of the next 7 days bring thunderstorms, heavy rain, dangerous heat, strong wind or severe cold, and Today warns you up to three days before.</li>
+          <li><strong>Water and power at home.</strong> Groundwater and coal power are too big for one person, but a roof is not.
+            Your roof works out how much rain and solar electricity yours could give, from five years of weather at your place.</li>
+          <li><strong>Drains and trees.</strong> A blocked drain floods a road, and a cut tree takes its shade with it. Both can be reported and followed like any other problem.</li>
           <li><strong>Reports that reach someone.</strong> In a trial on 160 waterways in China, water got cleaner when volunteers' findings went to the government, while posters showing them made no measurable difference (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8307295/">Buntaine and others, 2021</a>).
             So each open report has a button that sends it to the city office.</li>
         </ul>
@@ -93,7 +98,10 @@ export default function About() {
           <li>Weather: Open-Meteo historical archive and forecast APIs (temperature, "feels like" temperature, humidity, wind, rain).</li>
           <li>Photo AI: Ultralytics YOLOv8n pretrained on the COCO dataset.</li>
           <li>Map tiles, routes and nearby places: © OpenStreetMap contributors, through OSRM (routes), Photon (place search) and Overpass (nearby places).</li>
-          <li>First steps on the Help page: NHS, United Kingdom (asthma), Directorate General of Health Services, India (heat) and CDC, United States (water).</li>
+          <li>First steps on the Help page: NHS, United Kingdom (asthma), Directorate General of Health Services, India (heat), National Disaster Management Authority, India (lightning), National Centre for Disease Control, India (floods) and CDC, United States (water).</li>
+          <li>Week ahead: Open-Meteo forecast. Heavy rain starts at 64.5 mm and very heavy rain at 115.6 mm in a day, as the India Meteorological Department counts it. Strong wind is a gust of 62 km/h (gale force), and severe cold a night of 4°C or less.</li>
+          <li>Your roof: Open-Meteo past weather for the last five full years. 80% of the rain caught, within the range for roofs in the <a href="https://www.indiawaterportal.org/articles/chapter-3-catchments">Rainwater Harvesting Trainers' Manual</a>; 10 m² for 1 kW, from the <a href="https://jbvnl.co.in/SOLAR/MNRE%20FAQ%20for%20consumer.pdf">Ministry of New and Renewable Energy</a>;
+            0.727 kg of CO₂ for a unit of grid electricity in 2023-24, from the <a href="https://static-cdn.publive.online/saur-energy/media/pdf_files/2025/01cea-report.pdf">Central Electricity Authority</a>; government help as listed by the <a href="https://solar.delhi.gov.in/page/central-subsidy">Delhi Solar Portal</a>. That a quarter of the solar energy is lost is our own assumption.</li>
           <li>Heat limits: the "danger" (41 °C) and "extreme caution" (32 °C) levels of the NOAA heat index, applied to Open-Meteo's "feels like" temperature. The two are worked out differently, so treat them as a guide.</li>
           <li>Photos: Gautam Buddha University by Him2586 (CC BY-SA 3.0), Greater Noida expressway by ⌡K (CC BY-SA 2.0), burning waste by Biswarup Ganguly (CC BY 3.0), all from Wikimedia Commons, resized. The haze and evening light are added by this site.</li>
         </ul>
@@ -105,9 +113,11 @@ export default function About() {
           <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station.</li>
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>
-          <li><strong>Smoke and water:</strong> no model here can judge these photos, so a person looks at each one. A photo cannot show that water is safe; only a lab test can.
+          <li><strong>Smoke, water, drains and trees:</strong> no model here can judge these photos, so a person looks at each one. A photo cannot show that water is safe; only a lab test can.
             We do not test water and have no live water-quality data.</li>
           <li><strong>Heat:</strong> "feels like" is a forecast for the area in general. Direct sun, hot roads and heavy clothes make it worse.</li>
+          <li><strong>Week ahead:</strong> a weather model's forecast, not an official warning. It can miss a sudden cloudburst and does not predict river floods.</li>
+          <li><strong>Your roof:</strong> an estimate for a flat, unshaded roof from weather for the wider area. Tilt, shade and dust change it. Get a site check before you spend money.</li>
           <li><strong>Hourly outlook:</strong> the hour by hour bars on Today are Open-Meteo's CAMS model forecast, not our LightGBM model
             (which predicts only tomorrow's 24-hour mean). The advice there is general awareness, not medical advice.</li>
           <li><strong>The picture is not a camera:</strong> the haze on the photo is drawn from the PM2.5 number of the chosen hour. It shows more or less dust, not what the campus looks like at that moment.</li>

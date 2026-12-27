@@ -27,7 +27,7 @@ def week_start(now: datetime) -> datetime:
 
 def close_nearest_hotspot(conn: Any, action_id: int, lat: float, lon: float,
                           when: str) -> int | None:
-    """Close the nearest open waste report within 150 m of a cleanup; return its id. Smoke and water need their own proof."""
+    """Close the nearest open waste report within 150 m of a cleanup; return its id. Other kinds need their own proof."""
     open_spots = conn.execute(
         "SELECT id, lat, lon FROM hotspots WHERE cleaned_action_id IS NULL AND removed_at IS NULL AND kind = 'waste'").fetchall()
     near = [(haversine_km(lat, lon, s["lat"], s["lon"]), s["id"]) for s in open_spots]
@@ -67,7 +67,7 @@ def add_community(conn: Any, rows: list[dict]) -> list[dict]:
 
 
 def report_rows(conn: Any, for_staff: bool = False) -> list[dict]:
-    """Every report (waste, smoke or water) that is not taken down, with how far it has come and its photos.
+    """Every report (of any kind) that is not taken down, with how far it has come and its photos.
 
     What the sender typed about the place is shown to staff only; the public sees the name staff confirmed.
     """

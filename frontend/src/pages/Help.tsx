@@ -1,4 +1,4 @@
-// Help: what to do for breathing trouble, heat stroke, unsafe water, smoke or a fire, and one tap to call. It needs no data, so it also opens offline.
+// Help: what to do for breathing trouble, heat stroke, storms, floods, unsafe water, smoke or a fire, and one tap to call. It needs no data, so it also opens offline.
 import Tabs from "../components/Tabs";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -11,7 +11,7 @@ const CALLS: { number: string; name: [string, string]; main?: boolean }[] = [
   { number: "112", name: ["Any emergency", "कोई भी आपात स्थिति"], main: true },
   { number: "108", name: ["Ambulance", "एम्बुलेंस"] }, { number: "101", name: ["Fire", "आग"] },
 ];
-type Kind = "breath" | "heat" | "water" | "smoke" | "fire";
+type Kind = "breath" | "heat" | "storm" | "flood" | "water" | "smoke" | "fire";
 // Asthma steps: NHS, "How to treat an asthma attack" (nhs.uk/conditions/asthma), read on 26 December 2026.
 const STEPS: Record<Kind, { name: [string, string]; now: [string, string]; steps: [string, string][] }> = {
   breath: { name: ["Trouble breathing", "साँस में तकलीफ़"],
@@ -30,6 +30,22 @@ const STEPS: Record<Kind, { name: [string, string]; now: [string, string]; steps
       ["If they are fully awake, give them water. Give nothing to drink to someone who has fainted or is confused.", "पूरी तरह होश में हों तो पानी दें। बेहोश या उलझन में हों तो कुछ न पिलाएँ।"],
       ["Keep cooling them until help comes.", "मदद आने तक ठंडा करते रहें।"],
       ["To prevent it, stay out of the sun from 12 to 3 pm, and drink water even when you aren't thirsty.", "बचाव के लिए 12 से 3 बजे तक धूप से दूर रहें और प्यास न हो तब भी पानी पिएँ।"]] },
+  // Lightning: National Disaster Management Authority do's and don'ts, as printed by the Free Press Journal. Flood: National Centre for Disease Control, floods advisory. Both read on 27 December 2026.
+  storm: { name: ["Storm and lightning", "तूफ़ान और बिजली"],
+    now: ["If someone is struck, call 112 or 108. It is safe to touch them. If they aren't breathing, start CPR if you know how.",
+      "किसी पर बिजली गिरे तो 112 या 108 पर फ़ोन करें। उन्हें छूना सुरक्षित है। साँस न चल रही हो और आपको आता हो तो CPR शुरू करें।"],
+    steps: [["Go inside a proper building, or a car with a hard roof and the windows up. A tin shed is not safe.", "पक्की इमारत में जाएँ, या पक्की छत वाली गाड़ी में शीशे बंद करके बैठें। टिन का शेड सुरक्षित नहीं है।"],
+      ["Stay away from trees, poles, wires, metal fences and water.", "पेड़, खंभे, तार, लोहे की बाड़ और पानी से दूर रहें।"],
+      ["Indoors, unplug appliances and keep away from windows. Don't bathe or use running water.", "अंदर बिजली के सामान का प्लग निकालें और खिड़कियों से दूर रहें। न नहाएँ, न नल का पानी चलाएँ।"],
+      ["Stay in for 30 minutes after the last thunder or lightning.", "आख़िरी गरज या चमक के बाद 30 मिनट तक अंदर रहें।"]] },
+  flood: { name: ["Flood water", "बाढ़ का पानी"],
+    now: ["If water is rising around you, move to higher ground now and call 112. Don't wait to save your things.",
+      "आसपास पानी बढ़ रहा हो तो अभी ऊँची जगह जाएँ और 112 पर फ़ोन करें। सामान बचाने के लिए न रुकें।"],
+    steps: [["Don't walk or drive through flood water. About 15 cm is enough to lose control of a vehicle.", "बाढ़ के पानी में न चलें, न गाड़ी चलाएँ। लगभग 15 सेमी पानी में भी गाड़ी बेक़ाबू हो सकती है।"],
+      ["Keep away from electric poles and fallen wires. Don't touch electrical things when you are wet or standing in water.", "बिजली के खंभों और गिरे तारों से दूर रहें। गीले हों या पानी में खड़े हों तो बिजली का सामान न छुएँ।"],
+      ["Don't drink flood water, cook with it or brush your teeth with it. Boil clean water for 1 minute first.", "बाढ़ का पानी न पिएँ, न उससे खाना बनाएँ, न दाँत साफ़ करें। साफ़ पानी भी 1 मिनट खौलाकर पिएँ।"],
+      ["Throw away food that flood water has touched.", "जिस खाने को बाढ़ का पानी लगा हो, उसे फेंक दें।"],
+      ["See a doctor quickly for a snake or animal bite.", "साँप या जानवर के काटने पर तुरंत डॉक्टर के पास जाएँ।"]] },
   water: { name: ["Unsafe water", "गंदा पानी"],
     now: ["See a doctor today for severe vomiting, diarrhoea or a high fever. Call 108 or 112 if someone is too weak to drink or stand.",
       "तेज़ उल्टी, दस्त या तेज़ बुखार हो तो आज ही डॉक्टर को दिखाएँ। कोई पानी पीने या खड़े होने लायक न हो तो 108 या 112 पर फ़ोन करें।"],
@@ -88,8 +104,8 @@ export default function Help({ lang }: { lang: Lang }) {
       <p className="urgentnote">{now.now[i]}</p>
       <ol className="todo">{now.steps.map((s) => <li key={s[0]}>{s[i]}</li>)}</ol>
       {(kind === "smoke" || kind === "water") && <Link className="btn" to={`/act?kind=${kind}`}>{hi ? "रिपोर्ट करें" : "Report it"}</Link>}
-      <p className="note end">{hi ? "यह सामान्य प्राथमिक जानकारी है, डॉक्टर की सलाह की जगह नहीं। दमे के चरण: NHS (ब्रिटेन)। लू: भारत का स्वास्थ्य सेवा महानिदेशालय। पानी: CDC (अमेरिका)। यह पेज बिना इंटरनेट भी खुलता है, अगर आप साइट पहले खोल चुके हैं।"
-        : "General first steps, not a replacement for a doctor. The asthma steps follow the NHS in the UK, the heat steps India's Directorate General of Health Services, and the water steps the CDC in the US. This page also opens without internet once you have visited the site."} <a href="https://www.nhs.uk/conditions/asthma/" target="_blank" rel="noreferrer">nhs.uk</a>, <a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/may/doc2026518872201.pdf" target="_blank" rel="noreferrer">pib.gov.in</a>, <a href="https://www.cdc.gov/water-emergency/about/index.html" target="_blank" rel="noreferrer">cdc.gov</a></p>
+      <p className="note end">{hi ? "यह सामान्य प्राथमिक जानकारी है, डॉक्टर की सलाह की जगह नहीं। दमे के चरण: NHS (ब्रिटेन)। लू: भारत का स्वास्थ्य सेवा महानिदेशालय। बिजली: NDMA। बाढ़: भारत का राष्ट्रीय रोग नियंत्रण केंद्र। पानी: CDC (अमेरिका)। यह पेज बिना इंटरनेट भी खुलता है, अगर आप साइट पहले खोल चुके हैं।"
+        : "General first steps, not a replacement for a doctor. The asthma steps follow the NHS in the UK, the heat steps India's Directorate General of Health Services, the lightning steps India's National Disaster Management Authority, the flood steps India's National Centre for Disease Control, and the water steps the CDC in the US. This page also opens without internet once you have visited the site."} <a href="https://www.nhs.uk/conditions/asthma/" target="_blank" rel="noreferrer">nhs.uk</a>, <a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/may/doc2026518872201.pdf" target="_blank" rel="noreferrer">pib.gov.in</a>, <a href="https://www.freepressjournal.in/india/how-to-save-yourself-from-lightning-ndma-releases-dos-and-donts-with-life-saving-first-aid-instructions-check-here" target="_blank" rel="noreferrer">{hi ? "NDMA की सलाह" : "NDMA advice"}</a>, <a href="https://ncdc.mohfw.gov.in/wp-content/uploads/2024/07/1_NPCCHH_Public-Health-Advisory_Floods_090822.pdf" target="_blank" rel="noreferrer">ncdc.mohfw.gov.in</a>, <a href="https://www.cdc.gov/water-emergency/about/index.html" target="_blank" rel="noreferrer">cdc.gov</a></p>
     </div>
   );
 }

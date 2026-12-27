@@ -24,7 +24,7 @@ REASON_FAR = "too far from the reported spot"
 REASON_DUPLICATE = "this photo (or a near copy) was already submitted"
 REASON_APPROVED = "AI confirmed the action"
 REASON_REVIEW = "AI is not fully sure — sent to a coordinator"
-REASON_PERSON = "a person checks photos of smoke and water"
+REASON_PERSON = "a person checks this kind of photo"
 REASON_REJECTED = "AI could not confirm the action"
 
 

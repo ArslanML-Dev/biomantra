@@ -367,13 +367,13 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
                   client_time: str = Form(..., max_length=40), photo: UploadFile = File(...),
                   before_photo: UploadFile | None = File(None),
                   place: str = Form("", max_length=60), report_id: int | None = Form(None),
-                  report_kind: Literal["waste", "smoke", "water"] = Form("waste"),
+                  report_kind: Literal["waste", "smoke", "water", "drain", "tree"] = Form("waste"),
                   pow_challenge: str | None = Form(None, max_length=120),
                   pow_nonce: str | None = Form(None, max_length=20),
                   send_key: str | None = Form(None, pattern=r"^[A-Za-z0-9-]{16,64}$")) -> dict:
     """Verify a photo (rate limit, bot check, fraud gate, then YOLO) and store the result.
 
-    The photo model only knows litter, so a person decides about smoke and water, and about the proof that they are gone.
+    The photo model only knows litter, so a person decides about every other kind of report, and about the proof that it is solved.
     A clean-up of a known report (report_id) is compared with that report's own photo.
     send_key is the same when the app repeats a send whose answer got lost: the first result is returned again.
     """
@@ -580,7 +580,7 @@ def review_assist(action_id: int) -> dict:
     advice = genai.review_assist(row["action_type"], row["confidence"], json.loads(row["detections"] or "[]"),
                                load_photo(row["photo_path"]), before, row["report_kind"] or row["spot_kind"])
     if advice is None:
-        raise HTTPException(503, "The photo model can't judge smoke or water. Please look at the photo yourself.")
+        raise HTTPException(503, "The photo model only knows litter. Please look at the photo yourself.")
     return advice
 
 
