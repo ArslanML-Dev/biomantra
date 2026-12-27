@@ -1,0 +1,23 @@
+# Bio Mantra
+
+> Stay safe in the air, heat and water around you: the best time to go outside today, first steps when something is wrong, and reports followed until they are solved.
+
+A student project by Arslan Khan (https://arslan-portfolio-dusky.vercel.app), in English and Hindi. Air figures are modelled, not read from a sensor on the spot. Health text is awareness, not medical advice.
+
+## Before you go out
+- [Today](https://biomantra.vercel.app/): the best hours to be outside, and tomorrow's PM2.5 forecast for the campus
+- [Plan my day](https://biomantra.vercel.app/plan)
+- [Cleaner way](https://biomantra.vercel.app/go): compare routes by the dust you would breathe
+- [Week ahead](https://biomantra.vercel.app/week): heat, storms and bad air to expect
+- [Air right now](https://biomantra.vercel.app/air)
+
+## When something is wrong
+- [What to do](https://biomantra.vercel.app/help): first steps, also without internet
+- [Near me](https://biomantra.vercel.app/near)
+- [Report a problem](https://biomantra.vercel.app/act): a live photo of waste, smoke or bad water
+- [All reports](https://biomantra.vercel.app/reports)
+
+## About
+- [How it works and its limits](https://biomantra.vercel.app/about)
+- [Your roof](https://biomantra.vercel.app/roof): the rain and sun a roof can use
+- [Source code](https://github.com/ArslanML-Dev/biomantra)
