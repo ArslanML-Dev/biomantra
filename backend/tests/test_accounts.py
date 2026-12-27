@@ -136,6 +136,28 @@ def test_roles(client: TestClient, other: TestClient) -> None:  # noqa: F811
     assert other.post("/auth/recover", json=body).status_code == 200
 
 
+def test_reset_code_from_an_admin_expires(client: TestClient, other: TestClient) -> None:  # noqa: F811
+    """An admin's code stops working after a day; the code given after a reset does not."""
+    user_id = sign_up(other, "diya")["user"]["id"]
+    client.post("/admin/login", json={"token": settings.ADMIN_TOKEN})
+
+    def reset(code: str):  # noqa: ANN202
+        return other.post("/auth/recover", json={"username": "diya", "password": "another-lamp-43", "code": code})
+
+    def expire() -> None:
+        with get_conn() as conn:
+            conn.execute("UPDATE users SET recovery_until = ? WHERE id = ? AND recovery_until IS NOT NULL",
+                         ("2020-01-01T00:00:00+00:00", user_id))
+
+    late = client.post(f"/admin/people/{user_id}", json={"new_code": True}).json()["recovery_code"]
+    expire()
+    assert reset(late).status_code == 401
+    fresh = client.post(f"/admin/people/{user_id}", json={"new_code": True}).json()["recovery_code"]
+    kept = reset(fresh).json()["recovery_code"]
+    expire()
+    assert reset(fresh).status_code == 401 and reset(kept).status_code == 200
+
+
 def test_owner_token_can_make_the_first_admin(client: TestClient) -> None:  # noqa: F811
     """Signing in with ADMIN_TOKEN counts as an admin, so the first account can be promoted."""
     client.post("/admin/login", json={"token": settings.ADMIN_TOKEN})

@@ -235,6 +235,7 @@ function StaffReports() {
 }
 
 function People() {
+  const toast = useToast();
   const [words, setWords] = useState("");
   const [q, setQ] = useState("");
   const [pages, setPages] = useState(1);
@@ -251,7 +252,11 @@ function People() {
   }, [q, pages]);
   const { list, error, busy, retry, act } = useList(load);
   const [code, setCode] = useState<{ id: number; code: string } | null>(null);
-  const newCode = (p: User) => act(api.changePerson(p.id, { new_code: true }).then((r) => r.recovery_code && setCode({ id: p.id, code: r.recovery_code })));
+  /** A link that works once, for 24 hours. The part after # never reaches a server. */
+  const newCode = (p: User) => act(api.changePerson(p.id, { new_code: true }).then((r) => {
+    if (r.recovery_code) setCode({ id: p.id, code: `https://biomantra.vercel.app/account#reset=${p.username}:${r.recovery_code}` });
+  }));
+  const copy = (link: string) => navigator.clipboard.writeText(link).then(() => toast("Link copied")).catch(() => undefined);
   return (
     <>
       <p className="note">Staff can check photos and move reports. Admins can also change this list.</p>
@@ -265,7 +270,11 @@ function People() {
                 <td><strong>{p.name}</strong><br /><span className="note">{p.username}, {p.institution}</span></td>
                 <td><select aria-label={`Role of ${p.username}`} value={p.role} onChange={(e) => act(api.changePerson(p.id, { role: e.target.value as Role }))}>
                   <option value="member">Member</option><option value="staff">Staff</option><option value="admin">Admin</option></select></td>
-                <td>{code?.id === p.id ? <strong>{code.code}</strong> : <button className="plain" onClick={() => newCode(p)}>New recovery code</button>}
+                <td>{code?.id === p.id
+                  ? <><span className="note" style={{ overflowWrap: "anywhere" }}>{code.code}</span><br />
+                    <button className="plain" onClick={() => void copy(code.code)}>Copy link</button><br />
+                    <span className="note">Works once, for 24 hours. Send it only to {p.name}.</span></>
+                  : <button className="plain" onClick={() => newCode(p)}>Make a password reset link</button>}
                   {p.two_factor && <><br /><button className="plain" onClick={() => act(api.changePerson(p.id, { two_factor_off: true }))}>Turn off two factor login</button></>}</td>
               </tr>
             ))}

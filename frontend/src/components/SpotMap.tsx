@@ -35,7 +35,7 @@ export default function SpotMap({ spots, picked, me, lang, onPick }: Props) {
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <Follow spot={picked} />
-        {me && <Marker position={[me.lat, me.lon]} icon={ME} interactive={false} />}
+        {me && <Marker position={[me.lat, me.lon]} icon={ME} interactive={false} keyboard={false} />}
         {spots.map((s) => (
           <Marker key={s.id} position={[s.lat, s.lon]} icon={pin(s, s.id === picked?.id)} eventHandlers={{ click: () => onPick(s.id) }}
             title={`${placeName(s, lang)}: ${stepText(s, lang)}`}>

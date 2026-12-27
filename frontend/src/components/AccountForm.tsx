@@ -25,8 +25,15 @@ export function RecoveryCode({ code, lang, onSaved }: { code: string; lang: Lang
   );
 }
 
+/** Username and code from an admin's reset link: /account#reset=name:CODE. */
+function fromLink(): { username: string; code: string } | null {
+  const found = /^#reset=([A-Za-z0-9_.]{3,24}):([A-Z0-9-]{8,40})$/.exec(location.hash);
+  return found && { username: found[1], code: found[2] };
+}
+
 export default function AccountForm({ lang, title, onDone }: { lang: Lang; title?: string; onDone: (user: User) => void }) {
-  const [mode, setMode] = useState<Mode>("join");
+  const [link] = useState(fromLink);
+  const [mode, setMode] = useState<Mode>(link ? "recover" : "join");
   const [departments, setDepartments] = useState<Meta["institutions"]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,6 +45,10 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   useEffect(() => {
     api.meta().then((m) => setDepartments(m.institutions)).catch((e: Error) => setError(e.message));
   }, []);
+
+  useEffect(() => { // the code should not stay in the address bar or the history
+    if (link) history.replaceState(history.state, "", location.pathname + location.search);
+  }, [link]);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -88,10 +99,10 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
       )}
       <div hidden={first}>
       <label>{hi ? "यूज़रनेम (अंग्रेज़ी अक्षर या अंक)" : "Username (letters and numbers)"}
-        <input name="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_.]*" autoComplete="username" autoCapitalize="none" spellCheck={false} {...fields.mark("username")} />{fields.note("username")}</label>
+        <input name="username" defaultValue={link?.username} required minLength={3} maxLength={24} pattern="[A-Za-z0-9][A-Za-z0-9_.]*" autoComplete="username" autoCapitalize="none" spellCheck={false} {...fields.mark("username")} />{fields.note("username")}</label>
       {mode === "recover" && (
         <label>{hi ? "रिकवरी कोड" : "Recovery code"}
-          <input name="code" required minLength={12} maxLength={40} autoComplete="off" autoCapitalize="characters" spellCheck={false} {...fields.mark("code")} />{fields.note("code")}</label>
+          <input name="code" defaultValue={link?.code} required minLength={12} maxLength={40} autoComplete="off" autoCapitalize="characters" spellCheck={false} {...fields.mark("code")} />{fields.note("code")}</label>
       )}
       <label>{mode === "recover" ? (hi ? "नया पासवर्ड (8 या ज़्यादा अक्षर)" : "New password (8 or more characters)") : mode === "join" ? (hi ? "पासवर्ड (8 या ज़्यादा अक्षर)" : "Password (8 or more characters)") : (hi ? "पासवर्ड" : "Password")}
         <input key={mode} name="password" type="password" required minLength={8} maxLength={128} autoComplete={mode === "in" ? "current-password" : "new-password"} {...fields.mark("password")} />{fields.note("password")}</label>
@@ -107,7 +118,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
         {mode === "in" && <button type="button" className="plain" onClick={() => pick("recover")}>{hi ? "पासवर्ड भूल गए?" : "Forgot your password?"}</button>}
         {mode === "recover" && <button type="button" className="plain" onClick={() => pick("in")}>{hi ? "वापस" : "Back"}</button>}
       </div>
-      {mode === "recover" && <p className="note">{hi ? "कोड भी खो गया? कैंपस एडमिन नया कोड दे सकते हैं।" : "Lost the code too? A campus admin can give you a new one."}</p>}
+      {mode === "recover" && <p className="note">{hi ? "कोड भी खो गया, या लिंक पुराना हो गया? कैंपस एडमिन नया लिंक दे सकते हैं, जो 24 घंटे चलता है।" : "Lost the code, or the link stopped working? A campus admin can give you a new link. It works for 24 hours."}</p>}
     </form>
   );
 }

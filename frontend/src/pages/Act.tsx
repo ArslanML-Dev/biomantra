@@ -288,7 +288,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
               : (hi ? "एक चुनें, एक फ़ोटो लें। कोई ईमेल नहीं चाहिए।" : "Choose one, take one photo. No email needed.")}</p>
           {!spot && !reportId && <ul className="rows picks" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
             {ACTIONS.map((a) => (
-              <li key={keyOf(a)}>
+              <li key={keyOf(a)} role="none">
                 <button role="radio" aria-checked={pick === a} disabled={!!busy}
                   onClick={() => { setPick(a); setBefore(null); setCamera(null); setError(""); setUnsent(null); }}>
                   <strong>{hi ? a.hi : a.en}</strong><span>{POINTS[a.type]} {hi ? "अंक" : "points"}</span>

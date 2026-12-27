@@ -18,6 +18,7 @@ ADMIN_MAX_FAILURES_ALL = 60  # from every address together, because a forwarded 
 ADMIN_LOCK_S = 15 * 60
 TWO_FACTOR_REQUIRED = os.getenv("STAFF_TWO_FACTOR", "on") != "off"  # a stolen password alone must not open the staff page
 PAGE = 50
+RESET_HOURS = 24  # how long a reset link from an admin works
 
 
 def check_admin_token(token: str | None, request: Request) -> None:
@@ -168,7 +169,7 @@ class PersonChange(BaseModel):
 
 @router.post("/people/{user_id}")
 def change_person(user_id: int, body: PersonChange, actor: dict = Depends(require_admin)) -> dict:
-    """Change someone's role, give them a new recovery code, or turn off their two factor login."""
+    """Change someone's role, give them a one-time reset code that expires, or turn off their two factor login."""
     if user_id == actor["id"]:
         raise HTTPException(400, "Another admin has to change your account.")
     code = accounts.new_recovery_code() if body.new_code else None
@@ -179,7 +180,8 @@ def change_person(user_id: int, body: PersonChange, actor: dict = Depends(requir
         if body.role:
             conn.execute("UPDATE users SET role = ? WHERE id = ?", (body.role, user_id))
         if code_hash:
-            conn.execute("UPDATE users SET recovery_hash = ? WHERE id = ?", (code_hash, user_id))
+            until = (datetime.now(timezone.utc) + timedelta(hours=RESET_HOURS)).isoformat(timespec="seconds")
+            conn.execute("UPDATE users SET recovery_hash = ?, recovery_until = ? WHERE id = ?", (code_hash, until, user_id))
         if body.two_factor_off:
             twofactor.turn_off(conn, user_id)
         for changed, event in ((body.role, f"role_{body.role}"), (body.new_code, "new_recovery_code"), (body.two_factor_off, "two_factor_off")):

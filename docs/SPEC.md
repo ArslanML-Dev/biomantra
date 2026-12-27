@@ -243,6 +243,7 @@ Order matters: run the cheap checks first, AI last.
 - `POST /auth/register` `{username, password, name, institution_id, pow_challenge, pow_nonce}`, `POST /auth/login` `{username, password}`, `POST /auth/recover` `{username, code, password}`, `POST /auth/logout`.
 - The website gets an HttpOnly, SameSite=Strict cookie for 30 days. The phone app sends `"client":"app"` and gets a token for the `Authorization: Bearer` header.
 - `GET /me`, `GET /me/actions`, `POST /me/delete` `{password}`.
+- An admin can make a reset link for someone: `POST /admin/people/{id}` `{"new_code":true}` returns a code that works once, for 24 hours (`users.recovery_until`), and replaces the old one. The staff page shows it as `/account#reset=username:CODE`.
 - `GET /me/sessions` lists signed-in devices; `POST /me/sessions/end` `{id?}` signs out one, or all others. `GET /me` renews a session older than a day (the phone app asks for it with `X-App-Renew: 1`).
 - `GET /me/actions?before=&limit=`, `GET /hotspots?after=&limit=`, `GET /admin/people?q=&after=&limit=`: paged lists.
 - `POST /actions` takes an optional `send_key`; the same key returns the first result again.
