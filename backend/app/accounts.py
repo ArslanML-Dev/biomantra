@@ -236,8 +236,9 @@ def recover(body: Recovery, request: Request, response: Response) -> dict:
     """Set a new password with the recovery code. Signs out every device and gives a new code."""
     limit_sign_in(request, body.username)
     with get_conn() as conn:
-        row = conn.execute("SELECT id, recovery_hash FROM users WHERE username = ?", (body.username,)).fetchone()
-    if not secret_matches(clean_code(body.code), row and row["recovery_hash"]):
+        row = conn.execute("SELECT id, recovery_hash, recovery_until FROM users WHERE username = ?", (body.username,)).fetchone()
+    matches = secret_matches(clean_code(body.code), row and row["recovery_hash"])
+    if not matches or (row["recovery_until"] and row["recovery_until"] < scoring.now_iso()):
         security.record_failed_login(body.username)
         raise HTTPException(401, security.SIGN_IN_FAILED)
     password = hash_secret(check_password(body.password, body.username))
@@ -245,7 +246,7 @@ def recover(body: Recovery, request: Request, response: Response) -> dict:
     code_hash = hash_secret(clean_code(code))
     with get_conn() as conn:
         twofactor.check_second_step(conn, row["id"], body.username, body.second_code)
-        used = conn.execute("UPDATE users SET password_hash = ?, recovery_hash = ? WHERE id = ? AND recovery_hash = ?",
+        used = conn.execute("UPDATE users SET password_hash = ?, recovery_hash = ?, recovery_until = NULL WHERE id = ? AND recovery_hash = ?",
                             (password, code_hash, row["id"], row["recovery_hash"])).rowcount
         if not used:  # the same code was used a moment ago
             raise HTTPException(401, security.SIGN_IN_FAILED)

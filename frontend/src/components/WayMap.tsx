@@ -14,8 +14,8 @@ export default function WayMap({ ways, mode, from, to }: { ways: Way[]; mode: Mo
       {ways.filter((w) => w !== chosen).map((w) => <Polyline key={w.mode} positions={w.line} pathOptions={{ color: "#5b6b62", weight: 3, opacity: 0.55, dashArray: "2 7" }} />)}
       <Polyline key={`${mode} edge`} positions={chosen.line} pathOptions={{ color: "#fff", weight: 10, opacity: 0.9 }} />
       <Polyline key={mode} positions={chosen.line} pathOptions={{ color: "#0b6a4e", weight: 6, className: "wayline" }} />
-      <Marker position={[from.lat, from.lon]} icon={START} interactive={false} />
-      <Marker position={[to.lat, to.lon]} icon={END} interactive={false} />
+      <Marker position={[from.lat, from.lon]} icon={START} interactive={false} keyboard={false} />
+      <Marker position={[to.lat, to.lon]} icon={END} interactive={false} keyboard={false} />
     </PlainMap>
   );
 }

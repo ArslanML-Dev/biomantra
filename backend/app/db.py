@@ -112,6 +112,8 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     (3, "what a report is about: waste, smoke or water", [
         "ALTER TABLE actions ADD COLUMN report_kind TEXT",
         "ALTER TABLE hotspots ADD COLUMN kind TEXT NOT NULL DEFAULT 'waste'"]),
+    (4, "when a reset link from an admin stops working", [
+        "ALTER TABLE users ADD COLUMN recovery_until TEXT"]),
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]

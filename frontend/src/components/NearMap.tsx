@@ -8,7 +8,7 @@ import PlainMap from "./PlainMap";
 export default function NearMap({ me, things }: { me: Point; things: Thing[] }) {
   return (
     <PlainMap points={[[me.lat, me.lon], ...things.slice(0, 8).map((x): [number, number] => [x.lat, x.lon])]}>
-      <Marker position={[me.lat, me.lon]} icon={divIcon({ className: "pin me", iconSize: [18, 18] })} interactive={false} />
+      <Marker position={[me.lat, me.lon]} icon={divIcon({ className: "pin me", iconSize: [18, 18] })} interactive={false} keyboard={false} />
       {things.map((x, n) => (
         <Marker key={`${x.lat},${x.lon}`} position={[x.lat, x.lon]} title={x.name} icon={divIcon({ className: "pin", iconSize: [26, 26], html: String(n + 1) })}>
           <Tooltip direction="top" offset={[0, -12]}>{x.name}</Tooltip>
