@@ -63,6 +63,16 @@ Trained on 37,008 hourly rows, split in time order, and tested on 8 March to 25 
 
 <h3 align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/did-not-work-dark.svg">
+    <img src="docs/assets/headings/did-not-work-light.svg" width="460" alt="What didn't work">
+  </picture>
+</h3>
+
+- **Predicting one hour, a day ahead.** My first model had an error of 30.02 and only tied linear regression. Predicting the average of the next 24 hours, which is how CPCB defines its bands, helped most.
+- **Leaving out tomorrow's weather.** Adding it took LightGBM from 19.75 to 18.07. It did nothing for linear regression. [All 12 runs](docs/evidence/model_experiments.md)
+
+<h3 align="center">
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/run-it-dark.svg">
     <img src="docs/assets/headings/run-it-light.svg" width="460" alt="Run it">
   </picture>
