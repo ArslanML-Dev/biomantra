@@ -163,7 +163,7 @@
 
 ---
 
-## Polish (brief: docs/POLISH_PLAN.md, one phase at a time)
+## Polish (brief: docs/history/POLISH_PLAN.md, one phase at a time)
 
 ### [x] P0-T1 Vercel builds from Git (Root Directory = frontend, VITE_API_URL for Production + Preview) (2026-12-07)
 **Check:** a push to `master` creates a Ready production deployment from Git, and the live site shows a forecast.

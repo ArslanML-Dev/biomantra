@@ -1,0 +1,38 @@
+# Changelog
+
+What changed in Bio Mantra, newest first. The numbers are pull requests. The first build is in the [progress log](docs/progress.md), task by task.
+
+## 29 December 2026
+- Docs: grouped by purpose, with an API page, a contributing guide and this changelog.
+
+## 27 December 2026
+- Warnings for the week ahead, advice for your own roof, and reports of drains and tree cutting (#25).
+- The site can be found in search, and links to it share with a picture (#26).
+- Password reset links that expire (#28).
+
+## 26 December 2026
+- Plan your day anywhere in India, and reports people can share (#17).
+- Today opens on the real campus, with one box to ask, a cleaner way to go, and help nearby (#18, #19).
+- Optional two-factor login (#20).
+- Argon2id passwords, a device list, an audit log and a shared cache (#21).
+- Private backups every night, with a restore script and an alarm (#22).
+- Search, a short tour, and drafts that survive a reload (#23).
+- Planning around heat, and reports of burning and bad water (#24).
+
+## 25 December 2026
+- Reports and photos survive a restart (#11).
+- New layouts for laptop, tablet and phone (#12).
+- Accounts, staff roles, and reports followed until a photo shows the place is clean (#10, #14).
+- The newest Android app is always on the [release page](https://github.com/ArslanML-Dev/biomantra/releases/tag/android) (#15).
+
+## 15 to 16 December 2026
+- A daily brief and questions answered with Gemini (#6).
+- The best time to go outside, open data, rate limits and a bot check (#7).
+- A second opinion for reviewers and a weekly digest (#8).
+- All CPCB pollutants, UV and heat (#9).
+
+## 13 December 2026
+- Safer photo uploads and patched libraries (#1).
+
+## 28 to 29 October 2026
+- First version: the forecast with its reason, photo checks, points, the map and the Android app.

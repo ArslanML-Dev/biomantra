@@ -14,6 +14,6 @@ Each item below needs either the **phone** or the **team**. Nothing here has bee
 | # | Missing | How to get it |
 |---|---|---|
 | 5 | **Live accuracy** of the v2 forecast (test scores use actual next-day weather, so they're an upper bound) | Save the `/forecast` output once a day for a few weeks and compare it with the observed 24-h mean |
-| 6 | **Deployment** beyond the laptop and a **mobile-data** test (optional; the demo runs on local Wi-Fi) | `docs/HANDOFF.md` section F |
+| 6 | **Deployment** beyond the laptop and a **mobile-data** test (optional; the demo runs on local Wi-Fi) | `docs/history/HANDOFF.md` section F |
 | 7 | Comparison with the original **synopsis** | Add the synopsis items to `docs/changes_from_synopsis.md` |
 | 8 | **Why the project moved out of OneDrive** (not recorded) | Add the reason to `docs/implementation_story.md` §3 |

@@ -146,7 +146,7 @@ My first model (PM2.5 at t+24 h, past features only) had MAE 30.02 and only tied
 
 | If you want to see… | Open |
 |---|---|
-| All API routes (`/forecast`, `/actions`, `/leaderboard`, `/hotspots`, `/stats`, `/open-data/*`, `/admin/review`) | [`backend/app/main.py`](../backend/app/main.py) |
+| The API ([every address](API.md)) | [`backend/app/main.py`](../backend/app/main.py) |
 | Forecast, SHAP reason and EN/HI tips | [`backend/app/forecast.py`](../backend/app/forecast.py) |
 | Anti-fraud gate and YOLO check | [`backend/app/verify.py`](../backend/app/verify.py) |
 | Rate limits, proof-of-work bot check, admin lockout | [`backend/app/security.py`](../backend/app/security.py) |
@@ -168,7 +168,7 @@ backend/
 frontend/
   src/pages/    one file per screen
   android/      Capacitor Android project
-docs/           spec, task log, deploy notes, evidence, report pack
+docs/           README.md lists every page: design, API, running it, evidence, history
 render.yaml     backend deploy (Render)
 start_demo.ps1  starts backend + website on a laptop for a phone on the same Wi-Fi
 ```
