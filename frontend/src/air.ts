@@ -1,5 +1,6 @@
 // Small calculations on hourly PM2.5 and heat: CPCB bands, clock labels and the best stretch of the day.
 import type { Lang } from "./api";
+import { localeOf } from "./tongue";
 
 export type Hour = { t: string; pm25: number; feels?: number }; // feels: "feels like" °C; missing when the weather service gave no answer
 export type Window = { start: string; end: string; pm25: number; feels?: number }; // feels: the hottest hour in it
@@ -33,7 +34,7 @@ export function bandOf(pm: number): { name: string; tier: number } {
 /** How much dust to show for a PM2.5 value: 0 up to 70, 1 from 210 up. */
 
 const IST = "Asia/Kolkata";
-const locale = (lang: Lang) => (lang === "hi" ? "hi-IN" : "en-IN");
+const locale = localeOf;
 /** Hour of the day in India, 0-23. */
 export const hourIn = (iso: string): number =>
   Number(new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone: IST }).slice(0, 2)) % 24;

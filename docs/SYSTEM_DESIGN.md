@@ -31,6 +31,8 @@ flowchart LR
 | Seeing what happens | One JSON log line per request (no address, name or query), p50 and p95 per page for admins at `/admin/system`, and OpenTelemetry traces if `OTEL_EXPORTER_OTLP_ENDPOINT` is set. | `observe.py` |
 | Database changes | Numbered migrations, each applied once and remembered in `schema_migrations`. | `db.py` `MIGRATIONS` |
 | Deploys | Render keeps the old version running until `/health` answers on the new one, and drops the new one if it never does. On shutdown, requests in progress get 25 s to finish. | `render.yaml`, `Dockerfile` |
+| Ten more languages | Each sentence on the site is translated by Gemini once, checked (right letters, same numbers, same gaps) and kept in Postgres, then served from Redis and the CDN. A thousand readers cost the same as one. The list of sentences is made from the source code at build time, so nobody can send their own text through it. When Gemini is down, the page stays in English and the work goes on 5 minutes later. | `languages.py`, `frontend/scripts/words.mjs`, `frontend/src/tongue.ts` |
+| Speech to text | The browser listens itself where it can, which costs nothing. Elsewhere at most 18 s of sound goes to Gemini, with a limit per address and one for everyone together. The sound is not kept. | `ear.ts`, `hear.py` |
 | GenAI cost | Brief cached per forecast, offline templates without a key, per-IP limits on `/ai/*`. | `genai.py` |
 
 ## Abuse protection (no API keys needed)

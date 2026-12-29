@@ -12,7 +12,9 @@ Signing in sets a cookie. Staff pages need an account with the staff or admin ro
 | `POST /forecast` | The same, from weather the phone fetched. The website uses this one ([why](DEPLOY.md)) |
 | `POST /ai/brief` | A short brief for the day, written from the forecast |
 | `POST /ai/explain-env` | All pollutants, UV and heat in plain words |
-| `POST /ai/ask` | Answers a question about the air or the app |
+| `POST /ai/ask` | Answers a question about the air or the app, in 12 languages |
+| `POST /ai/hear` | Writes down a short WAV recording, for browsers without speech to text |
+| `GET /lang/{lang}` | The site's words in one of ten more languages; starts translating what is missing |
 
 The `/ai` addresses use Gemini, and fall back to fixed text or rules when it isn't available.
 

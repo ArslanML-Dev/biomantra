@@ -1,6 +1,7 @@
 // Fetch helpers for the Bio Mantra backend (SPEC §9).
 import { Capacitor } from "@capacitor/core";
 import { solvePow } from "./pow";
+import { spoken, type Tongue } from "./tongue";
 
 const SERVER_KEY = "serverUrl";
 const DEPLOYED_SITE_HOST = "biomantra.vercel.app";
@@ -309,11 +310,11 @@ export const api = {
   forecast,
   meta,
   brief: (lang: Lang, facts: Facts) => request<Brief>("/ai/brief", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: spoken(lang), facts }),
   }),
   ask: (lang: Lang, question: string, facts: Facts | null, history: ChatTurn[]) => request<AskReply>("/ai/ask", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lang, question, facts, history: history.slice(-6) }),
+    body: JSON.stringify({ lang: spoken(lang), question, facts, history: history.slice(-6) }),
   }),
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
   hotspots: () => request<Hotspot[]>("/hotspots").then((all) => all.map(withCounts)),
@@ -340,9 +341,11 @@ export const api = {
   myActions: (before?: number) => signed<MyAction[]>(`/me/actions?limit=${ACTIONS_PAGE}${before ? `&before=${before}` : ""}`),
   stats: () => request<Stats>("/stats"),
   explainEnv: (lang: Lang, facts: EnvFacts) => request<EnvExplain>("/ai/explain-env", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, facts }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: spoken(lang), facts }),
   }),
-  digest: (lang: Lang) => request<Digest>(`/ai/digest?lang=${lang}`),
+  digest: (lang: Lang) => request<Digest>(`/ai/digest?lang=${spoken(lang)}`),
+  words: (lang: Tongue) => request<{ ready: boolean; working: boolean; words: Record<string, string> }>(`/lang/${lang}`),
+  hear: (lang: Lang, sound: Blob) => request<{ text: string }>(`/ai/hear?lang=${spoken(lang)}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: sound }),
   adminLogin: (token: string) => send("/admin/login", { token }),
   adminLogout: () => send("/admin/logout", {}),
   whoami: () => signed<{ name: string; role: Role }>("/admin/whoami"),

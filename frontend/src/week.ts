@@ -1,5 +1,6 @@
 // The next 7 days at a place, and which of them bring dangerous weather. Straight from Open-Meteo on this device, no key.
 import { TOO_HOT } from "./air";
+import { localeOf } from "./tongue";
 import type { Lang } from "./api";
 import type { Place } from "./places";
 
@@ -34,7 +35,7 @@ export function dayName(date: string, lang: Lang): string {
   const away = Math.round((Date.parse(date) - Date.parse(today())) / 86400000), hi = lang === "hi";
   if (away === 0) return hi ? "आज" : "Today";
   if (away === 1) return hi ? "कल" : "Tomorrow";
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString(hi ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(localeOf(lang), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 type Week = { days: Day[]; at: string };

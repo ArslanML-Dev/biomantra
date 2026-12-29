@@ -114,6 +114,8 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
         "ALTER TABLE hotspots ADD COLUMN kind TEXT NOT NULL DEFAULT 'waste'"]),
     (4, "when a reset link from an admin stops working", [
         "ALTER TABLE users ADD COLUMN recovery_until TEXT"]),
+    (5, "the site's words in more languages, each translated once", [
+        "CREATE TABLE IF NOT EXISTS translations (lang TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (lang, source))"]),
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]
