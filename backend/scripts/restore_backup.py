@@ -13,7 +13,7 @@ from psycopg import sql
 from app import db
 from app.scoring import now_iso
 
-ORDER = ["institutions", "users", "backup_codes", "actions", "hotspots", "report_log", "report_marks", "drives", "drive_people", "audit_log"]
+ORDER = ["institutions", "users", "backup_codes", "actions", "hotspots", "report_log", "report_marks", "drives", "drive_people", "audit_log", "translations"]
 
 
 def restore(conn: psycopg.Connection, tables: dict[str, list[dict]], photos: Path | None) -> dict[str, int]:
