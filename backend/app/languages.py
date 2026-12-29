@@ -23,6 +23,7 @@ router = APIRouter()
 
 BATCH = 40  # sentences in one Gemini call
 PAUSE_S = 4.0  # between calls, to stay under the free limit
+BUSY_S = (15, 45, 90)  # waits before asking again when Gemini is busy
 REST_S = 300  # after a failure or a finished run, leave a language alone this long
 WAIT_S = 45.0
 MACHINE_NOTE = "Translated by AI and not yet checked by a speaker of this language."
@@ -89,6 +90,17 @@ def translate(batch: list[str], lang: str) -> dict[str, str]:
     return {s: answers[i].strip() for i, s in asked.items() if isinstance(answers.get(i), str) and good(s, answers[i], lang)}
 
 
+def translate_patiently(batch: list[str], lang: str) -> dict[str, str]:
+    """The same, but a busy moment doesn't stop a whole language."""
+    for wait in BUSY_S:
+        try:
+            return translate(batch, lang)
+        except genai.GeminiError as err:
+            logger.info("translating into %s waits %s s: %s", lang, wait, err)
+            time.sleep(wait)
+    return translate(batch, lang)
+
+
 def keep(lang: str, texts: dict[str, str]) -> None:
     """Save translations; one that is already there stays."""
     with get_conn() as conn:
@@ -105,7 +117,7 @@ def fill(lang: str) -> None:
                 missing = [s for s in WANTED if s not in have]
                 for i in range(0, len(missing), BATCH):
                     batch = missing[i:i + BATCH]
-                    done = translate(batch, lang)
+                    done = translate_patiently(batch, lang)
                     keep(lang, {**{s: s for s in batch}, **done} if second_try else done)
                     time.sleep(PAUSE_S)
             logger.info("site words ready in %s", lang)

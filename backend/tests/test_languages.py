@@ -17,6 +17,7 @@ def client(fresh_db: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
             self.start = lambda: target(*args)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(languages, "PAUSE_S", 0)
+    monkeypatch.setattr(languages, "BUSY_S", (0,))
     monkeypatch.setattr(languages.threading, "Thread", Now)
     with TestClient(main.app) as test_client:
         yield test_client
@@ -55,6 +56,25 @@ def test_a_bad_translation_stays_english(client: TestClient, monkeypatch: pytest
     assert sum(spoil in c.values() for c in calls) == 2
 
 
+def test_a_busy_moment_does_not_stop_the_work(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second model is asked at once, and if both are busy the same sentences are asked for again."""
+    asked: list = []
+    good = fake_tamil([])
+
+    class Reply:
+        def __init__(self, status_code: int, text: str = "") -> None:
+            self.status_code = status_code
+            self.json = lambda: {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+    def post(_method: str, url: str, json: dict, **_: object) -> Reply:
+        asked.append(url.split("/models/")[1].split(":")[0])
+        return Reply(503) if len(asked) <= 2 else Reply(200, good("", json["contents"]))
+    monkeypatch.setattr(genai.outbound, "call", post)
+    client.get("/lang/ta")
+    assert asked[:3] == [genai.model_name(), genai.SECOND_MODEL, genai.model_name()]
+    assert client.get("/lang/ta").json()["ready"] is True
+
+
 def test_when_gemini_stops_the_language_rests(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """What was done is kept, and the next readers do not start it again at once."""
     calls: list = []
@@ -67,7 +87,7 @@ def test_when_gemini_stops_the_language_rests(client: TestClient, monkeypatch: p
     monkeypatch.setattr(genai, "call_gemini", stops)
     client.get("/lang/ta")
     part = client.get("/lang/ta").json()
-    assert len(part["words"]) == languages.BATCH and part["ready"] is False and len(calls) == 2
+    assert len(part["words"]) == languages.BATCH and part["ready"] is False and len(calls) == 3
 
 
 @pytest.mark.parametrize(("source", "text", "ok"), [
