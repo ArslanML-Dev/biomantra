@@ -13,7 +13,7 @@
 
 Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
 
-Bio Mantra is about knowing the place you live in and caring for it together, because it pays you back: cleaner air to breathe, a cleaner street to walk on. It forecasts tomorrow's PM2.5 for my campus and explains it in one plain sentence, in English or Hindi. It also gives points for real eco-actions, once the photo passes the checks. It is my B.Tech CSE (Data Science) mini project. The free server sleeps, so the first visit can take about 30 seconds.
+Bio Mantra is about knowing the place you live in and caring for it together, because it pays you back: cleaner air to breathe, a cleaner street to walk on. It forecasts tomorrow's PM2.5 for my campus and explains it in one plain sentence, in English, Hindi and ten more Indian languages (translated by AI, not yet checked by speakers). You can also ask by voice. It also gives points for real eco-actions, once the photo passes the checks. It is my B.Tech CSE (Data Science) mini project. The free server sleeps, so the first visit can take about 30 seconds.
 
 <h3 align="center">
   <picture>
