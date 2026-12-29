@@ -20,10 +20,11 @@ from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
 
-from app import accounts, audit, community, genai, keys, observe, scoring, security, staff, store, twofactor_api, verify
+from app import accounts, audit, community, genai, hear, keys, languages, observe, scoring, security, staff, store, twofactor_api, verify
 from app.config import settings
 from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, last_backup, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
+from app.tongues import Lang
 
 logger = logging.getLogger("biomantra")
 FORECAST_FAILED = "The forecast is not available right now. Please try again in a few minutes."
@@ -211,14 +212,14 @@ def forecast_with_device_weather(body: ForecastRequest) -> dict:
 class BriefRequest(BaseModel):
     """Body of POST /ai/brief: the forecast numbers the page shows, and the language."""
 
-    lang: Literal["en", "hi"] = "en"
+    lang: Lang = "en"
     facts: genai.Facts
 
 
 class AskRequest(BaseModel):
     """Body of POST /ai/ask: a question, optional forecast facts and the last few turns."""
 
-    lang: Literal["en", "hi"] = "en"
+    lang: Lang = "en"
     question: str = Field(min_length=1, max_length=400)
     facts: genai.Facts | None = None
     history: list[genai.ChatTurn] = Field(default_factory=list, max_length=12)
@@ -517,7 +518,7 @@ def my_actions(user: dict = Depends(accounts.current_user), limit: int = Query(3
 class ExplainEnvRequest(BaseModel):
     """Body of POST /ai/explain-env."""
 
-    lang: Literal["en", "hi"] = "en"
+    lang: Lang = "en"
     facts: genai.EnvFacts
 
 
@@ -530,7 +531,7 @@ def ai_explain_env(body: ExplainEnvRequest, request: Request) -> dict:
 
 
 @app.get("/ai/digest")
-def ai_digest(request: Request, lang: Literal["en", "hi"] = "en") -> dict:
+def ai_digest(request: Request, lang: Lang = "en") -> dict:
     """Weekly campus digest written from /stats (Gemini, cached per day; template offline)."""
     if not security.allow(security.client_ip(request), "digest", limit=30):
         raise HTTPException(429, "Too many requests. Please wait a few minutes.")
@@ -610,3 +611,5 @@ app.include_router(accounts.router)
 app.include_router(twofactor_api.router)
 app.include_router(staff.router)
 app.include_router(community.router)
+app.include_router(languages.router)
+app.include_router(hear.router)

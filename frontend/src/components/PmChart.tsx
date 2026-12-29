@@ -1,6 +1,7 @@
 // PM2.5 chart: the last 48 hours (measured/modelled by Open-Meteo) and tomorrow's forecast mean,
 // over the CPCB colour bands. Hover or drag a finger to read any hour.
 import { useMemo, useState, type PointerEvent } from "react";
+import { localeOf } from "../tongue";
 import type { Lang } from "../api";
 
 type Point = { t: string; pm25: number };
@@ -12,7 +13,7 @@ const CPCB: [number, string][] = [[30, "#00B050"], [60, "#92D050"], [90, "#FFFF0
 
 /** "Tue 6 PM" in India time. */
 const hourLabel = (iso: string, lang: Lang) =>
-  new Date(iso).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN", { weekday: "short", hour: "numeric", timeZone: "Asia/Kolkata" });
+  new Date(iso).toLocaleString(localeOf(lang), { weekday: "short", hour: "numeric", timeZone: "Asia/Kolkata" });
 
 export default function PmChart({ history, tomorrow, lang }: Props) {
   const [hover, setHover] = useState<number | null>(null);

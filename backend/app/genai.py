@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app import outbound, security
 from app.forecast import CATEGORY_HI, DISCLAIMER, TIPS, pm25_to_category
+from app.tongues import NAMES
 
 logger = logging.getLogger("biomantra")
 
@@ -56,6 +57,12 @@ class ChatTurn(BaseModel):
     text: str = Field(max_length=1200)
 
 
+class Heard(BaseModel):
+    """The words in a recording (hear.py)."""
+
+    text: str = Field(max_length=600)
+
+
 # ---------- small helpers: cache, rate limit ----------
 _brief_cache: "OrderedDict[tuple, dict]" = OrderedDict()
 allow = security.allow  # sliding-window limit per client IP and endpoint
@@ -81,12 +88,12 @@ def grounding(facts: Facts, lang: str) -> dict:
         "pm25_tomorrow_24h_mean_ugm3": round(facts.pm25_tomorrow),
         "cpcb_category": category, "cpcb_category_hindi": CATEGORY_HI[category], "severity_tier_1_to_4": tier,
         "model_reason": facts.reason.strip() or None,
-        "language": "Hindi (Devanagari)" if lang == "hi" else "English",
+        "language": NAMES[lang],
     }
 
 
 # ---------- Gemini call ----------
-def call_gemini(system: str, contents: list[dict], want_json: bool, max_tokens: int) -> str:
+def call_gemini(system: str, contents: list[dict], want_json: bool, max_tokens: int, wait_s: float = TIMEOUT_SECONDS) -> str:
     """POST to Gemini generateContent and return the text, or raise GeminiError."""
     key = api_key()
     if not key:
@@ -100,7 +107,7 @@ def call_gemini(system: str, contents: list[dict], want_json: bool, max_tokens: 
             headers={"x-goog-api-key": key, "Content-Type": "application/json"},
             json={"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
                   "generationConfig": config},
-            timeout=TIMEOUT_SECONDS,
+            timeout=wait_s,
         )
     except requests.RequestException as err:
         raise GeminiError(f"request failed: {type(err).__name__}") from err
@@ -213,12 +220,12 @@ Verified reports show as hotspots on the map until a verified clean-up. Weekly g
 The best times to go outside weigh PM2.5 and heat: hours that feel like 41 °C or more (32 °C for hard effort) are left out when a cooler one exists.
 Scope: air quality, heat, storms and floods, unsafe water, saving water, rooftop solar, trees, pollution, health awareness, eco-actions, and using this app. Politely decline anything else in one sentence.
 Health: general awareness only, never a diagnosis or medicine; for breathing trouble tell them to see a doctor.
-Style: short (under 120 words), friendly, concrete, plain text without markdown headings. Reply in the user's language (English or Hindi)."""
+Style: short (under 120 words), friendly, concrete, plain text without markdown headings. Reply in the language named in the facts, or in the language of the question when that is a different one."""
 
 
 def answer(question: str, facts: Facts | None, history: list[ChatTurn], lang: str) -> dict:
     """Assistant reply from Gemini, else from the offline FAQ."""
-    context = json.dumps(grounding(facts, lang) if facts else {"forecast": "not loaded yet"}, ensure_ascii=False)
+    context = json.dumps(grounding(facts, lang) if facts else {"forecast": "not loaded yet", "language": NAMES[lang]}, ensure_ascii=False)
     contents = [{"role": "user", "parts": [{"text": f"Facts: {context}"}]},
                 {"role": "model", "parts": [{"text": "Understood. I will only use these facts."}]}]
     for turn in history[-6:]:
@@ -381,7 +388,7 @@ def weekly_digest(stats: dict, top: str | None, lang: str) -> dict:
         return _digest_cache[key]
     if not api_key():
         return template_digest(stats, top, lang)
-    facts = {**stats, "leading_institution": top, "language": "Hindi (Devanagari)" if lang == "hi" else "English"}
+    facts = {**stats, "leading_institution": top, "language": NAMES[lang]}
     try:
         raw = call_gemini(DIGEST_SYSTEM, [{"role": "user", "parts": [{"text": json.dumps(facts)}]}], True, 300)
         result = {**Digest.model_validate_json(strip_fences(raw)).model_dump(), "source": "gemini", "model": model_name()}
@@ -473,7 +480,7 @@ def explain_env(facts: EnvFacts, lang: str) -> dict:
     """Gemini explanation of the full environment snapshot, else the rule-based one."""
     if not api_key():
         return template_env(facts, lang)
-    payload = {**facts.model_dump(), "language": "Hindi (Devanagari)" if lang == "hi" else "English"}
+    payload = {**facts.model_dump(), "language": NAMES[lang]}
     try:
         raw = call_gemini(ENV_SYSTEM, [{"role": "user", "parts": [{"text": json.dumps(payload)}]}], True, 400)
         result = EnvExplain.model_validate_json(strip_fences(raw)).model_dump()

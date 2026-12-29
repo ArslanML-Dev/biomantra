@@ -14,11 +14,13 @@ import Tabs from "./components/Tabs";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { MarksProvider, useMarks } from "./marks";
 import { NowProvider, useNow } from "./now";
+import Languages from "./components/Languages";
 import Sky from "./components/Sky";
 import Sun from "./components/Sun";
 import { useScrollMemory } from "./scroll";
 import { count } from "./track";
 import { describePage } from "./title";
+import { setTongue, showIn, useTongue } from "./tongue";
 
 // Pages other than Today load on demand, so the first screen downloads less.
 const Plan = lazy(() => import("./pages/Plan"));
@@ -64,6 +66,9 @@ function Unread({ hi }: { hi: boolean }) {
   return unread ? <i className="dot" role="img" aria-label={hi ? `${unread} नई ख़बरें` : `${unread} new updates`}>{unread > 9 ? "9+" : unread}</i> : null;
 }
 
+/** Shown with the ten languages nobody wrote by hand. */
+const MACHINE = "Translated by AI and not yet checked by a speaker of this language.";
+
 /** The sun of this hour, next to the name. */
 function Mark() {
   return <Sun pm={useNow().pm ?? 40} />;
@@ -82,13 +87,16 @@ export default function App() {
   const { pathname: path, search } = useLocation();
   const hi = lang === "hi";
 
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const tongue = useTongue();
+  const [words, setWords] = useState<"ready" | "working" | "failed">("ready"); // the page in an extra language
+  useEffect(() => { document.documentElement.lang = tongue ?? lang; }, [lang, tongue]);
+  useEffect(() => { setWords("ready"); return tongue ? showIn(tongue, () => api.words(tongue), setWords) : undefined; }, [tongue]);
   const navigate = useNavigate();
   useScrollMemory();
   useEffect(() => count("$pageview"), [path]);
   useEffect(() => describePage(path, lang), [path, lang]);
 
-  const setLang = (next: Lang) => { localStorage.setItem("lang", next); setLangState(next); };
+  const setLang = (next: Lang) => { setTongue(null); localStorage.setItem("lang", next); setLangState(next); };
   const setUser = (next: User | null) => {
     if (next) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(next)); else localStorage.removeItem(ACCOUNT_KEY);
     setUserState(next);
@@ -135,7 +143,7 @@ export default function App() {
           <nav className="topnav" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "reportProblem"))}</nav>
           <div className="tools">
             <button onClick={() => setSearching(true)} aria-label={hi ? "खोजें या पूछें" : "Search or ask"} title={hi ? "खोजें या पूछें (Ctrl K)" : "Search or ask (Ctrl K)"}><SearchIcon /></button>
-            <button onClick={() => setLang(hi ? "en" : "hi")} lang={hi ? "en" : "hi"} aria-label={hi ? "Switch to English" : "हिंदी में देखें"} title={hi ? "Switch to English" : "हिंदी में देखें"}>{hi ? "EN" : "हिं"}</button>
+            <Languages lang={lang} onLang={setLang} />
             <button onClick={flip} aria-label={hi ? "दिन या रात के रंग" : "Switch day and night"} title={hi ? "दिन या रात के रंग" : "Switch day and night"}><ModeIcon /></button>
             <Link to="/account" aria-label={user ? (hi ? `खाता: ${user.name}` : `Account: ${user.name}`) : t(lang, "account")} title={user?.name ?? t(lang, "account")}>
               {user ? <b className="me" aria-hidden="true">{[...user.name][0]}</b> : <PersonIcon />}
@@ -150,6 +158,10 @@ export default function App() {
         )}
       </header>
       <main id="main" key={path}>
+        {tongue && (words !== "ready" || path === "/help") && (
+          <p className="wrap machine" role="status">{words === "working" ? "This language is being prepared for the first time. The page changes as the words arrive, in a few minutes."
+            : words === "failed" ? "This language can't be loaded right now, so the page is in English." : <>{MACHINE} If a step here is unclear, call 112 and ask.</>}</p>
+        )}
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Waiting />}>
             <Routes>
@@ -189,6 +201,7 @@ export default function App() {
             {canSetServer && <Link to="/settings">{t(lang, "settings")}</Link>}
           </nav>
           <p>{t(lang, "awareness")}</p>
+          {tongue && <p>{MACHINE}</p>}
         </div>
       </footer>
       <nav className="dock" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "act"))}</nav>

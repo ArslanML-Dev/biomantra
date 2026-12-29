@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/check-csp.mjs",
+    "words": "node scripts/words.mjs",
+    "build": "node scripts/words.mjs --check && tsc -b && vite build && node scripts/check-csp.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

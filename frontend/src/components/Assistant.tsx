@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, cachedForecast, factsOf, type ChatTurn, type Lang } from "../api";
 import { t } from "../i18n";
-import { CloseIcon, SendIcon } from "../icons";
+import Listen from "./Listen";
+import { canHear, useEar } from "../ear";
+import { CloseIcon, MicIcon, SendIcon } from "../icons";
 
 const SUGGESTIONS = {
   en: ["Can I go for a run tomorrow?", "Why is the air like this?", "How do I earn points?", "How are photos verified?"],
@@ -47,6 +49,7 @@ export default function Assistant({ lang, open, first, onClose }: { lang: Lang; 
     }
   };
 
+  const { state, problem, listen } = useEar(lang, setDraft, (words) => void send(words));
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
 
   if (!open) return null;
@@ -59,7 +62,7 @@ export default function Assistant({ lang, open, first, onClose }: { lang: Lang; 
         </header>
         <div className="msgs" ref={list} aria-live="polite">
           <div className="msg assistant">{t(lang, "askIntro")}</div>
-          {turns.map((m, i) => <div key={i} className={`msg ${m.role}`}>{m.text}</div>)}
+          {turns.map((m, i) => <div key={i} className={`msg ${m.role}`}>{m.text}{m.role === "assistant" && <Listen text={m.text} lang={lang} />}</div>)}
           {busy && <div className="msg assistant typing" aria-label="typing"><i /><i /><i /></div>}
           {!turns.length && (
             <div className="suggest">
@@ -69,9 +72,11 @@ export default function Assistant({ lang, open, first, onClose }: { lang: Lang; 
         </div>
         <form className="composer" onSubmit={onSubmit}>
           <input ref={input} value={draft} maxLength={400} onChange={(e) => setDraft(e.target.value)}
-            placeholder={t(lang, "askHint")} aria-label={t(lang, "askHint")} />
+            placeholder={state === "writing" ? (lang === "hi" ? "लिख रहे हैं…" : "Writing it down…") : state === "hearing" ? (lang === "hi" ? "सुन रहे हैं…" : "Listening…") : t(lang, "askHint")} aria-label={t(lang, "askHint")} />
+          {canHear && <button type="button" className={state === "off" ? "mic" : "mic on"} onClick={listen} aria-pressed={state !== "off"} aria-label={lang === "hi" ? "बोलकर बताएँ" : "Speak"}><MicIcon /></button>}
           <button className="send" disabled={!draft.trim() || busy} aria-label="Send"><SendIcon /></button>
         </form>
+        {problem && <p className="note" role="alert">{problem}</p>}
         <p className="note">{t(lang, "aiNote")}</p>
       </div>
     </div>
