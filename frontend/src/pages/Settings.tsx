@@ -1,6 +1,7 @@
 // Settings: the backend "Server URL" saved on this device, with a Test connection button.
 import { useState } from "react";
 import { apiUrl, ignoredHere, normalizeServerUrl, saveServerUrl, testServer, type Lang } from "../api";
+import Sky from "../components/Sky";
 
 export default function Settings({ lang }: { lang: Lang }) {
   const hi = lang === "hi";
@@ -37,8 +38,9 @@ export default function Settings({ lang }: { lang: Lang }) {
   };
 
   return (
+    <>
+      <Sky title={hi ? "सेटिंग्स" : "Settings"} />
     <div className="page narrow">
-      <h1>{hi ? "सेटिंग्स" : "Settings"}</h1>
       <label htmlFor="server" className="note">{hi ? "सर्वर URL" : "Server URL"}</label>
       <input id="server" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
         placeholder="http://192.168.1.19:8000" value={url} onChange={(e) => { setUrl(e.target.value); setMessage(null); }} />
@@ -52,5 +54,6 @@ export default function Settings({ lang }: { lang: Lang }) {
       {message && <p className={message.ok ? "good" : "bad"}>{message.text}</p>}
       <button className="plain" onClick={reset}>{hi ? "डिफ़ॉल्ट पर लौटें" : "Reset to default"}</button>
     </div>
+    </>
   );
 }

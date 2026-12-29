@@ -1,6 +1,6 @@
 # Bio Mantra
 
-> Stay safe in the air, heat and water around you: the best time to go outside today, first steps when something is wrong, and reports followed until they are solved.
+> Look after your place and it looks after you: see what the air, heat and water around you are doing, do one small thing for them, and watch a shared tree gain a leaf for every action that is checked.
 
 A student project by Arslan Khan (https://arslan-portfolio-dusky.vercel.app), in English and Hindi. Air figures are modelled, not read from a sensor on the spot. Health text is awareness, not medical advice.
 
@@ -10,6 +10,9 @@ A student project by Arslan Khan (https://arslan-portfolio-dusky.vercel.app), in
 - [Cleaner way](https://biomantra.vercel.app/go): compare routes by the dust you would breathe
 - [Week ahead](https://biomantra.vercel.app/week): heat, storms and bad air to expect
 - [Air right now](https://biomantra.vercel.app/air)
+
+## Community
+- [Our tree](https://biomantra.vercel.app/community): four ways to help, what each gives you and the place, and the standings
 
 ## When something is wrong
 - [What to do](https://biomantra.vercel.app/help): first steps, also without internet

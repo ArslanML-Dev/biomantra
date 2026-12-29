@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, type Metrics } from "../api";
 import Problem from "../components/Problem";
+import Sky from "../components/Sky";
 
 const MODELS = [["persistence", "Persistence"], ["linear", "Linear"], ["lightgbm", "LightGBM (used)"]] as const;
 
@@ -13,9 +14,10 @@ export default function About() {
   useEffect(load, []);
 
   return (
+    <>
+      <Sky title="About and accuracy" />
     <div className="page prose">
-      <section>
-        <h1>About and accuracy</h1>
+      <section className="opening">
         <p>Bio Mantra helps you stay safe from bad air, heat, storms and unsafe water, gets what spoils your area fixed, and shows what the rain and sun on your own roof could give. It forecasts tomorrow's
           PM2.5 for the campus area, picks times to go out that avoid dust and dangerous heat, and follows every report until a photo shows
           it is solved. A photo has to pass an anti-fraud check first. A model checks litter, and a person checks every other kind of report and anything unsure.</p>
@@ -137,5 +139,6 @@ export default function About() {
         <p>यह सामान्य जानकारी है, चिकित्सा सलाह नहीं।</p>
       </section>
     </div>
+    </>
   );
 }

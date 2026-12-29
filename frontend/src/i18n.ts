@@ -8,7 +8,7 @@ const STRINGS = {
   act: { en: "Report", hi: "रिपोर्ट करें" },
   reportProblem: { en: "Report a problem", hi: "रिपोर्ट करें" },
   reports: { en: "Reports", hi: "रिपोर्टें" },
-  leaderboard: { en: "Points", hi: "अंक" },
+  leaderboard: { en: "Community", hi: "समुदाय" },
   about: { en: "About and accuracy", hi: "जानकारी और सटीकता" },
   account: { en: "Your account", hi: "आपका खाता" },
   settings: { en: "Settings", hi: "सेटिंग्स" },

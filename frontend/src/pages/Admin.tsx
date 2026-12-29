@@ -11,6 +11,7 @@ import { api, ApiError, PEOPLE_PAGE, uploadUrl, type Hotspot, type Log, type Sys
 import { distance, metres, walkingOrder, walkLink, whereAmI, type Point } from "../near";
 import { CAMPUS } from "../places";
 import { KIND_NAMES, kindName, placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
+import Sky from "../components/Sky";
 
 const native = Capacitor.isNativePlatform(); // the owner sign-in needs the website's cookie
 
@@ -358,12 +359,12 @@ export default function Admin() {
     try { await api.adminLogin(draft); setDraft(""); load(); } catch (err) { setError((err as Error).message); }
   };
 
-  if (me === undefined) return <div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div>;
+  if (me === undefined) return <><Sky title="Campus staff" /><div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div></>;
   if (!me) {
     return (
+      <>
+      <Sky title="Campus staff"><p>Staff use their normal account. An admin has to give it staff access first.</p></Sky>
       <form className="page narrow" onSubmit={(e) => void signIn(e)}>
-        <h1>Campus staff</h1>
-        <p>Staff use their normal account. An admin has to give it staff access first.</p>
         <div className="row"><Link className="btn" to="/account">Go to your account</Link></div>
         {error && <Problem text={error} lang="en" onRetry={load} />}
         {!native && <details>
@@ -373,19 +374,20 @@ export default function Admin() {
         <div className="row"><button className="btn quiet">Sign in as owner</button></div>
         </details>}
       </form>
+      </>
     );
   }
   const tabs = (Object.keys(TABS) as (keyof typeof TABS)[]).filter((k) => !FOR_ADMINS.includes(k) || me.role === "admin");
   const tab = tabs.find((k) => k === params.get("tab")) ?? "photos";
   return (
-    <div className="page">
-      <div className="adminhead">
-        <h1>Campus staff</h1>
+    <>
+      <Sky title="Campus staff">
         <div className="row">
           <span>{me.name}</span>
           {me.name === "Owner" && <button className="plain" onClick={() => void api.adminLogout().then(() => { setTab("photos"); load(); })}>Sign out</button>}
         </div>
-      </div>
+      </Sky>
+    <div className="page">
       <Tabs label="Staff work">
         {tabs.map((k) => (
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{TABS[k]}</button>
@@ -393,5 +395,6 @@ export default function Admin() {
       </Tabs>
       <div className="staffbody">{BODIES[tab]()}</div>
     </div>
+    </>
   );
 }

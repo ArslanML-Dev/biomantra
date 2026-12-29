@@ -48,6 +48,9 @@ const fromNow = (hours: Hour[]): Hour[] => {
   return hours.filter((h) => new Date(h.t).getTime() >= from).slice(0, 36);
 };
 
+/** The hours still ahead for a place, from the copy on this device. */
+export const keptHours = (p: Place): Hour[] => fromNow(read<Hour[]>(airKey(p)) ?? []);
+
 /** "Feels like" for each place, by hour. Without an answer the air still shows, so this never fails. */
 async function fetchHeat(where: string): Promise<Map<string, number>[]> {
   try {
@@ -80,7 +83,7 @@ export async function fetchHours(places: Place[], withHeat = true): Promise<Hour
       return fromNow(hours);
     });
   } catch (e) {
-    const kept = places.map((p) => fromNow(read<Hour[]>(airKey(p)) ?? []));
+    const kept = places.map(keptHours);
     if (kept.every((h) => h.length >= 24)) return kept;
     throw e;
   }

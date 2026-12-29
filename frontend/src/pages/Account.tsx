@@ -9,6 +9,7 @@ import { useFieldErrors } from "../components/useFieldErrors";
 import MyActions from "../components/MyActions";
 import TwoFactor from "../components/TwoFactor";
 import Updates from "../components/Updates";
+import Sky from "../components/Sky";
 
 /** Asks for the password, then deletes the account. */
 function DeleteForm({ lang, onDeleted }: { lang: Lang; onDeleted: () => void }) {
@@ -44,22 +45,21 @@ export default function Account({ lang, user, onUser }: { lang: Lang; user: User
   const [error, setError] = useState("");
   const back = (useLocation().state as { back?: string } | null)?.back; // the page that asked them to sign in
   const go = useNavigate();
-  if (!user) return <div className="page narrow"><AccountForm lang={lang} onDone={(u) => { onUser(u); if (back) go(back, { replace: true }); }} /></div>;
+  if (!user) return <><Sky title={hi ? "आपका खाता" : "Your account"} /><div className="page narrow"><AccountForm lang={lang} onDone={(u) => { onUser(u); if (back) go(back, { replace: true }); }} /></div></>;
   const signOut = () => api.logout().then(() => onUser(null)).catch((e: Error) => setError(e.message));
   return (
     <>
-      <div className="page two">
-        <div>
-          <h1>{user.name}</h1>
+      <Sky title={user.name}>
           <p>{hi ? `${user.institution}, यूज़रनेम ${user.username}` : `${user.institution}, signed in as ${user.username}`}</p>
           {error && <p className="bad" role="alert">{error}</p>}
           <div className="row">
             <Link className="btn" to="/act">{hi ? "फ़ोटो भेजें" : "Send a photo"}</Link>
             {user.role !== "member" && <Link className="btn quiet" to="/admin">{hi ? "स्टाफ़ पेज" : "Staff page"}</Link>}
-            <Link className="plain" to="/leaderboard">{hi ? "अंक देखें" : "See points"}</Link>
+            <Link className="plain" to="/community?by=people">{hi ? "अंक देखें" : "See points"}</Link>
             <button className="plain" onClick={() => void signOut()}>{hi ? "साइन आउट" : "Sign out"}</button>
           </div>
-        </div>
+      </Sky>
+      <div className="page">
         <aside>
           <h2>{hi ? "आपकी जानकारी" : "What we keep"}</h2>
           <p>{hi ? "नाम, यूज़रनेम, विभाग, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी। पेज कितनी बार खुले और कितनी फ़ोटो भेजी गईं, यह बिना नाम और जगह के गिनते हैं। कोई विज्ञापन नहीं।"

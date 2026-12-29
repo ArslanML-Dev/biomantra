@@ -41,7 +41,7 @@ export const hourIn = (iso: string): number =>
 export const clock = (iso: string, lang: Lang): string => {
   if (lang === "hi") return `${hourIn(iso)}:00`;
   const h = hourIn(iso);
-  return `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
+  return `${h % 12 || 12}\u00a0${h < 12 ? "am" : "pm"}`;
 };
 /** "Thu 2 pm", for readings from another day. */
 export const dayClock = (iso: string, lang: Lang): string =>

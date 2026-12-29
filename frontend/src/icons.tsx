@@ -12,7 +12,7 @@ function Svg({ children, size = 24 }: { children: ReactNode; size?: number }) {
 export const TodayIcon = () => <Svg><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="9" strokeDasharray="2.2 3.4" /></Svg>;
 export const AirIcon = () => <Svg><path d="M3 8h11a3 3 0 1 0-3-3" /><path d="M3 12h16a3 3 0 1 1-3 3" /><path d="M3 16h7" /></Svg>;
 export const ReportsIcon = () => <Svg><path d="M4 6h10M4 12h10M4 18h6M17 16l2 2 3-4" /></Svg>;
-export const PointsIcon = () => <Svg><path d="M5 20v-7M12 20V5M19 20v-10" /></Svg>;
+export const TreeIcon = () => <Svg><path d="M12 21v-9M12 16l-3-2.500M12 14.500l3-2.500" /><path d="M8 17.500A4.500 4.500 0 0 1 5.500 9.600 6.500 6.500 0 0 1 18.200 9 4.400 4.400 0 0 1 16.500 17.500" /></Svg>;
 export const PersonIcon = () => <Svg><circle cx="12" cy="8" r="3.8" /><path d="M4.5 20c1-4 4-5.6 7.5-5.6s6.5 1.6 7.5 5.6" /></Svg>;
 export const ModeIcon = () => <Svg><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></Svg>;
 export const AskIcon = () => <Svg><path d="M4 5h16v11H11l-4.5 4v-4H4z" /><path d="M8.5 10.5h7" /></Svg>;

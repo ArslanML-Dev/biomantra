@@ -9,6 +9,7 @@ import { PhoneIcon } from "../icons";
 import { BASE, distance, metres } from "../near";
 import { chosenPlace, type Place } from "../places";
 import { mapsLink } from "../routes";
+import Sky from "../components/Sky";
 
 const NearMap = lazy(() => import("../components/NearMap"));
 export type Thing = { name: string; hi?: string; en?: string; lat: number; lon: number; phone?: string; open?: string; emergency?: boolean };
@@ -46,8 +47,9 @@ export default function Near({ lang }: { lang: Lang }) {
   const elsewhere = `https://www.google.com/maps/search/${encodeURIComponent(KINDS[what].search)}/@${me.lat},${me.lon},14z`;
 
   return (
+    <>
+      <Sky title={hi ? "मेरे पास" : "Near me"} />
     <div className="page">
-      <h1>{hi ? "मेरे पास" : "Near me"}</h1>
       <div className="nearhead">
         <SpotPicker label={hi ? "किसके पास" : "Around"} lang={lang} spot={me} onSpot={setMe} />
         <Tabs label={hi ? "क्या चाहिए" : "What do you need"}>
@@ -74,5 +76,6 @@ export default function Near({ lang }: { lang: Lang }) {
       )}
       <p className="note end">{hi ? "OpenStreetMap से, जिसे लोग मिलकर भरते हैं। कुछ जगहें छूट सकती हैं या बंद हो सकती हैं।" : "From OpenStreetMap, which volunteers keep up to date. A place can be missing or closed."}</p>
     </div>
+    </>
   );
 }

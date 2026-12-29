@@ -37,7 +37,7 @@ createRoot(document.getElementById("root")!).render(
 if (import.meta.env.PROD && "serviceWorker" in navigator && !Capacitor.isNativePlatform()) {
   navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => document.fonts.ready).then(async () => {
     const used = performance.getEntriesByType("resource").map((e) => new URL(e.name)).filter((u) => u.origin === location.origin && u.pathname.startsWith("/assets/"));
-    const copy = await caches.open("biomantra-2");
+    const copy = await caches.open("biomantra-3");
     await Promise.all(used.map(async (u) => { if (!await copy.match(u.pathname)) await copy.add(u.pathname); }));
   }).catch(() => undefined);
 }

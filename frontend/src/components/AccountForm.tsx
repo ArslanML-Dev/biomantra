@@ -13,7 +13,7 @@ export function RecoveryCode({ code, lang, onSaved }: { code: string; lang: Lang
   const copy = () => navigator.clipboard.writeText(code).then(() => setCopied(true)).catch(() => undefined);
   return (
     <div>
-      <h1>{hi ? "यह कोड संभालकर रखें" : "Keep this code safe"}</h1>
+      <h2>{hi ? "यह कोड संभालकर रखें" : "Keep this code safe"}</h2>
       <p>{hi ? "पासवर्ड भूलने पर यही कोड काम आएगा। यह दोबारा नहीं दिखेगा।"
         : "If you forget your password, this code lets you set a new one. It is shown only this once."}</p>
       <p className="code">{code}</p>
@@ -79,7 +79,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   const pick = (next: Mode) => { setMode(next); setError(""); setAsksCode(false); setSecond(false); fields.clear(); };
   return (
     <form noValidate onInput={fields.onInput} onSubmit={(e) => void submit(e)}>
-      {title ? <h2>{title}</h2> : <h1>{hi ? "आपका खाता" : "Your account"}</h1>}
+      {title && <h2>{title}</h2>}
       <p>{hi ? "खाते से आपकी रिपोर्टें और अंक आपके नाम रहते हैं। ईमेल की ज़रूरत नहीं।" : "An account keeps your reports and points together. No email needed."}</p>
       {mode !== "recover" && (
         <Tabs label={hi ? "खाता" : "Account"}>

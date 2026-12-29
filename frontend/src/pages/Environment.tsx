@@ -11,6 +11,7 @@ import Places from "../components/Places";
 import IndiaMapFallback from "../components/MapWait";
 import View from "../components/View";
 import { chosenPlace, choosePlace, placeLabel, type Place } from "../places";
+import Sky from "../components/Sky";
 
 const IndiaMap = lazy(() => import("../components/IndiaMap")); // the map library is large, so it loads only when opened
 
@@ -46,12 +47,15 @@ export default function Environment({ lang }: { lang: Lang }) {
   const choose = (p: Place) => { choosePlace(p); setPos(p); setParams({}); window.scrollTo(0, 0); };
   if (params.get("view") === "map") {
     return (
-      <div className="page">
-        <h1>{hi ? "पूरे भारत की हवा" : "Air across India"}</h1>
+      <>
+        <Sky title={hi ? "पूरे भारत की हवा" : "Air across India"}>
         <p>{hi ? "अगले 24 घंटे चलाएँ और देखें हवा कहाँ साफ़ या ख़राब होती है। शहर दबाकर उसकी हवा खोलें।" : "Play the next 24 hours and watch where the air clears or thickens. Tap a city to open it."}</p>
+        </Sky>
+      <div className="page">
         <Suspense fallback={<IndiaMapFallback />}><IndiaMap lang={lang} onPlace={choose} /></Suspense>
         <p className="note end">{hi ? "PM2.5, µg/m³। Open-Meteo CAMS मॉडल से शहर के इलाके का औसत।" : "PM2.5 in µg/m³. An average for each city's area from the Open-Meteo CAMS model."}</p>
       </div>
+      </>
     );
   }
 
