@@ -1,5 +1,6 @@
 // Catches a crash inside one page so the rest of the app (top bar, nav) keeps working.
 import { Component, type ReactNode } from "react";
+import Sky from "./Sky";
 
 type Props = { children: ReactNode; resetKey: string };
 type State = { error: Error | null };
@@ -20,14 +21,16 @@ export default class ErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
     const hi = document.documentElement.lang === "hi";
     return (
+      <>
+      <Sky title={hi ? "यह पेज रुक गया" : "This page stopped working"} />
       <div className="page">
-        <h1>{hi ? "यह पेज रुक गया" : "This page stopped working"}</h1>
         <p>{hi ? "बाकी ऐप चल रहा है। फिर से कोशिश करें।" : "The rest of the app still works. Try again, or reload if it happens twice."}</p>
         <div className="row">
           <button className="btn" onClick={() => this.setState({ error: null })}>{hi ? "फिर से कोशिश करें" : "Try again"}</button>
           <button className="plain" onClick={() => location.reload()}>{hi ? "पेज दोबारा खोलें" : "Reload the page"}</button>
         </div>
       </div>
+      </>
     );
   }
 }

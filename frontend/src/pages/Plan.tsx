@@ -12,6 +12,7 @@ import { CloseIcon } from "../icons";
 import { chosenPlace, fetchHours, placeLabel, type Place } from "../places";
 import { KINDS, SLOTS, WHO_DAY, calendarLink, cleanestPlan, dose, feelsDuring, heatOf, meanDuring, offsetOf, savePlan, savedPlan, slotAt, timeAt, totalDose, totalHeat,
   type Activity, type Kind, type Who } from "../plan";
+import Sky from "../components/Sky";
 
 const TONES = ["", "a", "b", "c", "d"]; // bar shade per advice tier 1-4
 const MOST_ACTIVITIES = 6;
@@ -135,11 +136,13 @@ export default function Plan({ lang }: { lang: Lang }) {
   };
 
   return (
+    <>
+      <Sky title={hi ? "बाहर का समय तय करें" : "Plan your time outside"}>
+        <p>{hi ? "हर काम को दिन में आगे-पीछे खिसकाएँ। काग़ज़ दिखाता है कि कितनी महीन धूल साँस में जाएगी, और गर्मी ज़्यादा हो तो वह भी लिखा आता है।"
+          : "Slide each activity through the day. The paper shows how much fine dust you would breathe in, and each one says if it is too hot."}</p>
+        <PlacePicker lang={lang} place={place} onPlace={(p) => { setHours(null); setPlace(p); }} />
+      </Sky>
     <div className="page plan">
-      <h1>{hi ? "बाहर का समय तय करें" : "Plan your time outside"}</h1>
-      <p>{hi ? "हर काम को दिन में आगे-पीछे खिसकाएँ। काग़ज़ दिखाता है कि कितनी महीन धूल साँस में जाएगी, और गर्मी ज़्यादा हो तो वह भी लिखा आता है।"
-        : "Slide each activity through the day. The paper shows how much fine dust you would breathe in, and each one says if it is too hot."}</p>
-      <PlacePicker lang={lang} place={place} onPlace={(p) => { setHours(null); setPlace(p); }} />
       {error && <p role="alert">{error} <button className="plain" onClick={() => setTries((n) => n + 1)}>{t(lang, "retry")}</button></p>}
       {!hours && !error && <div className="desk" aria-busy="true"><div className="papers"><div className="skel round" /><div><div className="skel big" /><div className="skel" /></div></div><div><div className="skel tall" /><div className="skel" /><div className="skel tall" /><div className="skel" /></div></div>}
       {hours && (
@@ -177,5 +180,6 @@ export default function Plan({ lang }: { lang: Lang }) {
         </div>
       )}
     </div>
+    </>
   );
 }

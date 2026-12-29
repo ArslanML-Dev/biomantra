@@ -22,7 +22,7 @@ const PAGES: { to: string; name: [string, string]; words: string }[] = [
   { to: "/near?what=chemist", name: ["Chemists near me", "पास की दवा दुकान"], words: "chemist pharmacy medicine dawa mask n95 दवा" },
   { to: "/near?what=park", name: ["Parks near me", "पास के पार्क"], words: "park garden पार्क" },
   { to: "/near?what=indoor", name: ["Gyms and sports centres", "जिम और खेल केंद्र"], words: "gym indoor sports जिम" },
-  { to: "/leaderboard", name: ["Points", "अंक"], words: "points leaderboard rank अंक" },
+  { to: "/community", name: ["Community", "समुदाय"], words: "community tree leaves पेड़ points leaderboard rank अंक" },
   { to: "/account", name: ["Your account and updates", "आपका खाता"], words: "account sign in login updates खाता" },
   { to: "/about", name: ["How it works and how accurate it is", "जानकारी और सटीकता"], words: "about accuracy model data limits" },
 ];

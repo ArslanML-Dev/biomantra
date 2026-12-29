@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { Geolocation } from "@capacitor/geolocation";
-import { api, ApiError, uploadUrl, type ActionResult, type Hotspot, type Lang, type ReportKind, type User } from "../api";
+import { api, ApiError, uploadUrl, type ActionResult, type ActionType, type Hotspot, type Lang, type ReportKind, type User } from "../api";
 import { clearDraft, loadDraft, saveDraft } from "../draft";
 import { count } from "../track";
 import { useToast } from "../components/Toast";
@@ -16,8 +16,8 @@ import { placeName } from "../components/ReportSteps";
 import { CameraIcon, CheckIcon } from "../icons";
 import { useMarks } from "../marks";
 import { distance, metres, whereAmI } from "../near";
+import Sky from "../components/Sky";
 
-type ActionType = "sapling" | "segregated_bin" | "cleanup" | "dumping_report";
 type Stage = "before" | "after";
 type Step = "locate" | "upload" | "verify";
 const STEPS: { key: Step; en: string; hi: string }[] = [
@@ -161,7 +161,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
   const reportId = Number(params.get("report")) || null; // set when someone sends the proof for a known report
   const [spot, setSpot] = useState<Hotspot | null>(null);
   const [place, setPlace] = useState(params.get("say") ?? ""); // words from the box on the first page
-  const [pick, setPick] = useState<Choice | null>(() => ACTIONS.find((a) => (reportId ? a.type === "cleanup" : a.kind === (params.get("kind") ?? (params.get("say") ? "waste" : "none")))) ?? null);
+  const [pick, setPick] = useState<Choice | null>(() => ACTIONS.find((a) => (params.get("do") ? a.type === params.get("do") : reportId ? a.type === "cleanup" : a.kind === (params.get("kind") ?? (params.get("say") ? "waste" : "none")))) ?? null);
   const type = pick?.type ?? null, kind = pick?.kind ?? null;
   const [before, setBefore] = useState<Blob | null>(null);
   const [camera, setCamera] = useState<Stage | null>(null);
@@ -259,10 +259,12 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
 
   if (result) {
     return (
+      <>
+      <Sky title={STATUS[result.status][hi ? 1 : 0]}>
+          {result.points > 0 && <p className="lead">{hi ? `${result.points} अंक जुड़े।` : `${result.points} points added.`}</p>}
+      </Sky>
       <div className="page two">
         <div>
-          <h1>{STATUS[result.status][hi ? 1 : 0]}</h1>
-          {result.points > 0 && <p className="lead">{hi ? `${result.points} अंक जुड़े।` : `${result.points} points added.`}</p>}
           <ul className="lines">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
           {kind === "water" && <p className="urgentnote">{hi ? "ठीक होने तक यह पानी बिना उबाले न पिएँ।" : "Until it is fixed, don't drink this water without boiling it."} <Link to="/help?what=water">{hi ? "क्या करें" : "What to do"}</Link></p>}
           {kind === "smoke" && <p className="urgentnote">{hi ? "धुएँ से दूर रहें।" : "Stay away from the smoke."} <Link to="/help?what=smoke">{hi ? "क्या करें" : "What to do"}</Link></p>}
@@ -273,6 +275,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
         </div>
         {preview && <img className="photo" src={preview} alt={hi ? "आपकी फ़ोटो" : "Your photo"} />}
       </div>
+      </>
     );
   }
 
@@ -280,12 +283,13 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
   const nextStage: Stage = type === "cleanup" && !before && !spot ? "before" : "after";
   return (
     <>
-      <div className="page two">
-        <div>
-          <h1>{spot ? (fixed ? (hi ? "ठीक होने का सबूत" : "Proof that it is solved") : hi ? "सफ़ाई का सबूत" : "Proof that it is clean") : (hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?")}</h1>
+      <Sky title={spot ? (fixed ? (hi ? "ठीक होने का सबूत" : "Proof that it is solved") : hi ? "सफ़ाई का सबूत" : "Proof that it is clean") : (hi ? "आप क्या बताना चाहते हैं?" : "What would you like to send?")}>
           <p>{spot ? (hi ? `${placeName(spot, lang)}: उसी जगह खड़े होकर एक फ़ोटो लें।` : `${placeName(spot, lang)}: stand at the same spot and take one photo.`)
             : user ? (hi ? `अंक ${user.name} के नाम जुड़ेंगे।` : `Points go to ${user.name}, ${user.institution}.`)
               : (hi ? "एक चुनें, एक फ़ोटो लें। कोई ईमेल नहीं चाहिए।" : "Choose one, take one photo. No email needed.")}</p>
+      </Sky>
+      <div className="page two">
+        <div>
           {!spot && !reportId && <ul className="rows picks" role="radiogroup" aria-label={hi ? "प्रकार" : "Type"}>
             {ACTIONS.map((a) => (
               <li key={keyOf(a)} role="none">

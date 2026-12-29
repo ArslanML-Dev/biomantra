@@ -103,6 +103,7 @@ export type Meta = {
 export type LeaderRow = {
   rank: number; id: number; name: string; points_total: number; points_week: number; goal: number; progress: number;
 };
+export type ActionType = "sapling" | "segregated_bin" | "cleanup" | "dumping_report";
 /** What a report is about. */
 export type ReportKind = "waste" | "smoke" | "water" | "drain" | "tree";
 export type Hotspot = {

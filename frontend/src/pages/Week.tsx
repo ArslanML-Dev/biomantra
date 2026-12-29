@@ -7,6 +7,7 @@ import PlacePicker from "../components/PlacePicker";
 import Problem from "../components/Problem";
 import { chosenPlace, type Place } from "../places";
 import { dayName, fetchWeek, risksOf, type Day } from "../week";
+import Sky from "../components/Sky";
 
 const whole = (n: number | null, unit: string) => (n === null ? "?" : `${n > 0 && n < 1 ? "<1" : n.toFixed(0)}${unit}`);
 
@@ -31,9 +32,11 @@ export default function Week({ lang }: { lang: Lang }) {
     : first ? (hi ? `${dayName(first.date, lang)}: ${risksOf(first)[0].name[1]}` : `${risksOf(first)[0].name[0]} ${/^To/.test(dayName(first.date, lang)) ? dayName(first.date, lang).toLowerCase() : `on ${dayName(first.date, lang)}`}`)
       : hi ? `अगले ${week.days.length} दिन कोई ख़तरनाक मौसम नहीं दिख रहा` : `No dangerous weather in sight for ${week.days.length} days`;
   return (
+    <>
+      <Sky title={title}>
+        <PlacePicker lang={lang} place={place} onPlace={setPlace} />
+      </Sky>
     <div className="page">
-      <h1>{title}</h1>
-      <PlacePicker lang={lang} place={place} onPlace={setPlace} />
       {failed && <Problem text={hi ? "मौसम अभी नहीं मिल रहा।" : "The weather is not available right now."} lang={lang} onRetry={() => setTries((n) => n + 1)} />}
       {!week && !failed && <div aria-busy="true"><div className="skel big" /><div className="skel" /></div>}
       {week && (
@@ -57,5 +60,6 @@ export default function Week({ lang }: { lang: Lang }) {
           : "This is a forecast from Open-Meteo's weather models, not an official warning. It can miss a sudden cloudburst, and it does not predict river floods. When there is a warning, follow the official advice: "}
         <a href="https://sachet.ndma.gov.in/" target="_blank" rel="noreferrer">{hi ? "NDMA सचेत" : "NDMA Sachet"}</a>, <a href="https://mausam.imd.gov.in/" target="_blank" rel="noreferrer">{hi ? "मौसम विभाग" : "India Meteorological Department"}</a>. {week && dateTime(week.at, lang)}</p>
     </div>
+    </>
   );
 }

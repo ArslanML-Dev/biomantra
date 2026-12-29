@@ -6,6 +6,7 @@ import type { Lang } from "../api";
 import { useToast } from "../components/Toast";
 import { PhoneIcon } from "../icons";
 import { whereAmI } from "../near";
+import Sky from "../components/Sky";
 
 const CALLS: { number: string; name: [string, string]; main?: boolean }[] = [
   { number: "112", name: ["Any emergency", "कोई भी आपात स्थिति"], main: true },
@@ -88,8 +89,9 @@ export default function Help({ lang }: { lang: Lang }) {
 
   const now = STEPS[kind];
   return (
+    <>
+      <Sky title={hi ? "अभी मदद चाहिए?" : "Need help now?"} />
     <div className="page help">
-      <h1>{hi ? "अभी मदद चाहिए?" : "Need help now?"}</h1>
       <div className="calls">
         {CALLS.map((c) => <a key={c.number} href={`tel:${c.number}`} className={c.main ? "main" : undefined}><PhoneIcon /><b>{c.number}</b><span>{c.name[i]}</span></a>)}
       </div>
@@ -107,5 +109,6 @@ export default function Help({ lang }: { lang: Lang }) {
       <p className="note end">{hi ? "यह सामान्य प्राथमिक जानकारी है, डॉक्टर की सलाह की जगह नहीं। दमे के चरण: NHS (ब्रिटेन)। लू: भारत का स्वास्थ्य सेवा महानिदेशालय। बिजली: NDMA। बाढ़: भारत का राष्ट्रीय रोग नियंत्रण केंद्र। पानी: CDC (अमेरिका)। यह पेज बिना इंटरनेट भी खुलता है, अगर आप साइट पहले खोल चुके हैं।"
         : "General first steps, not a replacement for a doctor. The asthma steps follow the NHS in the UK, the heat steps India's Directorate General of Health Services, the lightning steps India's National Disaster Management Authority, the flood steps India's National Centre for Disease Control, and the water steps the CDC in the US. This page also opens without internet once you have visited the site."} <a href="https://www.nhs.uk/conditions/asthma/" target="_blank" rel="noreferrer">nhs.uk</a>, <a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/may/doc2026518872201.pdf" target="_blank" rel="noreferrer">pib.gov.in</a>, <a href="https://www.freepressjournal.in/india/how-to-save-yourself-from-lightning-ndma-releases-dos-and-donts-with-life-saving-first-aid-instructions-check-here" target="_blank" rel="noreferrer">{hi ? "NDMA की सलाह" : "NDMA advice"}</a>, <a href="https://ncdc.mohfw.gov.in/wp-content/uploads/2024/07/1_NPCCHH_Public-Health-Advisory_Floods_090822.pdf" target="_blank" rel="noreferrer">ncdc.mohfw.gov.in</a>, <a href="https://www.cdc.gov/water-emergency/about/index.html" target="_blank" rel="noreferrer">cdc.gov</a></p>
     </div>
+    </>
   );
 }

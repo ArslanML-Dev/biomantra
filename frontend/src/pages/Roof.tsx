@@ -5,6 +5,7 @@ import PlacePicker from "../components/PlacePicker";
 import Problem from "../components/Problem";
 import { chosenPlace, placeLabel, type Place } from "../places";
 import { KG_CO2_PER_UNIT, MAX_KW, fetchClimate, kwFor, litres, subsidy, total, units, type Climate } from "../roof";
+import Sky from "../components/Sky";
 
 const AREA_KEY = "roofArea";
 const MONTHS: [string, string][] = [["Jan", "जन"], ["Feb", "फ़र"], ["Mar", "मार्च"], ["Apr", "अप्रै"], ["May", "मई"], ["Jun", "जून"], ["Jul", "जुल"], ["Aug", "अग"], ["Sep", "सित"], ["Oct", "अक्टू"], ["Nov", "नव"], ["Dec", "दिस"]];
@@ -40,10 +41,11 @@ export default function Roof({ lang }: { lang: Lang }) {
   const kw = kwFor(area), water = climate ? litres(total(climate.rain), area) : 0, power = climate ? units(total(climate.sun), kw) : 0;
   return (
     <>
-      <div className="page rooftop">
-        <h1>{!climate ? (hi ? "आपकी छत क्या दे सकती है" : "What your roof can give")
-          : hi ? `आपकी छत साल में लगभग ${about(water)} लीटर पानी और ${about(power)} यूनिट बिजली दे सकती है` : `Your roof could give about ${about(water)} litres of water and ${about(power)} units of electricity a year`}</h1>
+      <Sky long title={!climate ? (hi ? "आपकी छत क्या दे सकती है" : "What your roof can give")
+          : hi ? `आपकी छत साल में लगभग ${about(water)} लीटर पानी और ${about(power)} यूनिट बिजली दे सकती है` : `Your roof could give about ${about(water)} litres of water and ${about(power)} units of electricity a year`}>
         <PlacePicker lang={lang} place={place} onPlace={setPlace} />
+      </Sky>
+      <div className="page rooftop">
         <label className="size">{hi ? "छत का खुला हिस्सा, जहाँ छाया नहीं पड़ती" : "Open roof with no shade on it"}
           <output>{area} m² <small>({Math.round(area * 10.764 / 10) * 10} sq ft)</small></output>
           <input type="range" min={10} max={200} step={5} value={area} onChange={(e) => size(Number(e.target.value))} aria-valuetext={`${area} m²`} /></label>

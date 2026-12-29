@@ -3,10 +3,14 @@
 import { reducedMotion } from "./components/hooks";
 
 export type Air = { pm: number; hour: number }; // hour of the day in India, 0-24
-type Shot = { src: string; small: string; depth: string; wide: number; focus: [number, number]; lamps: [number, number][] };
+type Cut = { src: string; small: string; depth: string; wide: number; focus: [number, number]; sun?: [number, number] };
+type Shot = Cut & { lamps: [number, number][]; tall?: Cut };
 
-/** Photos with a depth picture (black = near, white = sky). `focus` is the point kept in view; `lamps` are street lamps in the photo. */
-export const SHOTS: Record<"campus" | "smoke", Shot> = {
+/** Photos with a depth picture (black = near, white = sky). `focus` is the point kept in view; `lamps` are street lamps in the photo;
+ * `sun` is where a breathing sun is drawn behind the picture; `tall` is another cut of it for phones. */
+export const SHOTS: Record<"campus" | "smoke" | "tree", Shot> = {
+  tree: { src: "/photos/tree.webp", small: "/photos/tree-small.webp", depth: "/photos/tree-depth.webp", wide: 1.76, focus: [0.64, 0.45], sun: [0.585, 0.575], lamps: [],
+    tall: { src: "/photos/tree-tall.webp", small: "/photos/tree-tall.webp", depth: "/photos/tree-tall-depth.webp", wide: 820 / 1400, focus: [0.5, 0.6], sun: [0.34, 0.595] } },
   campus: { src: "/photos/campus.webp", small: "/photos/campus-small.webp", depth: "/photos/campus-depth.webp", wide: 4 / 3, focus: [0.529, 0.4],
     lamps: [[0.15, 0.446], [0.284, 0.486], [0.351, 0.507], [0.881, 0.443], [0.761, 0.486], [0.699, 0.505]] },
   smoke: { src: "/photos/smoke.webp", small: "/photos/smoke-small.webp", depth: "/photos/smoke-depth.webp", wide: 1600 / 1064, focus: [0.62, 0.6], lamps: [] },
@@ -24,7 +28,7 @@ export function lightAt(hour: number): { night: number; low: number } {
 }
 
 const VERTEX = "attribute vec2 p;varying vec2 q;void main(){q=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
-const FRAGMENT = `precision highp float;varying vec2 q;uniform sampler2D photo,depth;uniform vec2 size,focus;uniform float wide,bad,night,low,t,px;uniform vec2 lamps[${MAX_LAMPS}];uniform float lampCount;
+const FRAGMENT = `precision highp float;varying vec2 q;uniform sampler2D photo,depth;uniform vec2 size,focus;uniform float wide,bad,night,low,t,px;uniform vec2 lamps[${MAX_LAMPS}];uniform float lampCount,breath;uniform vec2 sun;
 float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rnd(i),rnd(i+vec2(1,0)),f.x),mix(rnd(i+vec2(0,1)),rnd(i+vec2(1,1)),f.x),f.y);}
 void main(){
@@ -37,6 +41,12 @@ void main(){
   vec3 hz=mix(vec3(.80,.83,.83),vec3(.77,.69,.56),smoothstep(0.,.7,bad))*mix(light,light*1.5,night);
   c=mix(c,hz,f);
   vec2 k=vec2(wide,1.);
+  if(sun.x>0.){float r=length((uv-sun)*k),R=.085+.05*breath,open=smoothstep(.88,.99,d),day=1.-night;
+    vec3 warm=mix(vec3(1.,.80,.50),vec3(1.,.56,.26),max(low,bad*.7));vec3 disc=mix(mix(vec3(1.,.95,.80),vec3(1.,.66,.36),max(low,bad*.8)),vec3(.62,.68,.78),night);
+    c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.+.5*day);c*=mix(vec3(1.),vec3(1.14,1.,.80),day*open*exp(-r*2.4));
+    float glow=exp(-r*(6.5-2.2*breath))*(.50+.26*breath)*(.35+.65*open);
+    c+=mix(warm,vec3(.20,.26,.38),night)*glow*(1.-.35*bad);
+    c=mix(c,disc,open*(1.-smoothstep(R-.004-.02*bad,R+.004+.03*bad,r))*(.92-.38*bad)*(.55+.45*day));}
   for(int i=0;i<${MAX_LAMPS};i++){if(float(i)>=lampCount)break;float r=length((uv-lamps[i])*k);
     c+=night*vec3(1.,.70,.36)*(exp(-r*r*16000.)+(.10+.55*bad)*exp(-r*(26.-12.*bad)));}
   for(int i=0;i<3;i++){float z=float(i);vec2 g=gl_FragCoord.xy/px/(26.+z*22.)+vec2(t*(.10+.07*z),-t*.04*(z+1.));vec2 cell=floor(g);
@@ -82,9 +92,17 @@ function texture(gl: WebGLRenderingContext, unit: number, img: HTMLImageElement)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
 }
 
+/** How full the breath is, 0 to 1: in for four seconds, out for six. Thicker air makes it shorter and shallower. */
+export function breathAt(seconds: number, bad: number): number {
+  const whole = 10 - 4 * bad, at = (seconds % whole) / whole;
+  const full = at < 0.4 ? at / 0.4 : 1 - (at - 0.4) / 0.6;
+  return full * full * (3 - 2 * full) * (1 - 0.55 * bad);
+}
+
 /** Start drawing on a canvas. `set` changes the air and the picture eases there. */
 export function startHaze(canvas: HTMLCanvasElement, name: keyof typeof SHOTS, first: Air) {
-  const shot = SHOTS[name], still = reducedMotion();
+  const upright = canvas.clientHeight > canvas.clientWidth;
+  const whole = SHOTS[name], shot: Cut = (upright && whole.tall) || whole, lamps = whole.lamps, still = reducedMotion();
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
   const program = gl && prepare(gl);
   const goal = { bad: 0, night: 0, low: 0 }, now = { ...goal };
@@ -101,8 +119,9 @@ export function startHaze(canvas: HTMLCanvasElement, name: keyof typeof SHOTS, f
     gl.uniform1i(at("photo"), 0); gl.uniform1i(at("depth"), 1);
     gl.uniform2f(at("size"), W, H); gl.uniform2f(at("focus"), ...shot.focus); gl.uniform1f(at("wide"), shot.wide);
     gl.uniform1f(at("bad"), now.bad); gl.uniform1f(at("night"), now.night); gl.uniform1f(at("low"), now.low);
-    gl.uniform1f(at("t"), clock); gl.uniform1f(at("px"), density); gl.uniform1f(at("lampCount"), shot.lamps.length);
-    if (shot.lamps.length) gl.uniform2fv(at("lamps"), new Float32Array(shot.lamps.flat()));
+    gl.uniform2f(at("sun"), ...(shot.sun ?? [-1, -1] as const)); gl.uniform1f(at("breath"), still ? 0.6 : breathAt(clock, now.bad));
+    gl.uniform1f(at("t"), clock); gl.uniform1f(at("px"), density); gl.uniform1f(at("lampCount"), lamps.length);
+    if (lamps.length) gl.uniform2fv(at("lamps"), new Float32Array(lamps.flat()));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

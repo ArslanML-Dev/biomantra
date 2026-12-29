@@ -1,9 +1,9 @@
 // App layout: header (with the main links on tablets and laptops), routes, footer, and the bottom bar on phones.
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, canSetServer, type Lang, type User } from "./api";
 import { t } from "./i18n";
-import { AirIcon, LungsIcon, ModeIcon, PersonIcon, RouteIcon, SearchIcon, TodayIcon } from "./icons";
+import { AirIcon, LungsIcon, ModeIcon, PersonIcon, RouteIcon, SearchIcon, TodayIcon, TreeIcon } from "./icons";
 import { useTheme } from "./theme";
 import Home from "./pages/Home";
 import Help from "./pages/Help"; // in the first download, so it opens without internet
@@ -13,6 +13,9 @@ import Tour from "./components/Tour";
 import Tabs from "./components/Tabs";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { MarksProvider, useMarks } from "./marks";
+import { NowProvider, useNow } from "./now";
+import Sky from "./components/Sky";
+import Sun from "./components/Sun";
 import { useScrollMemory } from "./scroll";
 import { count } from "./track";
 import { describePage } from "./title";
@@ -24,7 +27,7 @@ const Week = lazy(() => import("./pages/Week"));
 const Roof = lazy(() => import("./pages/Roof"));
 const Near = lazy(() => import("./pages/Near"));
 const Act = lazy(() => import("./pages/Act"));
-const Leaderboard = lazy(() => import("./pages/Leaderboard"));
+const Community = lazy(() => import("./pages/Community"));
 const Reports = lazy(() => import("./pages/Reports"));
 const Admin = lazy(() => import("./pages/Admin"));
 const About = lazy(() => import("./pages/About"));
@@ -35,7 +38,7 @@ const Environment = lazy(() => import("./pages/Environment"));
 // The pages behind each main link, shown as tabs under the header.
 const GROUPS: { paths: string[]; tabs: { to: string; name: [string, string] }[] }[] = [
   { paths: ["/plan", "/go", "/week"], tabs: [{ to: "/plan", name: ["Plan my day", "दिन की योजना"] }, { to: "/go", name: ["Cleaner way", "साफ़ रास्ता"] }, { to: "/week", name: ["Week ahead", "आगे के 7 दिन"] }] },
-  { paths: ["/act", "/reports", "/map", "/leaderboard"], tabs: [{ to: "/act", name: ["Send a photo", "फ़ोटो भेजें"] }, { to: "/reports", name: ["All reports", "सभी रिपोर्टें"] }, { to: "/leaderboard", name: ["Points", "अंक"] }] },
+  { paths: ["/community", "/act", "/reports", "/map"], tabs: [{ to: "/community", name: ["Our tree", "हमारा पेड़"] }, { to: "/act", name: ["Send a photo", "फ़ोटो भेजें"] }, { to: "/reports", name: ["All reports", "सभी रिपोर्टें"] }] },
   { paths: ["/air"], tabs: [{ to: "/air", name: ["Right now", "अभी"] }, { to: "/air?view=map", name: ["Across India", "पूरा भारत"] }] },
   { paths: ["/help", "/near"], tabs: [{ to: "/help", name: ["What to do", "क्या करें"] }, { to: "/near", name: ["Near me", "मेरे पास"] }] },
 ];
@@ -51,10 +54,7 @@ function savedAccount(): User | undefined {
 /** Shown for an unknown address instead of a blank page. */
 function NotFound({ lang }: { lang: Lang }) {
   return (
-    <div className="page">
-      <h1>{t(lang, "notFound")}</h1>
-      <Link to="/" className="btn">{t(lang, "goHome")}</Link>
-    </div>
+    <><Sky title={t(lang, "notFound")} /><div className="page"><Link to="/" className="btn">{t(lang, "goHome")}</Link></div></>
   );
 }
 
@@ -63,6 +63,14 @@ function Unread({ hi }: { hi: boolean }) {
   const { unread } = useMarks();
   return unread ? <i className="dot" role="img" aria-label={hi ? `${unread} नई ख़बरें` : `${unread} new updates`}>{unread > 9 ? "9+" : unread}</i> : null;
 }
+
+/** The sun of this hour, next to the name. */
+function Mark() {
+  return <Sun pm={useNow().pm ?? 40} />;
+}
+
+/** Shown while a page is on its way. */
+const Waiting = () => <><Sky /><div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /><div className="skel short" /></div></>;
 
 export default function App() {
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem("lang") === "hi" ? "hi" : "en"));
@@ -89,7 +97,6 @@ export default function App() {
     localStorage.removeItem("user"); // the demo name chosen before there were accounts
     api.me().then((r) => setUser(r.user)).catch(() => setUserState((u) => u ?? null));
   }, []);
-  const waiting = <div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div>;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -112,7 +119,8 @@ export default function App() {
       <Link to="/" className={main("/")}><TodayIcon />{t(lang, "home")}</Link>
       <Link to="/plan" className={main("/plan")}><RouteIcon />{hi ? "बाहर जाएँ" : "Go out"}</Link>
       <Link to="/act" className={main("/act", "report")}>{report}</Link>
-      <Link to="/air" className={main("/air")}><AirIcon />{t(lang, "air")}</Link>
+      <Link to="/community" className={main("/community")}><TreeIcon />{t(lang, "leaderboard")}</Link>
+      <Link to="/air" className={main("/air", "wideonly")}><AirIcon />{t(lang, "air")}</Link>
       <Link to="/help" className={main("/help", "help")}><LungsIcon />{hi ? "मदद" : "Help"}</Link>
     </>
   );
@@ -120,10 +128,10 @@ export default function App() {
   return (
     <MarksProvider user={user} lang={lang}>
       <a className="skip" href="#main">{hi ? "सीधे सामग्री पर जाएँ" : "Skip to content"}</a>
-      <div className={group ? "app grouped" : "app"}>
+      <NowProvider lang={lang} className={group ? "app grouped" : "app"}>
       <header className={OVER_PHOTO.includes(path) && !(path === "/air" && search.includes("view=map")) ? "top ondeep" : "top"}>
         <div className="wrap">
-          <Link to="/" className="name"><i aria-hidden="true" />Bio Mantra</Link>
+          <Link to="/" className="name"><Mark />Bio Mantra</Link>
           <nav className="topnav" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "reportProblem"))}</nav>
           <div className="tools">
             <button onClick={() => setSearching(true)} aria-label={hi ? "खोजें या पूछें" : "Search or ask"} title={hi ? "खोजें या पूछें (Ctrl K)" : "Search or ask (Ctrl K)"}><SearchIcon /></button>
@@ -143,7 +151,7 @@ export default function App() {
       </header>
       <main id="main" key={path}>
         <ErrorBoundary resetKey={path}>
-          <Suspense fallback={<div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /><div className="skel short" /></div>}>
+          <Suspense fallback={<Waiting />}>
             <Routes>
               <Route path="/" element={<Home lang={lang} onAsk={setAsking} />} />
               <Route path="/plan" element={<Plan lang={lang} />} />
@@ -152,9 +160,10 @@ export default function App() {
               <Route path="/roof" element={<Roof lang={lang} />} />
               <Route path="/near" element={<Near lang={lang} />} />
               <Route path="/help" element={<Help lang={lang} />} />
-              <Route path="/act" element={user === undefined ? waiting : <Act lang={lang} user={user} onUser={setUser} />} />
-              <Route path="/account" element={user === undefined ? waiting : <Account lang={lang} user={user} onUser={setUser} />} />
-              <Route path="/leaderboard" element={<Leaderboard lang={lang} user={user ?? null} />} />
+              <Route path="/act" element={user === undefined ? <Waiting /> : <Act lang={lang} user={user} onUser={setUser} />} />
+              <Route path="/account" element={user === undefined ? <Waiting /> : <Account lang={lang} user={user} onUser={setUser} />} />
+              <Route path="/community" element={<Community lang={lang} user={user ?? null} />} />
+              <Route path="/leaderboard" element={<Navigate to="/community" replace />} />
               <Route path="/reports" element={<Reports lang={lang} />} />
               <Route path="/map" element={<Reports lang={lang} startOnMap />} />
               <Route path="/air" element={<Environment lang={lang} />} />
@@ -169,12 +178,17 @@ export default function App() {
       </main>
       <footer className="foot">
         <div className="wrap">
+          <p className="aim">{hi ? "अपने आसपास की हवा, गर्मी और पानी को जानें। मिलकर इनका ख़याल रखें, ये आपका ख़याल रखेंगे।" : "Know the air, heat and water around you. Look after them together, and they look after you."}</p>
+          <nav aria-label={hi ? "और पेज" : "More pages"}>
+            <button onClick={() => setAsking("")}>{t(lang, "ask")}</button>
+            <Link to="/near">{hi ? "मेरे पास" : "Near me"}</Link>
+            <Link to="/roof">{hi ? "आपकी छत" : "Your roof"}</Link>
+            <Link to="/community">{t(lang, "leaderboard")}</Link>
+            <Link to="/about">{t(lang, "about")}</Link>
+            <button onClick={() => { navigate("/"); setTouring(true); }}>{hi ? "छोटा परिचय" : "Short tour"}</button>
+            {canSetServer && <Link to="/settings">{t(lang, "settings")}</Link>}
+          </nav>
           <p>{t(lang, "awareness")}</p>
-          <button onClick={() => setAsking("")}>{t(lang, "ask")}</button>
-          <Link to="/roof">{hi ? "आपकी छत" : "Your roof"}</Link>
-          <Link to="/leaderboard">{t(lang, "leaderboard")}</Link>
-          <Link to="/about">{t(lang, "about")}</Link>
-          {canSetServer && <Link to="/settings">{t(lang, "settings")}</Link>}
         </div>
       </footer>
       <nav className="dock" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "act"))}</nav>
@@ -184,9 +198,9 @@ export default function App() {
           { name: ["Switch day and night", "दिन या रात के रंग"], words: "dark light theme mode रात", run: flip },
           { name: ["Take the short tour", "छोटा परिचय देखें"], words: "tour guide start परिचय", run: () => { navigate("/"); setTouring(true); } },
         ]} />
-      <Tour lang={lang} home={path === "/" && !searching && asking === null} run={touring && path === "/"} onRun={setTouring} />
+      <Tour lang={lang} run={touring && path === "/"} onRun={setTouring} />
       <Assistant lang={lang} open={asking !== null} first={asking ?? ""} onClose={() => setAsking(null)} />
-      </div>
+      </NowProvider>
     </MarksProvider>
   );
 }

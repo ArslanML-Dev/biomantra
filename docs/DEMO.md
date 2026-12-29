@@ -45,7 +45,7 @@ Rebuild it in PowerShell in `frontend`. The Android SDK and JDK 21 are already i
 |---|---|---|
 | 0:00 | On the laptop, in `C:\dev\BIO-MANTRA-PROTOTYPE`, run `powershell -ExecutionPolicy Bypass -File .\start_demo.ps1 -Fresh`. Wait for the three green/blue boxes with the addresses. | "One script starts our FastAPI backend and React website." |
 | 0:10 | In the laptop browser, open **http://localhost:5173** → pick a user → show the forecast card → tap **हिं**, then **EN**. | "LightGBM forecasts tomorrow's PM2.5. SHAP gives the one-line reason, in English or Hindi." |
-| 0:30 | Click **Leaderboard** and leave it open on the projector. | "Points are per institution, with a weekly goal of 50." |
+| 0:30 | Click **Community** and leave it open on the projector. | "Points are per institution, with a weekly goal of 50." |
 | 0:40 | On the phone, open **Bio Mantra** → ⚙ (top right) → **Server URL**: type the PHONE APP address from the laptop screen (e.g. `http://192.168.1.19:8000`) → **Test connection** (✓) → **Save**. | "The app talks to the laptop over Wi-Fi." |
 | 0:55 | Phone: **Home** → pick a user → **Act** → **Planted a sapling** → **Take photo & submit** → photograph a plant → allow camera and location if asked. | "Live camera only, no gallery. The server checks time, location and duplicates, then YOLOv8 checks the photo." |
 | 1:15 | Show the result screen: the status (usually **needs review**), the reasons, and what the AI saw. | "When the AI isn't sure, a human decides." |
