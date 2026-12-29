@@ -72,9 +72,9 @@ button.tile:active:not(:disabled) { opacity: 1; transform: translateY(5px); box-
 /* sending a photo */
 .take, .answer { position: relative; display: grid; justify-items: center; gap: 26px; }
 .take .tile { width: 100%; }
-.shutter { width: 124px; height: 124px; display: grid; place-items: center; border-radius: 50%; background: #ffc02e; color: #10251c; border: 5px solid #10251c; box-shadow: 0 0 0 8px #fff3d6, 0 0 0 11px #10251c; animation: call 1.6s ease-in-out infinite; }
-.shutter svg { width: 62px; height: 62px; }
-@keyframes call { 50% { transform: scale(1.06); } }
+.shutter { width: 124px; height: 124px; display: grid; place-items: center; border-radius: 50%; background: #ffc02e; color: #10251c; border: 5px solid #10251c; box-shadow: 0 0 0 8px #fff3d6, 0 0 0 11px #10251c; }
+.shutter svg { width: 62px; height: 62px; animation: call 1.6s ease-in-out infinite; }
+@keyframes call { 50% { transform: scale(1.14); } }
 .camera.pictures .btn { width: 92px; height: 92px; padding: 0; border-radius: 50%; }
 .camera.pictures .btn.quiet { width: 64px; height: 64px; }
 .camera.pictures .btn svg { width: 46px; height: 46px; }
