@@ -1,5 +1,5 @@
 {
-  "name": "Bio Mantra", "short_name": "Bio Mantra", "description": "When to go outside, the cleaner way there, and waste reports followed until they are clean.",
+  "name": "Bio Mantra", "short_name": "Bio Mantra", "description": "Level up where you live: know your air, heat and water, look after them, and grow a tree together.",
   "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0b2136", "theme_color": "#0b2136",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

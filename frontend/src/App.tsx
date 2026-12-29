@@ -16,7 +16,7 @@ import { MarksProvider, useMarks } from "./marks";
 import { NowProvider, useNow } from "./now";
 import Languages from "./components/Languages";
 import Sky from "./components/Sky";
-import Sun from "./components/Sun";
+import Mark from "./components/Mark";
 import { useScrollMemory } from "./scroll";
 import { count } from "./track";
 import { describePage } from "./title";
@@ -70,8 +70,8 @@ function Unread({ hi }: { hi: boolean }) {
 const MACHINE = "Translated by AI and not yet checked by a speaker of this language.";
 
 /** The sun of this hour, next to the name. */
-function Mark() {
-  return <Sun pm={useNow().pm ?? 40} />;
+function Logo() {
+  return <Mark pm={useNow().pm ?? 40} />;
 }
 
 /** Shown while a page is on its way. */
@@ -139,7 +139,7 @@ export default function App() {
       <NowProvider lang={lang} className={group ? "app grouped" : "app"}>
       <header className={OVER_PHOTO.includes(path) && !(path === "/air" && search.includes("view=map")) ? "top ondeep" : "top"}>
         <div className="wrap">
-          <Link to="/" className="name"><Mark />Bio Mantra</Link>
+          <Link to="/" className="name"><Logo />Bio Mantra</Link>
           <nav className="topnav" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "reportProblem"))}</nav>
           <div className="tools">
             <button onClick={() => setSearching(true)} aria-label={hi ? "खोजें या पूछें" : "Search or ask"} title={hi ? "खोजें या पूछें (Ctrl K)" : "Search or ask (Ctrl K)"}><SearchIcon /></button>
@@ -190,7 +190,7 @@ export default function App() {
       </main>
       <footer className="foot">
         <div className="wrap">
-          <p className="aim">{hi ? "अपने आसपास की हवा, गर्मी और पानी को जानें। मिलकर इनका ख़याल रखें, ये आपका ख़याल रखेंगे।" : "Know the air, heat and water around you. Look after them together, and they look after you."}</p>
+          <p className="aim"><Logo />{hi ? "अपनी जगह को लेवल अप करो" : "Level up where you live"}</p>
           <nav aria-label={hi ? "और पेज" : "More pages"}>
             <button onClick={() => setAsking("")}>{t(lang, "ask")}</button>
             <Link to="/near">{hi ? "मेरे पास" : "Near me"}</Link>

@@ -3,7 +3,7 @@ import type { Lang } from "./api";
 
 const SITE = "https://biomantra.vercel.app";
 const NAMES: Record<string, [string, string]> = {
-  "/": ["Know and care for the place you live in", "अपनी जगह को जानें और सँवारें"],
+  "/": ["Level up where you live", "अपनी जगह को लेवल अप करो"],
   "/plan": ["Plan my day", "दिन की योजना"],
   "/go": ["Cleaner way", "साफ़ रास्ता"],
   "/week": ["Week ahead", "आगे के 7 दिन"],

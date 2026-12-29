@@ -69,9 +69,12 @@ button:active:not(:disabled) { opacity: 0.75; }
 #main { animation: arrive 0.28s var(--out); }
 @keyframes arrive { from { opacity: 0; } }
 .name { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; font-size: 27px; font-weight: 700; font-stretch: 80%; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; }
-.name .sun { width: 26px; height: 26px; margin-right: 9px; }
+.name .mark { width: 34px; height: 34px; margin-right: 8px; }
+.mark circle { fill: var(--sun); transition: transform 0.28s var(--out); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .name:hover .mark circle { transform: translateY(-5px); } }
+.mark > path { fill: var(--done); }
+:is(.ondeep, .foot) .mark > path, :root[data-theme="dark"] .mark > path { fill: #fff; }
 .sun circle { fill: var(--disc); }
-.top.ondeep .sun circle { fill: var(--sun); }
 .topnav { display: none; }
 .tools { display: flex; margin-right: -10px; }
 .tools button, .tools a { width: 44px; height: 44px; display: grid; place-items: center; font-weight: 600; }
@@ -84,6 +87,7 @@ button:active:not(:disabled) { opacity: 0.75; }
 .foot { background: #0b1a25; color: #fff; padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .foot .wrap { display: grid; gap: 28px; padding-block: clamp(48px, 7vw, 100px) 36px; }
 .foot .aim { max-width: 21em; font-size: clamp(26px, 3.2vw, 46px); font-weight: 600; font-stretch: 80%; line-height: 1.08; text-wrap: pretty; }
+.foot .mark { display: block; width: 72px; height: 72px; margin: 0 0 14px -8px; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .foot nav :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: none; }
 .foot nav :is(a, button):hover { text-decoration: underline; text-underline-offset: 5px; }
