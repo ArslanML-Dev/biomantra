@@ -1,4 +1,4 @@
-// The mark of Bio Mantra: a sun with haze across it. The thicker the air, the wider the haze.
+// The sun in the sky of each page, with haze across it. The thicker the air, the wider the haze.
 import { thickness } from "../haze";
 
 const LINES = 4;

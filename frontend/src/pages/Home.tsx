@@ -284,7 +284,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
 
   return (
     <>
-      <View ref={view} photo="tree" pm={pm} hour={hours[at] ? hourIn(hours[at].t) + 0.5 : 15} lang={lang} title={told?.big ?? (hi ? "अपनी जगह का ख़याल रखें, वह आपका रखेगी" : "Look after this place and it looks after you")} className="today"
+      <View ref={view} photo="tree" pm={pm} hour={hours[at] ? hourIn(hours[at].t) + 0.5 : 15} lang={lang} title={told?.big ?? (hi ? "अपनी जगह को लेवल अप करो" : "Level up where you live")} className="today"
         foot={hours.length > 1 && <HourBar hours={hours} best={best} at={at} onPick={(n) => { setPlaying(false); setPicked(n); }} lang={lang} />}>
         <p className="pullnote" aria-hidden="true">{hi ? "छोड़ें, हवा फिर देखें" : "Let go to check again"}</p>
         <p className="lead" aria-live="polite">{!told && <strong>{big}.</strong>} {line} {air.failed && !hours.length && <button className="plain" onClick={air.retry}>{t(lang, "retry")}</button>}</p>
