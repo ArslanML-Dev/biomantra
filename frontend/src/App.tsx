@@ -162,8 +162,8 @@ export default function App() {
       </header>}
       <main id="main" key={path}>
         {tongue && (words !== "ready" || path === "/help") && (
-          <p className="wrap machine" role="status">{words === "working" ? "This language is being prepared for the first time. The page changes as the words arrive, in a few minutes."
-            : words === "failed" ? "This language can't be loaded right now, so the page is in English." : <>{MACHINE} If a step here is unclear, call 112 and ask.</>}</p>
+          <div className="machine"><p className="wrap" role="status">{words === "working" ? "This language is being prepared for the first time. The page changes as the words arrive."
+            : words === "failed" ? "This language can't be loaded right now, so the page is in English." : <>{MACHINE} If a step here is unclear, call 112 and ask.</>}</p></div>
         )}
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Waiting />}>
