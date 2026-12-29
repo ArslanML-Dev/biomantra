@@ -6,7 +6,9 @@
   <b><a href="https://biomantra.vercel.app">Open the app</a></b> &nbsp;·&nbsp;
   <a href="https://github.com/ArslanML-Dev/biomantra/releases/tag/android">Android app</a> &nbsp;·&nbsp;
   <a href="docs/DETAILS.md">Every feature</a> &nbsp;·&nbsp;
-  <a href="docs/SYSTEM_DESIGN.md">System design</a>
+  <a href="docs/SYSTEM_DESIGN.md">System design</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">All docs</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
@@ -91,6 +93,22 @@ npm run dev -- --host
 
 LightGBM, SHAP, YOLOv8, FastAPI, Postgres, and React with Capacitor for Android. [Full setup and the APK](docs/DETAILS.md#run-it-locally), and a [code map](docs/DETAILS.md#where-to-find-things).
 
+<details>
+<summary>What is in each folder</summary>
+
+| Folder | What is in it |
+|:--|:--|
+| [`backend/app/`](backend/app) | The forecast, photo checks, points, accounts and staff pages |
+| [`backend/scripts/`](backend/scripts) | From raw data to the trained model |
+| [`backend/models/`](backend/models) | The trained model and its metrics |
+| [`backend/tests/`](backend/tests) | Tests, run on SQLite and on Postgres |
+| [`frontend/src/`](frontend/src) | The website, which is also the app |
+| [`frontend/android/`](frontend/android) | The Android project |
+| [`supabase/`](supabase) | The nightly backup |
+| [`docs/`](docs/README.md) | How it works, how to run it, and the evidence |
+
+</details>
+
 <h3 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/limits-dark.svg">
@@ -104,5 +122,5 @@ PM2.5 comes from Open-Meteo's CAMS model for a grid cell, not from a ground stat
 
 <p align="center">
   Designed and built by <a href="https://github.com/ArslanML-Dev">Arslan Khan</a>, with help from AI tools<br>
-  Campus photo: Him2586, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, haze added &nbsp;·&nbsp; <a href="docs/DETAILS.md#credits-and-licences">Data and licences</a>
+  Campus photo: Him2586, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, haze added &nbsp;·&nbsp; <a href="docs/DETAILS.md#credits-and-licences">Data and licences</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
 </p>

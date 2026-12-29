@@ -1,14 +1,24 @@
-# docs/
+# Bio Mantra docs
 
-| Path | What it is |
-|---|---|
-| [SPEC.md](SPEC.md) | The technical spec the prototype was built against: data, model, API, database, screens, tests |
-| [TASKS.md](TASKS.md) | The ordered task list, ticked as each task passed its check |
-| [progress.md](progress.md) | One line per finished task: date, result and how it was checked |
-| [DEMO.md](DEMO.md) | How to run the laptop + phone demo, and the demo script |
-| [DEPLOY.md](DEPLOY.md) | How the live website and backend are hosted and kept awake |
-| [HANDOFF.md](HANDOFF.md), [POLISH_PLAN.md](POLISH_PLAN.md) | Status at the end of the 3-day build, and the plan for the polish phase |
-| [START_HERE.md](START_HERE.md) | How the build was set up with Claude Code |
-| [evidence/](evidence) | Plots, metrics, test tables, model experiments and screenshots, saved as the work happened |
-| [report_pack/](report_pack) | Figures, code excerpts and raw outputs for the project report |
-| [assets/](assets) | Images used in the main README |
+New here? Read the [README](../README.md), then [Bio Mantra in detail](DETAILS.md).
+
+**How it works**
+- [Bio Mantra in detail](DETAILS.md): every feature, the model results, limits and a code map
+- [System design](SYSTEM_DESIGN.md): from one campus to many, and how misuse is stopped
+- [API](API.md): what each address does and who may call it
+- [Spec](SPEC.md): what the first version was built against
+
+**Running it**
+- [Contributing](../CONTRIBUTING.md): set up, test and change it
+- [Deploying](DEPLOY.md): where the site and server live, and how the free server stays awake
+- [Backups](BACKUPS.md): what is saved each night, and how to restore it
+- [Demo](DEMO.md): show it from a laptop and a phone in two minutes
+
+**Proof**
+- [Evidence](evidence): plots, metrics, test tables and screenshots, saved as the work happened. Start with the [model experiments](evidence/model_experiments.md)
+- [Report pack](report_pack/README.md): figures, code excerpts and raw outputs for the college report, frozen in October 2026
+
+**History:** written at the time, so parts are out of date
+- [Changelog](../CHANGELOG.md): what changed, by date
+- [Task list](TASKS.md) and [progress log](progress.md): each task, its result and how it was checked
+- [How the build was set up](history/START_HERE.md), [handoff after the first three days](history/HANDOFF.md) and [polish plan](history/POLISH_PLAN.md)
