@@ -879,7 +879,8 @@ td select { min-width: 9em; }
 .tools .languages { position: relative; margin: 0; font-size: 16px; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; font-weight: 600; cursor: pointer; border-radius: 8px; white-space: nowrap; }
 .languages select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 16px; }
 .languages:focus-within { outline: 3px solid #ffc02e; }
-.machine { padding-top: 12px; padding-bottom: 12px; font-weight: 500; }
+.machine { padding: calc(var(--head) + env(safe-area-inset-top, 0px) + 4px) 0 14px; background: #0b2136; color: #fff; font-weight: 500; } /* the header lies over it */
+.app:has(.machine) > .top { color: #fff; }
 html[lang="ur"] :is(p, h1, h2, h3, li, label, strong, .msg) { unicode-bidi: plaintext; text-align: start; }
 .composer .mic { width: 50px; height: 50px; }
 .msg > .plain { display: flex; margin-top: 4px; }
