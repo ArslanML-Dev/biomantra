@@ -23,7 +23,7 @@ logger = logging.getLogger("biomantra")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-3.5-flash-lite"  # fastest, cheapest stable Flash-Lite model (Dec 2026)
-SECOND_MODEL = "gemini-3.6-flash"  # asked once when the first one is too busy (HTTP 503)
+SECOND_MODEL = "gemini-3.6-flash"  # asked once when the first one is too busy (HTTP 503) or at its limit (429)
 TIMEOUT_SECONDS = 12.0
 BRIEF_CACHE_SIZE = 256
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -111,7 +111,7 @@ def call_gemini(system: str, contents: list[dict], want_json: bool, max_tokens: 
                       "generationConfig": config},
                 timeout=wait_s,
             )
-            if resp.status_code != 503:
+            if resp.status_code not in (429, 503):
                 break
     except requests.RequestException as err:
         raise GeminiError(f"request failed: {type(err).__name__}") from err

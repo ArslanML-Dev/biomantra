@@ -68,7 +68,7 @@ def test_a_busy_moment_does_not_stop_the_work(client: TestClient, monkeypatch: p
 
     def post(_method: str, url: str, json: dict, **_: object) -> Reply:
         asked.append(url.split("/models/")[1].split(":")[0])
-        return Reply(503) if len(asked) <= 2 else Reply(200, good("", json["contents"]))
+        return Reply(429 if len(asked) == 1 else 503) if len(asked) <= 2 else Reply(200, good("", json["contents"]))
     monkeypatch.setattr(genai.outbound, "call", post)
     client.get("/lang/ta")
     assert asked[:3] == [genai.model_name(), genai.SECOND_MODEL, genai.model_name()]
