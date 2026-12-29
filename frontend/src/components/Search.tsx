@@ -4,13 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { api, type Hotspot, type Lang } from "../api";
 import { understand } from "../ask";
 import { CloseIcon } from "../icons";
-import { choosePlace, searchPlaces, type Place } from "../places";
+import { choosePlace, findPlaces, type Place } from "../places";
 import { placeName, stepText } from "./ReportSteps";
 
 const PAGES: { to: string; name: [string, string]; words: string }[] = [
   { to: "/", name: ["Today's air", "आज की हवा"], words: "home today now hour best time" },
   { to: "/plan", name: ["Plan my day", "दिन की योजना"], words: "plan heat hot schedule calendar dose mask run walk cricket योजना" },
-  { to: "/go", name: ["Find the cleaner way", "साफ़ रास्ता"], words: "route way directions travel cab cycle commute leave रास्ता" },
+  { to: "/learn", name: ["Experts, in plain words", "विशेषज्ञ, आसान शब्दों में"], words: "learn understand meaning explain climate science who imd pm2.5 heat wave groundwater stubble समझें मतलब" },
   { to: "/week", name: ["Week ahead: storms, heavy rain, heat", "आगे के 7 दिन: तूफ़ान, भारी बारिश, गर्मी"], words: "week weather forecast warning thunderstorm lightning flood cold wind barish aandhi mausam मौसम बारिश" },
   { to: "/roof", name: ["What your roof can give: rainwater and solar", "आपकी छत: बारिश का पानी और सौर बिजली"], words: "roof rain water harvesting solar panel electricity bill subsidy surya ghar chhat छत सोलर" },
   { to: "/air", name: ["Air right now: gases, UV and heat", "हवा अभी: गैसें, UV और गर्मी"], words: "aqi pm10 no2 ozone uv heat temperature compare" },
@@ -20,8 +20,6 @@ const PAGES: { to: string; name: [string, string]; words: string }[] = [
   { to: "/help", name: ["Help: breathing, heat stroke, storm, flood, water, fire", "मदद: साँस, लू, तूफ़ान, बाढ़, पानी, आग"], words: "lightning baadh बाढ़ help heat stroke loo lu boil water ors smoke emergency 112 108 asthma inhaler ambulance fire sos मदद" },
   { to: "/near?what=hospital", name: ["Hospitals near me", "पास के अस्पताल"], words: "hospital doctor clinic aspatal near अस्पताल" },
   { to: "/near?what=chemist", name: ["Chemists near me", "पास की दवा दुकान"], words: "chemist pharmacy medicine dawa mask n95 दवा" },
-  { to: "/near?what=park", name: ["Parks near me", "पास के पार्क"], words: "park garden पार्क" },
-  { to: "/near?what=indoor", name: ["Gyms and sports centres", "जिम और खेल केंद्र"], words: "gym indoor sports जिम" },
   { to: "/community", name: ["Community", "समुदाय"], words: "community tree leaves पेड़ points leaderboard rank अंक" },
   { to: "/account", name: ["Your account and updates", "आपका खाता"], words: "account sign in login updates खाता" },
   { to: "/about", name: ["How it works and how accurate it is", "जानकारी और सटीकता"], words: "about accuracy model data limits" },
@@ -30,7 +28,7 @@ const PAGES: { to: string; name: [string, string]; words: string }[] = [
 export type Command = { name: [string, string]; words: string; run: () => void };
 type Kind = "page" | "town" | "report" | "do";
 const KINDS: { key: Kind; name: [string, string] }[] = [
-  { key: "page", name: ["Pages", "पेज"] }, { key: "town", name: ["Towns", "शहर"] }, { key: "report", name: ["Reports", "रिपोर्टें"] }, { key: "do", name: ["Actions", "काम"] },
+  { key: "page", name: ["Pages", "पेज"] }, { key: "town", name: ["Places", "जगहें"] }, { key: "report", name: ["Reports", "रिपोर्टें"] }, { key: "do", name: ["Actions", "काम"] },
 ];
 type Props = { commands: Command[]; lang: Lang; open: boolean; onClose: () => void; onAsk: (question: string) => void };
 
@@ -61,7 +59,7 @@ export default function Search({ lang, open, onClose, onAsk, commands }: Props) 
     setTowns([]);
     if (!open || text.length < 3 || text.split(" ").length > 3) return;
     const stop = new AbortController();
-    const id = setTimeout(() => searchPlaces(text, hi, stop.signal).then((p) => setTowns(p.slice(0, 3))).catch(() => undefined), 350);
+    const id = setTimeout(() => findPlaces(text, hi, stop.signal).then((p) => setTowns(p.slice(0, 3))).catch(() => undefined), 350);
     return () => { clearTimeout(id); stop.abort(); };
   }, [text, hi, open]);
 
@@ -74,7 +72,7 @@ export default function Search({ lang, open, onClose, onAsk, commands }: Props) 
   type Hit = { key: string; name: string; more?: string; run: () => void };
   const lists: Record<Kind, Hit[]> = {
     page: pages.map((p) => ({ key: p.to, name: p.name[i], run: () => go(p.to) })),
-    town: towns.map((p) => ({ key: `${p.lat},${p.lon}`, name: hi ? `${p.name} की हवा` : `Air in ${p.name}`, more: p.region, run: () => { choosePlace(p); go("/air"); } })),
+    town: towns.map((p) => ({ key: `${p.lat},${p.lon}`, name: hi ? `${p.name} की हवा` : `Air in ${p.name}`, more: p.region, run: () => { choosePlace(p); go("/"); } })),
     report: reports.map((s) => ({ key: `r${s.id}`, name: placeName(s, lang), more: stepText(s, lang), run: () => go(`/reports?id=${s.id}`) })),
     do: commands.filter((c) => parts.every((w) => `${c.name.join(" ")} ${c.words}`.toLowerCase().includes(w))).map((c) => ({ key: c.name[0], name: c.name[i], run: () => { onClose(); c.run(); } })),
   };
@@ -115,7 +113,7 @@ export default function Search({ lang, open, onClose, onAsk, commands }: Props) 
         </div>
         <div className="hits" id="hits" role="listbox" aria-label={hi ? "नतीजे" : "Results"}>
           {hits.map((h, n) => <button key={h.key} id={`hit-${n}`} role="option" aria-selected={n === at} tabIndex={-1} onClick={h.run}><strong>{h.name}</strong>{h.more && <small>{h.more}</small>}</button>)}
-          {!hits.length && <p className="note">{kind === "town" && text.length < 3 ? (hi ? "शहर का नाम लिखें।" : "Type the name of a town.") : hi ? "कुछ नहीं मिला।" : "Nothing found."}</p>}
+          {!hits.length && <p className="note">{kind === "town" && text.length < 3 ? (hi ? "गाँव या शहर का नाम लिखें।" : "Type the name of a village or town.") : hi ? "कुछ नहीं मिला।" : "Nothing found."}</p>}
         </div>
       </div>
     </div>

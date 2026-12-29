@@ -1,24 +1,21 @@
-// Near me: hospitals, chemists, parks and indoor places from OpenStreetMap, nearest first, with a call button and directions.
+// Hospitals and chemists nearby, from OpenStreetMap, nearest first, with a call button and directions.
 import Tabs from "../components/Tabs";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Lang } from "../api";
-import SpotPicker from "../components/SpotPicker";
+import PlacePicker from "../components/PlacePicker";
 import { t } from "../i18n";
 import { PhoneIcon } from "../icons";
-import { BASE, distance, metres } from "../near";
+import { BASE, distance, mapsLink, metres } from "../near";
 import { chosenPlace, type Place } from "../places";
-import { mapsLink } from "../routes";
 import Sky from "../components/Sky";
 
 const NearMap = lazy(() => import("../components/NearMap"));
 export type Thing = { name: string; hi?: string; en?: string; lat: number; lon: number; phone?: string; open?: string; emergency?: boolean };
-type What = "hospital" | "chemist" | "park" | "indoor";
+type What = "hospital" | "chemist";
 const KINDS: Record<What, { name: [string, string]; note: [string, string]; search: string }> = {
   hospital: { name: ["Hospitals", "अस्पताल"], note: ["In an emergency call 112 first.", "आपात स्थिति में पहले 112 पर फ़ोन करें।"], search: "hospital" },
   chemist: { name: ["Chemists", "दवा की दुकान"], note: ["For inhalers and N95 masks. Call ahead to check they have it.", "इनहेलर और N95 के लिए। पहले फ़ोन करके पूछ लें।"], search: "pharmacy" },
-  park: { name: ["Parks", "पार्क"], note: ["Check the cleanest hours before you go.", "जाने से पहले साफ़ समय देख लें।"], search: "park" },
-  indoor: { name: ["Play indoors", "अंदर खेलें"], note: ["Gyms and sports centres for the days the air is bad.", "ख़राब हवा वाले दिनों के लिए जिम और खेल केंद्र।"], search: "sports centre" },
 };
 /** The phone app has no server of its own, so it asks the website. */
 
@@ -48,10 +45,10 @@ export default function Near({ lang }: { lang: Lang }) {
 
   return (
     <>
-      <Sky title={hi ? "मेरे पास" : "Near me"} />
+      <Sky title={hi ? "पास के अस्पताल और दवा दुकान" : "Hospitals and chemists near you"} />
     <div className="page">
       <div className="nearhead">
-        <SpotPicker label={hi ? "किसके पास" : "Around"} lang={lang} spot={me} onSpot={setMe} />
+        <PlacePicker lang={lang} place={me} onPlace={setMe} />
         <Tabs label={hi ? "क्या चाहिए" : "What do you need"}>
           {(Object.keys(KINDS) as What[]).map((k) => <button key={k} aria-pressed={k === what} onClick={() => setParams({ what: k }, { replace: true })}>{KINDS[k].name[i]}</button>)}
         </Tabs>
@@ -67,7 +64,7 @@ export default function Near({ lang }: { lang: Lang }) {
               <li key={`${x.lat},${x.lon}`}>
                 <div><strong>{name(x)}</strong><span>{distance(x.far, hi)}{x.open === "24/7" && (hi ? ", चौबीसों घंटे" : ", open 24 hours")}{x.emergency && (hi ? ", आपात सेवा" : ", emergency ward")}</span></div>
                 {x.phone && <a className="round-btn" href={`tel:${x.phone.split(/[;,]/)[0].replace(/[^+\d]/g, "")}`} aria-label={hi ? `${name(x)} को फ़ोन करें` : `Call ${name(x)}`}><PhoneIcon /></a>}
-                <a className="plain" target="_blank" rel="noreferrer" href={mapsLink(me, x, x.far < 1500 ? "walk" : "ride")}>{hi ? "रास्ता" : "Directions"}</a>
+                <a className="plain" target="_blank" rel="noreferrer" href={mapsLink(me, x, x.far < 1500)}>{hi ? "रास्ता" : "Directions"}</a>
               </li>
             ))}
           </ul>

@@ -80,8 +80,8 @@ def test_duplicate_and_fraud_rejected(client: TestClient) -> None:
     """Same photo twice, far location and old client_time are rejected before AI."""
     post_action(client)
     assert verify.REASON_DUPLICATE in post_action(client)["reasons"]
-    far = post_action(client, seed=5, lat=19.07, lon=72.87)
-    assert far["status"] == "rejected" and verify.REASON_GEOFENCE in far["reasons"]
+    far = post_action(client, seed=5, lat=51.5, lon=-0.12)
+    assert far["status"] == "rejected" and verify.REASON_AREA in far["reasons"]
     old = post_action(client, seed=9, client_time="2020-01-01T00:00:00Z")
     assert old["status"] == "rejected" and verify.REASON_CLOCK in old["reasons"]
 

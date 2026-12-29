@@ -9,16 +9,16 @@ import Tree from "../components/Tree";
 import { canHear, useEar } from "../ear";
 import Change, { type Story } from "../easy/Change";
 import Picture, { type PictureName } from "../easy/pictures";
-import Scene from "../easy/Scene";
+import PlacePicker from "../components/PlacePicker";
+import View from "../components/View";
 import Send, { mySign, type Deed } from "../easy/Send";
 import { keepEasy } from "../easy/kept";
 import { hush, tell } from "../easy/voice";
-import { NAMES, wordsOf, type Key } from "../easy/words";
+import { AIR, NAMES, wordsOf, type Key } from "../easy/words";
 import { STEPS, type HelpKind } from "../firstaid";
-import { ArrowIcon, MicIcon, PhoneIcon, PlaceIcon, SoundIcon } from "../icons";
-import { whereAmI } from "../near";
+import { BackIcon, CheckIcon, HomeIcon, MaskIcon, MicIcon, PhoneIcon, PlaceIcon, SoundIcon } from "../icons";
 import { useNow } from "../now";
-import { choosePlace, chosenPlace, fetchHours, placeLabel, type Place } from "../places";
+import { chosenPlace, fetchHours, placeLabel, type Place } from "../places";
 import { speak } from "../speak";
 import { useTongue } from "../tongue";
 import { dayName, fetchWeek, risksOf, type Day } from "../week";
@@ -64,6 +64,7 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
   const [waiting, setWaiting] = useState(false); // the browser wants a tap before any sound
   const [at, setAt] = useState(-1); // the line being said, to light up its picture
   const [answer, setAnswer] = useState("");
+  const [choosing, setChoosing] = useState(false); // the place search is open
   const last = useRef<Key[]>(["hello"]);
 
   const pm = hours[0]?.pm25 ?? now.pm, tier = pm === null ? 1 : bandOf(pm).tier, best = bestPart(hours);
@@ -102,15 +103,6 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
   const back = () => (pick && see !== "change" ? go(see) : go(null));
   useEffect(() => { if ((see === "report" || see === "good" || see === "help") && !pick) say([see]); }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps -- back to the choice
 
-  const locate = async () => {
-    try {
-      const spot = await whereAmI(), here: Place = { name: "Where you are", hi: "आपकी जगह", ...spot };
-      choosePlace(here);
-      setPlace(here);
-      say(["here"]);
-    } catch { say(["noplace"]); }
-  };
-
   /** What someone said aloud: open the right page, or ask Bio Mantra and read the answer out. */
   const heard = async (words: string) => {
     const asked = understand(words);
@@ -144,11 +136,11 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
   );
 
   return (
-    <div className="easy" lang={extra ?? lang}>
+    <div className={see ? "easy" : "easy front"} lang={extra ?? lang}>
       <div className="easytop">
-        {see ? <button className="round back" onClick={back} aria-label={hi ? "वापस" : "Back"}><ArrowIcon /></button>
-          : <button className="round pin" onClick={() => void locate()} aria-label={hi ? "मेरी जगह की हवा" : "Air where I am"}><PlaceIcon /><span>{placeLabel(place, hi)}</span></button>}
-        <h1 className={see ? undefined : "sr"}>{heading?.[i] ?? (hi ? "बायो मंत्र, चित्रों और आवाज़ में" : "Bio Mantra in pictures and voice")}</h1>
+        {see ? <button className="round back" onClick={back} aria-label={hi ? "वापस" : "Back"}><BackIcon /></button>
+          : <button className="round pin" onClick={() => setChoosing(!choosing)} aria-expanded={choosing} aria-label={`${placeLabel(place, hi)}: ${hi ? "जगह बदलें" : "change place"}`}><PlaceIcon /><span>{placeLabel(place, hi)}</span></button>}
+        {see && <h1>{heading?.[i]}</h1>}
         {sign && <i className={`mysign tile t-${sign}`} role="img" aria-label={NAMES[sign][i]}><Picture name={sign} /></i>}
         <Languages lang={lang} onLang={(l) => { setPicked(true); onLang(l); }} />
         <button className="full" onClick={leave}>{hi ? "पूरी साइट" : "Full site"}</button>
@@ -156,7 +148,10 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
 
       {!see && (
         <>
-          <button className="scenebutton" onClick={() => say(airWords())} aria-label={hi ? "अभी की हवा सुनें" : "Hear about the air now"}><Scene pm={pm} tier={tier} height={now.height} /></button>
+          <View photo="tree" pm={pm ?? 40} hour={now.hour} lang={lang} title={pm === null ? (hi ? "हवा देखी जा रही है…" : "Checking the air…") : AIR[tier - 1][i]} className="easyview">
+            {pm !== null && <button className={`plate tier${tier}`} onClick={() => say(airWords())} aria-label={hi ? "अभी की हवा सुनें" : "Hear about the air now"}><i>{tier === 1 ? <CheckIcon /> : tier === 2 ? <SoundIcon /> : tier === 3 ? <MaskIcon /> : <HomeIcon />}</i><b>{pm.toFixed(0)}</b><span>PM2.5</span></button>}
+          </View>
+          {choosing && <div className="wrap where"><PlacePicker lang={lang} place={place} onPlace={(p) => { setPlace(p); setChoosing(false); if (p.name === "Where I am") say(["here"]); }} /></div>}
           <div className="wrap">
             {best !== null && (
               <button className="parts" onClick={() => say([`best${best}` as Key])} aria-label={`${hi ? "बाहर जाने का अच्छा समय:" : "Good time to go out:"} ${PARTS[best].name[i]}`}>
@@ -172,13 +167,13 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
         {(see === "report" || see === "good") && !deed && <div className="tiles">{(see === "report" ? PROBLEMS : DEEDS).map((d) => <Tile key={d.name} name={d.name as keyof typeof NAMES & PictureName} onClick={() => go(see, d.name)} />)}</div>}
         {deed && <Send lang={lang} deed={deed} user={user} onUser={onUser} onTell={say} onDone={() => go("ours")} />}
         {see === "change" && <><Change lang={lang} story={(pick as Story) in { straw: 1, rain: 1, shade: 1 } ? pick as Story : "straw"} onStory={(s) => setParams({ see, pick: s }, { replace: true })} onTell={say} />
-          <button className="tile t-good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /></button></>}
+          <button className="tile t-good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /><span>{NAMES.good[i]}</span></button></>}
         {see === "ours" && <><div className="grove"><Tree counts={stats?.approved_by_type ?? {}} lang={lang} /><b>{stats?.actions.approved ?? ""}</b></div>
-          <button className="tile t-good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /></button></>}
+          <button className="tile t-good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /><span>{NAMES.good[i]}</span></button></>}
         {see === "sky" && <div className="days">
           {!days && [0, 1, 2, 3, 4].map((n) => <div key={n} className="skel card" />)}
           {days?.map((d, n) => { const sky = skyOf(d); return (
-            <button key={d.date} className={`tile t-${sky}`} data-on={at === 1 + n * 2 || at === 2 + n * 2 || undefined} onClick={() => say([`day${n}` as Key, `w_${sky}`])}><b>{dayName(d.date, lang)}</b><Picture name={sky === "drizzle" ? "wet" : sky} />{d.feels !== null && <b>{d.feels.toFixed(0)}°</b>}</button>); })}
+            <button key={d.date} className={`tile t-${sky}`} data-on={at === 1 + n * 2 || at === 2 + n * 2 || undefined} onClick={() => say([`day${n}` as Key, `w_${sky}`])}><Picture name={sky === "drizzle" ? "wet" : sky} /><b>{dayName(d.date, lang)}</b>{d.feels !== null && <b>{d.feels.toFixed(0)}°</b>}</button>); })}
         </div>}
         {see === "help" && !pick && <><a className="call" href="tel:112" aria-label={hi ? "112 पर फ़ोन करें" : "Call 112"}><PhoneIcon /><b>112</b></a>
           <div className="tiles">{HELPS.map((k) => <button key={k} className={`tile t-${k}`} onClick={() => go("help", k)}><Picture name={k} /><span>{STEPS[k].name[i]}</span></button>)}</div></>}
@@ -191,13 +186,12 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
 
       {answer && <p className="spokenanswer" role="status">{answer}</p>}
       <nav className="easybar" aria-label={hi ? "आवाज़" : "Voice"}>
-        <button className="round" onClick={() => go(null)} aria-label={hi ? "पहला पेज" : "Home"} disabled={!see}><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinejoin="round" aria-hidden="true"><path d="M4 11.500 12 4.500l8 7V20h-5.500v-5.500h-5V20H4z" /></svg></button>
+        <button className="round" onClick={() => go(null)} aria-label={hi ? "पहला पेज" : "Home"} disabled={!see}><HomeIcon /></button>
         <button className={talking ? "speaker on" : "speaker"} onClick={() => (talking ? hush() : say(last.current))} aria-label={talking ? (hi ? "रोकें" : "Stop") : hi ? "फिर से सुनें" : "Hear it again"}><SoundIcon /></button>
         {canHear ? <button className={ear.state === "off" ? "round mic" : "round mic on"} onClick={listen} aria-pressed={ear.state !== "off"} aria-label={hi ? "बोलकर बताएँ" : "Speak"}><MicIcon /></button> : <span className="round" />}
       </nav>
 
-      {waiting && <button className="start" autoFocus onClick={() => { setWaiting(false); say(last.current); }} aria-label={hi ? "आवाज़ शुरू करें" : "Start the voice"}><i><SoundIcon /></i>
-        <svg viewBox="0 0 60 72" aria-hidden="true"><path d="M22 40V12a6 6 0 0 1 12 0v20l14 4c6 2 8 5 7 12l-4 20H24L8 46c-4-6 3-11 8-7z" fill="#a8683f" stroke="#10251c" strokeWidth={3.4} strokeLinejoin="round" /></svg></button>}
+      {waiting && <button className="start" autoFocus onClick={() => { setWaiting(false); say(last.current); }} aria-label={hi ? "आवाज़ शुरू करें" : "Start the voice"}><i><SoundIcon /></i><b>{hi ? "सुनने के लिए छुएँ" : "Tap to listen"}</b></button>}
     </div>
   );
 }

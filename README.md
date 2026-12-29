@@ -13,7 +13,7 @@
 
 Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
 
-Bio Mantra is about knowing the place you live in and caring for it together, because it pays you back: cleaner air to breathe, a cleaner street to walk on. It forecasts tomorrow's PM2.5 for my campus and explains it in one plain sentence, in English, Hindi and ten more Indian languages (translated by AI, not yet checked by speakers). You can also ask by voice. It also gives points for real eco-actions, once the photo passes the checks. It is my B.Tech CSE (Data Science) mini project. The free server sleeps, so the first visit can take about 30 seconds.
+Bio Mantra is about knowing the place you live in and caring for it together, because it pays you back: cleaner air to breathe, a cleaner street to walk on. Search any village, town or city in India and it shows the air now, the best hours to go out and tomorrow's PM2.5, in one plain sentence, in English, Hindi and ten more Indian languages (translated by AI, not yet checked by speakers). You can also ask by voice. It also gives points for real eco-actions, once the photo passes the checks. It is my B.Tech CSE (Data Science) mini project. The free server sleeps, so the first visit can take about 30 seconds.
 
 <h3 align="center">
   <picture>
@@ -22,16 +22,17 @@ Bio Mantra is about knowing the place you live in and caring for it together, be
   </picture>
 </h3>
 
-<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="Three screens on a phone: today's air behind a big tree, the community tree that gets a leaf for each checked action, and help"></p>
+<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="Three screens on a phone: the place search over today's air, experts in plain words, and the community tree that gets a leaf for each checked action"></p>
 
-- **[Pictures and voice](https://biomantra.vercel.app/easy)** is the same Bio Mantra for someone who can't read: big pictures, a Hindi voice that says each one, a photo report signed with a mango or a kite instead of a password, and what one good deed adds up to when 1,000 people do it.
+- **[Experts, in plain words](https://biomantra.vercel.app/learn)** sits between climate scientists and everyone else. It takes what the WHO, the IMD and government reports say, tells you what it means and what one person can do, and links the source. Paste any hard line from the news and it explains that too.
+- **[Pictures and voice](https://biomantra.vercel.app/easy)** is the same Bio Mantra for someone who can't read: big photos, a Hindi voice that says each one, a photo report signed with a mango or a kite instead of a password, and what one good deed adds up to when 1,000 people do it.
 - **Today** opens on a big tree, with haze drawn from the PM2.5 of the hour you choose. Play the next 24 hours and watch it change.
 - **Go out** takes a plan such as *cricket at 5 with kids* and answers with the air at that time, and a cleaner hour if there is one.
 - **Report** smoke, dumped waste or bad water with one photo. It stays on the map until someone proves it is solved.
 - **Community** is one shared tree. Every checked action adds a leaf.
 - **Help** has the steps for heat stroke, lightning, floods and unsafe water.
 
-<p align="center"><img src="docs/assets/easy.webp" width="100%" alt="The picture view on a phone: a farmer in a field under the hour's air, five pictures of things to report, a hundred farmers saving their straw, and first help in an emergency"></p>
+<p align="center"><img src="docs/assets/easy.webp" width="100%" alt="The picture view on a phone: the air of the hour with photos to choose from, five things to report, what a hundred farmers save by not burning straw, and first help in an emergency"></p>
 
 <h3 align="center">
   <picture>
@@ -42,7 +43,7 @@ Bio Mantra is about knowing the place you live in and caring for it together, be
 
 ```mermaid
 flowchart LR
-    P["Live photo<br/>and GPS"] --> C["Clock, geofence,<br/>duplicate check"]
+    P["Live photo<br/>and GPS"] --> C["Clock, inside India,<br/>duplicate check"]
     C -- fails --> X["Rejected"]
     C -- passes --> Y["YOLOv8"]
     Y -- "0.60 or more" --> A["Points"]
@@ -120,11 +121,11 @@ LightGBM, SHAP, YOLOv8, FastAPI, Postgres, and React with Capacitor for Android.
   </picture>
 </h3>
 
-PM2.5 comes from Open-Meteo's CAMS model for a grid cell, not from a ground station. YOLOv8n uses stand-in classes, so many photos go to a person. The checks can't catch everything, such as a photo of a screen. It covers one campus, and accounts have no ID check. Health tips are awareness, not medical advice. [More on each](docs/DETAILS.md#limitations)
+PM2.5 comes from Open-Meteo's CAMS model for a grid cell, not from a ground station. YOLOv8n uses stand-in classes, so many photos go to a person. The checks can't catch everything, such as a photo of a screen. Our own forecast model is trained for Greater Noida only; elsewhere tomorrow's number is the CAMS forecast. Photos count anywhere in India, and accounts have no ID check. Health tips are awareness, not medical advice. [More on each](docs/DETAILS.md#limitations)
 
 ---
 
 <p align="center">
   Designed and built by <a href="https://github.com/ArslanML-Dev">Arslan Khan</a>, with help from AI tools<br>
-  Campus photo: Him2586, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, haze added &nbsp;·&nbsp; <a href="docs/DETAILS.md#credits-and-licences">Data and licences</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="https://biomantra.vercel.app/about">Photo credits</a> &nbsp;·&nbsp; <a href="docs/DETAILS.md#credits-and-licences">Data and licences</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
 </p>

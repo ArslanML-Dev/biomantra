@@ -31,6 +31,15 @@ export const SmokeIcon = () => <Svg><path d="M4 20h16M6.5 20l1.8-5h7.4l1.8 5" />
 export const StormIcon = () => <Svg><path d="M7 15.500a4 4 0 0 1-.4-8A5.500 5.500 0 0 1 17 8.600a3.500 3.500 0 0 1 .5 6.900" /><path d="M12.500 11l-2.500 4.500h4L11.500 20" /></Svg>;
 export const RoofIcon = () => <Svg><path d="M3 12.500 12 5l9 7.500M6 10.500V20h12v-9.500" /><path d="M12 11.500c1.500 1.800 2.200 2.800 2.200 3.900a2.200 2.200 0 0 1-4.400 0c0-1.100.7-2.100 2.200-3.900z" /></Svg>;
 export const PlaceIcon = () => <Svg><path d="M12 21c4.4-4.6 6.6-8 6.6-11a6.6 6.6 0 1 0-13.2 0c0 3 2.2 6.4 6.6 11z" /><path d="M12 7.2v5.2M9.4 9.8h5.2" /></Svg>;
+export const LocateIcon = () => <Svg><circle cx="12" cy="12" r="6.500" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3" /></Svg>;
+export const BackIcon = () => <Svg><path d="M20 12H4.500M11 5.500 4.500 12l6.500 6.500" /></Svg>;
+export const BookIcon = () => <Svg><path d="M12 6.500C10 5 7 4.500 3.500 4.700V18.500C7 18.300 10 18.800 12 20.300c2-1.500 5-2 8.500-1.800V4.700C17 4.500 14 5 12 6.500zM12 6.500v13.800" /></Svg>;
+export const EyeIcon = () => <Svg><path d="M2.500 12C6 6 18 6 21.500 12 18 18 6 18 2.500 12z" /><circle cx="12" cy="12" r="2.800" /></Svg>;
+export const RetakeIcon = () => <Svg><path d="M18.800 14.500a7.200 7.200 0 1 1-1.200-7.400" /><path d="M18.800 3.500v4.300h-4.300" /></Svg>;
+export const NoPlaceIcon = () => <Svg><path d="M12 21c4.400-4.600 6.600-8 6.600-11a6.600 6.600 0 1 0-13.200 0c0 3 2.200 6.400 6.600 11z" /><path d="M9.700 7.700l4.600 4.600M14.300 7.700l-4.600 4.600" /></Svg>;
+export const MaskIcon = () => <Svg><path d="M5 9.500c3-.5 5-1.500 7-2.700 2 1.200 4 2.200 7 2.700v4c0 3.200-3 5.500-7 5.700-4-.2-7-2.500-7-5.700zM5 10.500C3 10.300 2 11 2.300 12.500S4 15 5.400 15M19 10.500c2-.2 3 .5 2.700 2S20 15 18.600 15M8.500 12.500c2.300-.6 4.700-.6 7 0M8.500 15.300c2.300-.6 4.700-.6 7 0" /></Svg>;
+export const HomeIcon = () => <Svg><path d="M4 11.500 12 4.500l8 7V20h-5.500v-5.500h-5V20H4z" /></Svg>;
+export const PeopleIcon = () => <Svg><circle cx="9" cy="8.500" r="3.200" /><path d="M3 19.500c.6-3.600 3-5.200 6-5.200s5.400 1.600 6 5.200M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17 14.600c2.200.5 3.600 2 4 4.900" /></Svg>;
 export const IndiaIcon = () => <Svg><path d="M4 7l5-2.5 6 2.5 5-2.5V17l-5 2.5L9 17l-5 2.5z" /><path d="M9 4.5V17M15 7v12.5" /></Svg>;
 export const PlayIcon = () => <Svg size={22}><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></Svg>;
 export const PauseIcon = () => <Svg size={22}><path d="M8.5 6v12M15.5 6v12" strokeWidth={3.4} /></Svg>;

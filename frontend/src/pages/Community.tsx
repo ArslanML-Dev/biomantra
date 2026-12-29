@@ -62,7 +62,7 @@ export default function Community({ lang, user }: { lang: Lang; user: User | nul
   }, [scope]);
   useEffect(load, [load]);
 
-  /** True for this person's own row, or their department's. */
+  /** True for this person's own row, or their state's. */
   const mine = (r: LeaderRow) => !!user && r.id === (scope === "users" ? user.id : user.institution_id);
   const started = rows?.some((r) => r.points_total > 0);
   const leaves = stats?.actions.approved ?? 0, drives = spots.filter((s) => s.open && s.drive);
@@ -106,16 +106,16 @@ export default function Community({ lang, user }: { lang: Lang; user: User | nul
       <div className="page two">
         <div>
           <h2>{hi ? "इस हफ़्ते के अंक" : "Points this week"}</h2>
-          <p>{hi ? "हर विभाग का लक्ष्य हफ़्ते में 50 अंक है।" : "Each department aims for 50 points a week."}</p>
+          <p>{hi ? "हर राज्य का लक्ष्य हफ़्ते में 50 अंक है।" : "Each state aims for 50 points a week."}</p>
           <Tabs label={hi ? "सूची" : "Ranking"}>
-            <button aria-pressed={scope === "institutions"} onClick={() => setScope("institutions")}>{hi ? "विभाग" : "Departments"}</button>
+            <button aria-pressed={scope === "institutions"} onClick={() => setScope("institutions")}>{hi ? "राज्य" : "States"}</button>
             <button aria-pressed={scope === "users"} onClick={() => setScope("users")}>{hi ? "लोग" : "People"}</button>
           </Tabs>
           {error && <Problem text={error} lang={lang} onRetry={load} />}
           {!rows && !error && <div className="waitlist" aria-busy="true">{[0, 1, 2, 3, 4, 5].map((n) => <div key={n} className="skel card" />)}</div>}
           {rows && !started && <p>{hi ? "अभी किसी के अंक नहीं हैं। पहली फ़ोटो आपकी हो सकती है।" : "Nobody has points yet. The first photo could be yours."} <Link to="/act">{hi ? "फ़ोटो भेजें" : "Send a photo"}</Link></p>}
           <ol className="ranks">
-            {rows?.map((r) => (
+            {rows?.filter((r) => r.points_total > 0 || mine(r)).map((r) => (
               <li key={r.id} className={mine(r) ? "mine" : undefined}>
                 <span>{started ? r.rank : ""}</span>
                 <strong>{r.name}{mine(r) && (hi ? " (आप)" : scope === "users" ? " (you)" : " (yours)")}</strong>

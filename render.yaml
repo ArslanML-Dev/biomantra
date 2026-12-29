@@ -22,8 +22,6 @@ services:
         value: "28.4725"
       - key: LON
         value: "77.4889"
-      - key: GEOFENCE_RADIUS_KM
-        value: "25"
       - key: ADMIN_TOKEN
         generateValue: true
       # Encrypts two factor keys and signs photo links and the audit log. Keep it: a new value turns those keys off.

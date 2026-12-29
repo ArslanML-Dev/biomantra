@@ -36,8 +36,8 @@ def test_a_person_checks_everything_but_waste(client: TestClient, monkeypatch: p
 
 def test_other_checks_still_come_first(client: TestClient) -> None:  # noqa: F811
     """A smoke photo from far away is turned down, and an unknown kind is refused."""
-    far = post_action(client, action_type="dumping_report", report_kind="smoke", lat=settings.LAT + 2)
-    assert far["status"] == "rejected" and verify.REASON_GEOFENCE in far["reasons"]
+    far = post_action(client, action_type="dumping_report", report_kind="smoke", lat=51.5)
+    assert far["status"] == "rejected" and verify.REASON_AREA in far["reasons"]
 
 
 def test_cleaning_up_litter_does_not_close_a_water_report(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811

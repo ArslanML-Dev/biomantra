@@ -143,7 +143,7 @@ export default function Reports({ lang, startOnMap = false }: { lang: Lang; star
       <View photo="smoke" pm={smoke} hour={13} lang={lang} title={title} className="reports">
         <p className="lead">{error || (!spots ? t(lang, "loading")
           : spots.length ? (hi ? "जितना काम बाकी है, तस्वीर में उतना धुआँ है। समस्या हल होते ही छँट जाता है।" : "The smoke in the picture is the work still to do. It clears as each problem is solved.")
-            : (hi ? "कैंपस पर धुआँ, कचरा, गंदा पानी, बंद नाली या कटते पेड़ दिखें तो एक फ़ोटो भेजें। वह ठीक होने तक यहाँ दिखेगी।" : "If you see smoke, dumped waste, bad water, a blocked drain or trees being cut on campus, send one photo. You can follow it here until it is solved."))}</p>
+            : (hi ? "धुआँ, कचरा, गंदा पानी, बंद नाली या कटते पेड़ दिखें तो एक फ़ोटो भेजें। वह ठीक होने तक यहाँ दिखेगी।" : "If you see smoke, dumped waste, bad water, a blocked drain or trees being cut anywhere in India, send one photo. You can follow it here until it is solved."))}</p>
         <div className="row">
           <Link className="btn" to="/act">{hi ? "रिपोर्ट करें" : "Report a problem"}</Link>
           {error && <button className="plain" onClick={load}>{t(lang, "retry")}</button>}

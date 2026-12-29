@@ -1,4 +1,4 @@
-// Air: the six CPCB pollutants, UV and heat right now, for the campus or any place in India, and places side by side.
+// Air: the six CPCB pollutants, UV and heat right now, for any place in India, and places side by side.
 // Data comes from Open-Meteo on this device, so it costs the server nothing.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -60,10 +60,10 @@ export default function Environment({ lang }: { lang: Lang }) {
   }
 
   const band = env && (hi ? env.band.hi : env.band.name);
-  const title = env ? (hi ? `${placeLabel(pos, true)}: हवा अभी ${band} है` : pos.name === "Where I am" ? `The air here is ${band!.toLowerCase()} right now` : `${pos.name === "Campus" ? "Campus air" : `The air in ${pos.name}`} is ${band!.toLowerCase()} right now`) : hi ? "हवा अभी" : "The air right now";
+  const title = env ? (hi ? `${placeLabel(pos, true)}: हवा अभी ${band} है` : pos.name === "Where I am" ? `The air here is ${band!.toLowerCase()} right now` : `The air in ${pos.name} is ${band!.toLowerCase()} right now`) : hi ? "हवा अभी" : "The air right now";
   return (
     <>
-      <View photo="campus" pm={env?.readings.find((r) => r.key === "pm2_5")?.value ?? 80} hour={hourIn(new Date().toISOString()) + 0.5} lang={lang} title={title} className="air">
+      <View photo="tree" pm={env?.readings.find((r) => r.key === "pm2_5")?.value ?? 80} hour={hourIn(new Date().toISOString()) + 0.5} lang={lang} title={title} className="air">
         {env && <p className="lead">{hi ? `AQI ${env.aqi}। सबसे ज़्यादा असर ${env.dominant.label} का है। ` : `AQI ${env.aqi}. ${env.dominant.label} counts the most. `}{LABELS[env.dominant.key][hi ? 2 : 1]}</p>}
         {!env && !error && <p className="lead">{t(lang, "loading")}</p>}
         {error && <p className="lead" role="alert">{error}</p>}

@@ -119,7 +119,12 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]
-EVERYONE = "Villages and neighbours"  # for people from outside the campus; the picture view looks for this name
+EVERYONE = "Villages and neighbours"  # for people who did not say where they live; the picture view looks for this name
+STATES = ["Andaman and Nicobar", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh",
+          "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh",
+          "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra",
+          "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu",
+          "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"]
 
 
 def postgres_types(sql: str) -> str:
@@ -261,16 +266,18 @@ def lock_tables(conn: psycopg.Connection) -> None:
 
 
 def seed(conn: Any) -> None:
-    """Add the departments if the database is empty, and the group for everyone else if it is missing."""
+    """Add the departments of the first version if the database is empty, then every state and the group for everyone else."""
     if not conn.execute("SELECT COUNT(*) FROM institutions").fetchone()[0]:
         for name in DEPARTMENTS:
             conn.execute("INSERT INTO institutions (name) VALUES (?)", (name,))
-    if not conn.execute("SELECT 1 FROM institutions WHERE name = ?", (EVERYONE,)).fetchone():
-        conn.execute("INSERT INTO institutions (name) VALUES (?) ON CONFLICT DO NOTHING", (EVERYONE,))
+    have = {r["name"] for r in conn.execute("SELECT name FROM institutions").fetchall()}
+    for name in (EVERYONE, *STATES):
+        if name not in have:
+            conn.execute("INSERT INTO institutions (name) VALUES (?) ON CONFLICT DO NOTHING", (name,))
 
 
 def init_db() -> None:
-    """Create the tables and seed the departments if the database is empty."""
+    """Create the tables and add the groups that are missing."""
     if DATABASE_URL:
         _open_pool()
         return

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type ActionResult, type ActionType, type Lang, type ReportKind, type User } from "../api";
 import WebCamera, { native, nativePhoto } from "../components/WebCamera";
 import { CameraIcon } from "../icons";
+import { chosenPlace, stateOf } from "../places";
 import { sendPhoto, type Step } from "../send";
 import { count } from "../track";
 import Picture, { type PictureName } from "./pictures";
@@ -12,7 +13,7 @@ const SIGNS = ["mango", "kite", "fish", "butterfly", "pot", "marigold"] as const
 export type Sign = (typeof SIGNS)[number];
 const SIGN_KEY = "sign";
 export const mySign = (): Sign | null => SIGNS.find((s) => s === localStorage.getItem(SIGN_KEY)) ?? null;
-const EVERYONE = "Villages and neighbours"; // the group for people who are not from a department (backend/app/db.py)
+const EVERYONE = "Villages and neighbours"; // the group for people whose state is not known (backend/app/db.py)
 
 /** Letters and numbers nobody could guess. */
 const secret = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -21,7 +22,7 @@ const secret = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Arr
 async function joinWith(sign: Sign, hi: boolean): Promise<User> {
   const { institutions } = await api.meta();
   const { user } = await api.register({ username: `${sign}_${secret(5)}`, password: secret(16), name: `${NAMES[sign][hi ? 1 : 0]} ${1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000}`,
-    institution_id: (institutions.find((x) => x.name === EVERYONE) ?? institutions[0]).id });
+    institution_id: (stateOf(institutions, chosenPlace()) ?? institutions.find((x) => x.name === EVERYONE) ?? institutions[0]).id });
   localStorage.setItem(SIGN_KEY, sign);
   return user;
 }
@@ -98,11 +99,10 @@ export default function Send({ lang, deed, user, onUser, onTell, onDone }: Props
     const a = answerOf(result);
     return (
       <div className={`answer ${a.ok ? "ok" : "no"}`}>
-        {result.status === "approved" && <div className="leaves" aria-hidden="true">{Array.from({ length: 14 }, (_, k) => <i key={k} style={{ left: `${(k * 37) % 100}%`, animationDelay: `${(k % 7) * 0.18}s` }} />)}</div>}
         <div className="medal"><Picture name={a.picture} /></div>
         {preview && <img src={preview} alt="" />}
         {result.points > 0 && <b className="points">+{result.points}</b>}
-        {a.ok ? <button className="tile t-ours wide" onClick={onDone} aria-label={NAMES.ours[i]}><Picture name="ours" /></button>
+        {a.ok ? <button className="tile t-ours wide" onClick={onDone} ><Picture name="ours" /><span>{NAMES.ours[i]}</span></button>
           : a.key !== "far" && <button className="shutter" onClick={() => { setResult(null); void open(); }} aria-label={hi ? "फिर से फ़ोटो लें" : "Take it again"}><CameraIcon /></button>}
       </div>
     );
@@ -110,7 +110,7 @@ export default function Send({ lang, deed, user, onUser, onTell, onDone }: Props
 
   return (
     <div className="take">
-      <div className={`tile show t-${deed.name}`}><Picture name={deed.name} />{before && <i className="tick"><Picture name="yes" /></i>}</div>
+      <div className={`tile show t-${deed.name}`}><Picture name={deed.name} /><span>{NAMES[deed.name as keyof typeof NAMES][i]}</span>{before && <i className="tick"><Picture name="yes" /></i>}</div>
       {step ? (
         <div className="going" role="progressbar" aria-label={hi ? "भेजा जा रहा है" : "Sending"}>
           {preview && <img src={preview} alt="" />}

@@ -4,7 +4,7 @@ New here? Read the [README](../README.md), then [Bio Mantra in detail](DETAILS.m
 
 **How it works**
 - [Bio Mantra in detail](DETAILS.md): every feature, the model results, limits and a code map
-- [System design](SYSTEM_DESIGN.md): from one campus to many, and how misuse is stopped
+- [System design](SYSTEM_DESIGN.md): from one town to all of India, and how misuse is stopped
 - [API](API.md): what each address does and who may call it
 - [Spec](SPEC.md): what the first version was built against
 

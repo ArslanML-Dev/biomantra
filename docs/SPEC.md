@@ -24,7 +24,6 @@ Bio Mantra forecasts tomorrow's air-quality risk for the user's area and explain
 OPENWEATHER_API_KEY=xxxx
 LAT=28.4744        # placeholder: replace with your campus latitude
 LON=77.5040        # placeholder: replace with your campus longitude
-GEOFENCE_RADIUS_KM=25
 AUTO_APPROVE=0.60
 REVIEW_FLOOR=0.30
 MAX_CLOCK_SKEW_MIN=10
@@ -176,7 +175,7 @@ Around a report (`backend/app/community.py`): `report_marks` (one row per report
 Order matters: run the cheap checks first, AI last.
 
 1. **Clock check:** `abs(server_now - client_time) > MAX_CLOCK_SKEW_MIN` → reject, reason `"photo time does not match server time"`.
-2. **Geofence:** haversine distance from (LAT, LON) > `GEOFENCE_RADIUS_KM` → reject, reason `"outside the allowed area"`.
+2. **Area:** the photo was not taken in India (a box around the country) → reject, reason `"outside the allowed area"`.
 3. **Duplicate:**
    - Compute `imagehash.phash`.
    - If the Hamming distance to any stored phash is ≤ `PHASH_MAX_DISTANCE` → reject, reason `"this photo (or a near copy) was already submitted"`.

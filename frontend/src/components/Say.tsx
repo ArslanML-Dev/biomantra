@@ -1,10 +1,10 @@
-// One box for a sentence, typed or spoken: "cricket at 5 with kids", "Pari Chowk jaana hai", "garbage burning near the gate".
+// One box for a sentence, typed or spoken: "cricket at 5 with kids", "garbage burning near the gate".
 import { useState, type FormEvent } from "react";
 import type { Lang } from "../api";
 import { canHear, useEar } from "../ear";
 import { MicIcon } from "../icons";
 
-const TRY: [string, string][] = [["Cricket at 5 with kids", "बच्चों के साथ 5 बजे क्रिकेट"], ["When should I run?", "कब दौड़ूँ? दौड़ का समय"], ["To Pari Chowk", "परी चौक जाना है"], ["Garbage is burning", "कचरा जल रहा है"]];
+const TRY: [string, string][] = [["Cricket at 5 with kids", "बच्चों के साथ 5 बजे क्रिकेट"], ["When should I run?", "कब दौड़ूँ? दौड़ का समय"], ["Garbage is burning", "कचरा जल रहा है"]];
 
 export default function Say({ lang, onSay }: { lang: Lang; onSay: (words: string) => void }) {
   const hi = lang === "hi" ? 1 : 0;
@@ -26,7 +26,7 @@ export default function Say({ lang, onSay }: { lang: Lang; onSay: (words: string
         <button className="btn">{hi ? "देखें" : "Check"}</button>
       </form>
       {problem && <p role="alert">{problem}</p>}
-      <div className="try">{TRY.map((t) => <button key={t[0]} onClick={() => { setWords(t[hi]); go(t[hi]); }}>{t[hi]}</button>)}</div>
+      <div className="try dark">{TRY.map((t) => <button key={t[0]} onClick={() => { setWords(t[hi]); go(t[hi]); }}>{t[hi]}</button>)}</div>
     </div>
   );
 }

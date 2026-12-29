@@ -2,6 +2,7 @@
 import Tabs from "./Tabs";
 import { useEffect, useState, type FormEvent } from "react";
 import { useFieldErrors } from "./useFieldErrors";
+import { chosenPlace, stateOf } from "../places";
 import { api, ApiError, type Lang, type Meta, type SignedIn, type User } from "../api";
 
 type Mode = "join" | "in" | "recover";
@@ -34,7 +35,7 @@ function fromLink(): { username: string; code: string } | null {
 export default function AccountForm({ lang, title, onDone }: { lang: Lang; title?: string; onDone: (user: User) => void }) {
   const [link] = useState(fromLink);
   const [mode, setMode] = useState<Mode>(link ? "recover" : "join");
-  const [departments, setDepartments] = useState<Meta["institutions"]>([]);
+  const [states, setStates] = useState<Meta["institutions"]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [second, setSecond] = useState(false); // a new account is made in two short steps
@@ -43,7 +44,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
   const hi = lang === "hi";
   const fields = useFieldErrors(lang);
   useEffect(() => {
-    api.meta().then((m) => setDepartments(m.institutions)).catch((e: Error) => setError(e.message));
+    api.meta().then((m) => setStates(m.institutions)).catch((e: Error) => setError(e.message));
   }, []);
 
   useEffect(() => { // the code should not stay in the address bar or the history
@@ -62,7 +63,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
     try {
       const answer = mode === "in" ? await api.login(username, text("password"), text("second") || undefined)
         : mode === "recover" ? await api.recover(username, text("code"), text("password"), text("second") || undefined)
-          : await api.register({ username, password: text("password"), name: text("name"), institution_id: Number(text("department")) });
+          : await api.register({ username, password: text("password"), name: text("name"), institution_id: Number(text("state")) });
       if (answer.recovery_code) setEntered(answer); else onDone(answer.user);
     } catch (err) {
       if (err instanceof ApiError && err.status === 428 && !asksCode) setAsksCode(true); // the new field says what to do
@@ -91,11 +92,11 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
       {mode === "join" && (
         <div hidden={second}><label>{hi ? "नाम (अंक सूची में सबको दिखेगा)" : "Name (everyone sees it on the points page)"}
           <input name="name" required minLength={2} maxLength={40} autoComplete="nickname" {...fields.mark("name")} />{fields.note("name")}</label>
-        <label>{hi ? "विभाग" : "Department"}
-          <select name="department" required {...fields.mark("department")} defaultValue="">
+        <label>{hi ? "राज्य" : "State"}
+          <select key={states.length} name="state" required {...fields.mark("state")} defaultValue={stateOf(states, chosenPlace())?.id ?? ""}>
             <option value="" disabled>{hi ? "चुनें" : "Choose one"}</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>{fields.note("department")}</label></div>
+            {states.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>{fields.note("state")}</label></div>
       )}
       <div hidden={first}>
       <label>{hi ? "यूज़रनेम (अंग्रेज़ी अक्षर या अंक)" : "Username (letters and numbers)"}
@@ -118,7 +119,7 @@ export default function AccountForm({ lang, title, onDone }: { lang: Lang; title
         {mode === "in" && <button type="button" className="plain" onClick={() => pick("recover")}>{hi ? "पासवर्ड भूल गए?" : "Forgot your password?"}</button>}
         {mode === "recover" && <button type="button" className="plain" onClick={() => pick("in")}>{hi ? "वापस" : "Back"}</button>}
       </div>
-      {mode === "recover" && <p className="note">{hi ? "कोड भी खो गया, या लिंक पुराना हो गया? कैंपस एडमिन नया लिंक दे सकते हैं, जो 24 घंटे चलता है।" : "Lost the code, or the link stopped working? A campus admin can give you a new link. It works for 24 hours."}</p>}
+      {mode === "recover" && <p className="note">{hi ? "कोड भी खो गया, या लिंक पुराना हो गया? एडमिन नया लिंक दे सकते हैं, जो 24 घंटे चलता है।" : "Lost the code, or the link stopped working? An admin can give you a new link. It works for 24 hours."}</p>}
     </form>
   );
 }

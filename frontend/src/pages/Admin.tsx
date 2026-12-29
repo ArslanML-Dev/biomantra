@@ -9,7 +9,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { dateTime, dayMonth } from "../air";
 import { api, ApiError, PEOPLE_PAGE, uploadUrl, type Hotspot, type Log, type SystemNumbers, type ReportStep, type ReviewAdvice, type ReviewItem, type Role, type User } from "../api";
 import { distance, metres, walkingOrder, walkLink, whereAmI, type Point } from "../near";
-import { CAMPUS } from "../places";
+import { chosenPlace } from "../places";
 import { KIND_NAMES, kindName, placeName, StepBar, stepOf, stepText } from "../components/ReportSteps";
 import Sky from "../components/Sky";
 
@@ -193,9 +193,9 @@ const MOST_STOPS = 10; // Google Maps takes nine stops on the way plus the last 
 /** The open spots in walking order, with directions on the phone. */
 function Round({ spots }: { spots: Hotspot[] }) {
   const [stops, setStops] = useState<Hotspot[] | null>(null);
-  const [from, setFrom] = useState<Point>(CAMPUS);
+  const [from, setFrom] = useState<Point>(chosenPlace);
   const plan = async () => {
-    const start = await whereAmI().catch(() => CAMPUS); // without location, start at the campus
+    const start = await whereAmI().catch(chosenPlace); // without location, start at the place chosen on the site
     setFrom(start);
     setStops(walkingOrder([...spots].sort((a, b) => urgency(b) - urgency(a)).slice(0, MOST_STOPS), start));
   };
@@ -359,11 +359,11 @@ export default function Admin() {
     try { await api.adminLogin(draft); setDraft(""); load(); } catch (err) { setError((err as Error).message); }
   };
 
-  if (me === undefined) return <><Sky title="Campus staff" /><div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div></>;
+  if (me === undefined) return <><Sky title="Staff" /><div className="page" aria-busy="true"><div className="skel big" /><div className="skel" /></div></>;
   if (!me) {
     return (
       <>
-      <Sky title="Campus staff"><p>Staff use their normal account. An admin has to give it staff access first.</p></Sky>
+      <Sky title="Staff"><p>Staff use their normal account. An admin has to give it staff access first.</p></Sky>
       <form className="page narrow" onSubmit={(e) => void signIn(e)}>
         <div className="row"><Link className="btn" to="/account">Go to your account</Link></div>
         {error && <Problem text={error} lang="en" onRetry={load} />}
@@ -381,7 +381,7 @@ export default function Admin() {
   const tab = tabs.find((k) => k === params.get("tab")) ?? "photos";
   return (
     <>
-      <Sky title="Campus staff">
+      <Sky title="Staff">
         <div className="row">
           <span>{me.name}</span>
           {me.name === "Owner" && <button className="plain" onClick={() => void api.adminLogout().then(() => { setTab("photos"); load(); })}>Sign out</button>}

@@ -26,7 +26,7 @@ const DONE: Record<Step, number> = { locate: 25, upload: 60, verify: 90 }; // ho
 // What every photo has to pass before it counts.
 const CHECKS: [[string, string], [string, string]][] = [
   [["Taken just now", "अभी ली गई"], ["The photo time matches our clock", "फ़ोटो का समय हमारी घड़ी से मिलता है"]],
-  [["On or near campus", "कैंपस पर या पास"], ["Your phone was at the spot", "आपका फ़ोन उसी जगह था"]],
+  [["Taken in India", "भारत में ली गई"], ["Your phone was at the spot", "आपका फ़ोन उसी जगह था"]],
   [["Not used before", "पहले इस्तेमाल नहीं हुई"], ["No earlier photo looks the same", "कोई पुरानी फ़ोटो ऐसी नहीं है"]],
   [["Shows what you say", "वही दिखाती है"], ["The photo model agrees, or a person decides", "फ़ोटो मॉडल सहमत है, या कोई व्यक्ति तय करता है"]],
 ];

@@ -13,6 +13,7 @@ Signing in sets a cookie. Staff pages need an account with the staff or admin ro
 | `POST /ai/brief` | A short brief for the day, written from the forecast |
 | `POST /ai/explain-env` | All pollutants, UV and heat in plain words |
 | `POST /ai/ask` | Answers a question about the air or the app, in 12 languages |
+| `POST /ai/plain` | A hard line from an expert, the news or a warning, in plain words with things to do |
 | `POST /ai/hear` | Writes down a short WAV recording, for browsers without speech to text |
 | `GET /lang/{lang}` | The site's words in one of ten more languages; starts translating what is missing |
 
@@ -39,8 +40,8 @@ The `/ai` addresses use Gemini, and fall back to fixed text or rules when it isn
 | `GET /open-data/hotspots.geojson` | Reported places for any map tool |
 | `GET /open-data/hotspots.csv` | The same for a spreadsheet |
 | `GET /stats` | Checked actions, places cleaned and how long it took |
-| `GET /ai/digest` | The campus week in a paragraph, written from those numbers |
-| `GET /meta` | Departments, and the model's test results |
+| `GET /ai/digest` | The week in a paragraph, written from those numbers |
+| `GET /meta` | States and groups people can join, and the model's test results |
 
 ## Accounts
 

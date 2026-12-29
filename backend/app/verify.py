@@ -18,8 +18,10 @@ YOLO_SIZE, YOLO_CONF, YOLO_IOU, YOLO_MAX_DET = 640, 0.25, 0.7, 300
 LITTER = {"bottle", "cup", "bowl", "wine glass", "fork", "knife", "spoon"}
 MIN_LITTER_CONF = 0.25
 
+INDIA_LAT, INDIA_LON = (6.5, 37.1), (68.1, 97.5)  # with Lakshadweep, the Andaman and Nicobar Islands and Ladakh
+
 REASON_CLOCK = "photo time does not match server time"
-REASON_GEOFENCE = "outside the allowed area"
+REASON_AREA = "outside the allowed area"
 REASON_FAR = "too far from the reported spot"
 REASON_DUPLICATE = "this photo (or a near copy) was already submitted"
 REASON_APPROVED = "AI confirmed the action"
@@ -42,10 +44,9 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * 6371 * math.asin(math.sqrt(a))
 
 
-def check_geofence(lat: float, lon: float, centre_lat: float, centre_lon: float,
-                   radius_km: float) -> str | None:
-    """Reject if the photo location is outside the allowed radius around the campus."""
-    return REASON_GEOFENCE if haversine_km(lat, lon, centre_lat, centre_lon) > radius_km else None
+def check_in_india(lat: float, lon: float) -> str | None:
+    """Reject a photo from outside India. A box around the country, so places just over a border still pass."""
+    return None if INDIA_LAT[0] <= lat <= INDIA_LAT[1] and INDIA_LON[0] <= lon <= INDIA_LON[1] else REASON_AREA
 
 
 def check_near(lat: float, lon: float, spot_lat: float, spot_lon: float, radius_km: float) -> str | None:

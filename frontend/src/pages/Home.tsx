@@ -1,7 +1,7 @@
 // Today: a real view of the area in the air of each hour, one box for what you want to do, and the community tree, and the shortest way to everything else.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, cachedForecast, type Forecast, type Hotspot, type Lang, type Stats } from "../api";
+import { api, cachedForecast, factsOf, type Forecast, type Hotspot, type Lang, type Stats } from "../api";
 import { TOO_HOT, TOO_HOT_FOR_EFFORT, bandOf, cleanest, clock, dateTime, heatMissing, hottest, hourIn, isToday, span, type Hour, type Window } from "../air";
 import { understand, type Wish } from "../ask";
 import { shareCard } from "../card";
@@ -19,20 +19,21 @@ import { StepBar, kindName, placeName, stepOf, stepText } from "../components/Re
 import { useToast } from "../components/Toast";
 import { reducedMotion } from "../components/hooks";
 import { usePull } from "../components/usePull";
-import { ArrowIcon, IndiaIcon, LungsIcon, PauseIcon, PlaceIcon, PlanIcon, PlayIcon, RouteIcon, ShareIcon, SoundIcon } from "../icons";
-import { chosenPlace, fetchHours, placeLabel, samePlace, CAMPUS, type Place } from "../places";
+import { ArrowIcon, BookIcon, IndiaIcon, LungsIcon, PauseIcon, PlanIcon, PlayIcon, RoofIcon, ShareIcon, SoundIcon } from "../icons";
+import { chosenPlace, fetchHours, inModelArea, placeLabel, type Place } from "../places";
 import { KINDS, addToPlan, cleanestPlan, dose, feelsDuring, heatLimit, heatOf, meanDuring, offsetOf, slotAt, timeAt, type Activity, type Kind, type Who } from "../plan";
+import { outlookFacts, outlookFor } from "../tomorrow";
 import { dayName, fetchWeek, risksOf, type Day } from "../week";
 
 const RETRY_SECONDS = [5, 10, 20, 30]; // automatic retries while the free server wakes up
 const REFRESH_MS = 30 * 60 * 1000; // refresh the air every 30 min while the tab is visible
 
 type Words = [string, string]; // English, Hindi
-const TOOLS: { to: string; icon: typeof RouteIcon; name: Words; note: Words }[] = [
-  { to: "/go", icon: RouteIcon, name: ["Cleaner way", "साफ़ रास्ता"], note: ["Walk, cycle or cab, and when to leave", "पैदल, साइकिल या कैब, और कब निकलें"] },
+const TOOLS: { to: string; icon: typeof PlanIcon; name: Words; note: Words }[] = [
+  { to: "/learn", icon: BookIcon, name: ["In plain words", "आसान शब्दों में"], note: ["What the experts say, and what to do", "विशेषज्ञ क्या कहते हैं, और क्या करें"] },
   { to: "/plan", icon: PlanIcon, name: ["Plan my day", "दिन की योजना"], note: ["Miss the worst dust and heat", "ज़्यादा धूल और गर्मी से बचें"] },
   { to: "/air", icon: IndiaIcon, name: ["Air near and far", "पास और दूर की हवा"], note: ["Your air now, and India on a map", "आपकी हवा अभी, और भारत नक्शे पर"] },
-  { to: "/near", icon: PlaceIcon, name: ["Near me", "मेरे पास"], note: ["Hospitals, chemists, parks", "अस्पताल, दवा, पार्क"] },
+  { to: "/roof", icon: RoofIcon, name: ["Your roof", "आपकी छत"], note: ["Rainwater and solar it could give", "कितना पानी और बिजली दे सकती है"] },
   { to: "/help", icon: LungsIcon, name: ["Help now", "अभी मदद"], note: ["Breathing, heat, storm, water, fire", "साँस, लू, तूफ़ान, पानी, आग"] },
 ];
 
@@ -91,6 +92,14 @@ const PEOPLE: { kind: Kind; who: Who; name: [string, string]; hours: number; adv
     ["Stay in with the windows closed. See a doctor for any breathing trouble.", "खिड़कियाँ बंद रखकर अंदर रहें। साँस में तकलीफ़ हो तो डॉक्टर से मिलें।"]] },
 ];
 
+/** What to do about tomorrow, by CPCB tier. Awareness only. */
+const TOMORROW: Words[] = [
+  ["A good day for work and play outside.", "बाहर काम और खेल के लिए अच्छा दिन।"],
+  ["Take rests during heavy work outside.", "बाहर भारी काम के बीच आराम करें।"],
+  ["Keep time outside short, and wear an N95 that fits.", "बाहर कम समय रहें, और ठीक से लगा N95 पहनें।"],
+  ["Keep children and older people indoors. Wear an N95 if you must go out.", "बच्चों और बुज़ुर्गों को अंदर रखें। जाना ही हो तो N95 पहनें।"],
+];
+
 /** The big answer for the day, from the best two hours. */
 function answer(best: Window | null, hours: Hour[], lang: Lang): string {
   const hi = lang === "hi";
@@ -104,7 +113,7 @@ function answer(best: Window | null, hours: Hour[], lang: Lang): string {
 }
 
 /** The forecast, kept fresh: retries while the server wakes up and refreshes every 30 minutes. */
-function useForecast(lang: Lang) {
+function useForecast(lang: Lang, wanted: boolean) {
   const [forecast, setForecast] = useState<Forecast | null>(() => cachedForecast(lang));
   const [error, setError] = useState("");
   const [slow, setSlow] = useState(false); // still loading after 4 s: the free server is probably waking up
@@ -113,6 +122,7 @@ function useForecast(lang: Lang) {
   const failures = useRef(0);
 
   useEffect(() => {
+    if (!wanted) return;
     let live = true;
     setError("");
     setSlow(false);
@@ -123,7 +133,7 @@ function useForecast(lang: Lang) {
       .catch((e: Error) => live && setError(e.message))
       .finally(() => clearTimeout(timer));
     return () => { live = false; clearTimeout(timer); };
-  }, [lang, attempt]);
+  }, [lang, attempt, wanted]);
 
   useEffect(() => {
     if (!error || failures.current >= RETRY_SECONDS.length) return;
@@ -202,7 +212,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
   const view = useRef<ViewHandle>(null);
   const [place, setPlace] = useState<Place>(chosenPlace);
   const air = useHours(place);
-  const { forecast, error, slow, countdown, retry } = useForecast(lang);
+  const { forecast, error, slow, countdown, retry } = useForecast(lang, inModelArea(place));
   const [spots, setSpots] = useState<Hotspot[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [picked, setPicked] = useState<number | null>(null); // hour chosen on the bar
@@ -273,6 +283,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
     } catch { /* the person closed the share sheet */ }
   };
 
+  const own = inModelArea(place), outlook = !own && all.length ? outlookFor(place) : null;
   const lately = (forecast?.history ?? []).slice(-24);
   const lastDay = lately.length ? lately.reduce((sum, h) => sum + h.pm25, 0) / lately.length : forecast?.pm25_now ?? 0;
   const tomorrow = forecast && categoryName(lang, forecast.category);
@@ -288,8 +299,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         foot={hours.length > 1 && <HourBar hours={hours} best={best} at={at} onPick={(n) => { setPlaying(false); setPicked(n); }} lang={lang} />}>
         <p className="pullnote" aria-hidden="true">{hi ? "छोड़ें, हवा फिर देखें" : "Let go to check again"}</p>
         <p className="lead" aria-live="polite">{!told && <strong>{big}.</strong>} {line} {air.failed && !hours.length && <button className="plain" onClick={air.retry}>{t(lang, "retry")}</button>}</p>
-        <Link className="easydoor" to="/easy"><i><SoundIcon /></i>{hi ? "चित्रों में देखें, आवाज़ में सुनें" : "See it in pictures, hear it aloud"}</Link>
-        <Say lang={lang} onSay={say} />
+        <PlacePicker lang={lang} place={place} onPlace={(p) => { setPicked(null); setWish(null); setPlace(p); }} />
         <div className="row after">
           {told ? (
             <>
@@ -297,7 +307,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
               <button className="plain" onClick={keep}>{hi ? "योजना में रखें" : "Add to my plan"}</button>
               <button className="plain" onClick={() => { setWish(null); setPicked(null); }}>{hi ? "हटाएँ" : "Clear"}</button>
             </>
-          ) : <PlacePicker lang={lang} place={place} onPlace={(p) => { setPicked(null); setWish(null); setPlace(p); }} />}
+          ) : <Link className="easydoor" to="/easy"><SoundIcon />{hi ? "चित्रों और आवाज़ में" : "In pictures and voice"}</Link>}
           {hours.length > 1 && <button className="plain" onClick={play}>{playing ? <PauseIcon /> : <PlayIcon />}{playing ? (hi ? "रोकें" : "Pause") : hi ? "24 घंटे चलाएँ" : "Play 24 hours"}</button>}
           {hours.length > 0 && <Listen lang={lang} text={`${big}. ${line}`} />}
           {hours.length > 0 && <button className="plain" onClick={() => void share()}><ShareIcon />{hi ? "शेयर" : "Share"}</button>}
@@ -320,6 +330,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
 
       {hours.length > 3 && (
         <section className="band wrap">
+          <Say lang={lang} onSay={(words) => { say(words); window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }); }} />
           <div className="spread">
             <h2>{hi ? "कौन बाहर जा रहा है?" : "Who is going out?"}</h2>
             <p>{hi ? "हर किसी का सही समय अलग है, धूल और गर्मी दोनों देखकर। चुनें और ऊपर वह घंटा देखें।" : "Each needs a different stretch, away from the worst dust and heat. Tap one to see that hour in the picture above."}</p>
@@ -340,20 +351,31 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         </section>
       )}
 
-      {forecast ? (
+      {!own ? outlook && (
+        <section className={`band tomorrow tone${bandOf(outlook.tomorrow).tier}`}>
+          <div className="wrap split handoff">
+            <div className="figure">{outlook.tomorrow.toFixed(0)}
+              <small>{hi ? `कल का औसत PM2.5, µg/m³। ${categoryName(lang, bandOf(outlook.tomorrow).name)}।` : `Average PM2.5 tomorrow, in µg/m³. ${bandOf(outlook.tomorrow).name}.`}</small></div>
+            <div>
+              <h2>{outlook.way === "worse" ? (hi ? "कल हवा और ख़राब होगी" : "Tomorrow gets worse") : outlook.way === "better" ? (hi ? "कल हवा बेहतर होगी" : "Tomorrow gets better") : hi ? "कल भी ऐसी ही हवा" : "Tomorrow stays the same"}</h2>
+              <p>{hi ? `${placeLabel(place, true)} में आज का औसत ${outlook.today.toFixed(0)} है।` : `Today's average in ${place.name === "Where I am" ? "your area" : place.name} is ${outlook.today.toFixed(0)}.`} {TOMORROW[bandOf(outlook.tomorrow).tier - 1][i]}</p>
+              <p className="note">{hi ? "Open-Meteo के CAMS मॉडल से, इलाक़े का औसत। हमारा अपना मॉडल सिर्फ़ ग्रेटर नोएडा के लिए सीखा है।" : "From Open-Meteo's CAMS model, an average for the area. Our own model is trained for Greater Noida only."} {t(lang, "awareness")}</p>
+            </div>
+          </div>
+        </section>
+      ) : forecast ? (
         <section className={`band tomorrow tone${bandOf(forecast.pm25_tomorrow).tier}`}>
           <div className="wrap split handoff">
             <div className="figure">{forecast.pm25_tomorrow.toFixed(0)}
               <small>{hi ? `कल का PM2.5, µg/m³। ${tomorrow}।` : `PM2.5 tomorrow, in µg/m³. ${tomorrow}.`}</small></div>
             <div>
-              {!samePlace(place, CAMPUS) && <p className="note">{hi ? "यह मॉडल सिर्फ़ कैंपस के लिए है।" : "This model covers the campus only."}</p>}
               <h2>{forecast.pm25_tomorrow > lastDay * 1.1 ? (hi ? "कल हवा और ख़राब होगी" : "Tomorrow gets worse")
                 : forecast.pm25_tomorrow < lastDay * 0.9 ? (hi ? "कल हवा बेहतर होगी" : "Tomorrow gets better")
                   : (hi ? "कल भी ऐसी ही हवा" : "Tomorrow stays the same")}</h2>
               <p>{forecast.reason} {forecast.tip}</p>
               <p className="note">
-                {hi ? `स्थानीय घंटेवार आँकड़ों पर सीखा LightGBM मॉडल। आम तौर पर ${forecast.model.test_mae.toFixed(0)} µg/m³ के अंदर सही।`
-                  : `From a LightGBM model trained on hourly data for this area. It is usually within ${forecast.model.test_mae.toFixed(0)} µg/m³.`}
+                {hi ? `ग्रेटर नोएडा के घंटेवार आँकड़ों पर सीखा LightGBM मॉडल। आम तौर पर ${forecast.model.test_mae.toFixed(0)} µg/m³ के अंदर सही।`
+                  : `From a LightGBM model trained on hourly data for Greater Noida. It is usually within ${forecast.model.test_mae.toFixed(0)} µg/m³.`}
                 {" "}{forecast.disclaimer} {forecast.stale && `${t(lang, "staleNote")}. `}{dateTime(forecast.generated_at, lang)}
               </p>
             </div>
@@ -373,7 +395,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         </div></section>
       )}
 
-      {forecast && <AiBrief forecast={forecast} lang={lang} />}
+      {own ? forecast && <AiBrief facts={{ ...factsOf(forecast), place: "Greater Noida, Uttar Pradesh" }} lang={lang} /> : outlook && <AiBrief facts={outlookFacts(place, outlook)} lang={lang} />}
 
       <div className="worlds">
         <World name="heat" title={heatTitle} links={[["/week", hi ? "आगे के 7 दिन" : "The week ahead"], ["/help?what=heat", hi ? "लू लगे तो क्या करें" : "If heat makes someone ill"]]}><p>{heatNote}</p></World>

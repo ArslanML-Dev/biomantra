@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, canSetServer, type Lang, type User } from "./api";
 import { t } from "./i18n";
-import { AirIcon, LungsIcon, ModeIcon, PersonIcon, RouteIcon, SearchIcon, TodayIcon, TreeIcon } from "./icons";
+import { BackIcon, BookIcon, LungsIcon, ModeIcon, PersonIcon, RouteIcon, SearchIcon, TodayIcon, TreeIcon } from "./icons";
 import { useTheme } from "./theme";
 import Home from "./pages/Home";
 import { opensEasy } from "./easy/kept";
@@ -26,7 +26,7 @@ import { setTongue, showIn, useTongue } from "./tongue";
 // Pages other than Today load on demand, so the first screen downloads less.
 const Easy = lazy(() => import("./pages/Easy")); // the picture view, for people who don't read
 const Plan = lazy(() => import("./pages/Plan"));
-const Go = lazy(() => import("./pages/Go"));
+const Learn = lazy(() => import("./pages/Learn"));
 const Week = lazy(() => import("./pages/Week"));
 const Roof = lazy(() => import("./pages/Roof"));
 const Near = lazy(() => import("./pages/Near"));
@@ -41,12 +41,12 @@ const Environment = lazy(() => import("./pages/Environment"));
 
 // The pages behind each main link, shown as tabs under the header.
 const GROUPS: { paths: string[]; tabs: { to: string; name: [string, string] }[] }[] = [
-  { paths: ["/plan", "/go", "/week"], tabs: [{ to: "/plan", name: ["Plan my day", "दिन की योजना"] }, { to: "/go", name: ["Cleaner way", "साफ़ रास्ता"] }, { to: "/week", name: ["Week ahead", "आगे के 7 दिन"] }] },
+  { paths: ["/plan", "/week"], tabs: [{ to: "/plan", name: ["Plan my day", "दिन की योजना"] }, { to: "/week", name: ["Week ahead", "आगे के 7 दिन"] }] },
   { paths: ["/community", "/act", "/reports", "/map"], tabs: [{ to: "/community", name: ["Our tree", "हमारा पेड़"] }, { to: "/act", name: ["Send a photo", "फ़ोटो भेजें"] }, { to: "/reports", name: ["All reports", "सभी रिपोर्टें"] }] },
-  { paths: ["/air"], tabs: [{ to: "/air", name: ["Right now", "अभी"] }, { to: "/air?view=map", name: ["Across India", "पूरा भारत"] }] },
-  { paths: ["/help", "/near"], tabs: [{ to: "/help", name: ["What to do", "क्या करें"] }, { to: "/near", name: ["Near me", "मेरे पास"] }] },
+  { paths: ["/learn", "/air"], tabs: [{ to: "/learn", name: ["In plain words", "आसान शब्दों में"] }, { to: "/air", name: ["Air right now", "हवा अभी"] }, { to: "/air?view=map", name: ["Across India", "पूरा भारत"] }] },
+  { paths: ["/help", "/near"], tabs: [{ to: "/help", name: ["What to do", "क्या करें"] }, { to: "/near", name: ["Hospitals and chemists", "अस्पताल और दवा"] }] },
 ];
-const OVER_PHOTO = ["/", "/go", "/air", "/reports", "/map"]; // pages that open with a picture under the header
+const OVER_PHOTO = ["/", "/air", "/reports", "/map"]; // pages that open with a picture under the header
 
 const ACCOUNT_KEY = "account"; // the last signed-in profile, so the page does not wait for a sleeping server
 
@@ -128,10 +128,10 @@ export default function App() {
   const links = (report: string) => (
     <>
       <Link to="/" className={main("/")}><TodayIcon />{t(lang, "home")}</Link>
-      <Link to="/plan" className={main("/plan")}><RouteIcon />{hi ? "बाहर जाएँ" : "Go out"}</Link>
+      <Link to="/learn" className={main("/learn")}><BookIcon />{hi ? "समझें" : "Understand"}</Link>
       <Link to="/act" className={main("/act", "report")}>{report}</Link>
       <Link to="/community" className={main("/community")}><TreeIcon />{t(lang, "leaderboard")}</Link>
-      <Link to="/air" className={main("/air", "wideonly")}><AirIcon />{t(lang, "air")}</Link>
+      <Link to="/plan" className={main("/plan", "wideonly")}><RouteIcon />{hi ? "बाहर जाएँ" : "Go out"}</Link>
       <Link to="/help" className={main("/help", "help")}><LungsIcon />{hi ? "मदद" : "Help"}</Link>
     </>
   );
@@ -142,6 +142,7 @@ export default function App() {
       <NowProvider lang={lang} className={group ? "app grouped" : "app"}>
       {!easy && <header className={OVER_PHOTO.includes(path) && !(path === "/air" && search.includes("view=map")) ? "top ondeep" : "top"}>
         <div className="wrap">
+          {path !== "/" && <button className="goback" onClick={() => ((history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate("/"))} aria-label={hi ? "वापस" : "Back"} title={hi ? "वापस" : "Back"}><BackIcon /><span>{hi ? "वापस" : "Back"}</span></button>}
           <Link to="/" className="name"><Logo />Bio Mantra</Link>
           <nav className="topnav" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "reportProblem"))}</nav>
           <div className="tools">
@@ -171,7 +172,8 @@ export default function App() {
               <Route path="/" element={opensEasy() ? <Navigate to="/easy" replace /> : <Home lang={lang} onAsk={setAsking} />} />
               <Route path="/easy" element={user === undefined ? <Waiting /> : <Easy lang={lang} user={user} onUser={setUser} onLang={setLang} />} />
               <Route path="/plan" element={<Plan lang={lang} />} />
-              <Route path="/go" element={<Go lang={lang} />} />
+              <Route path="/go" element={<Navigate to="/plan" replace />} />
+              <Route path="/learn" element={<Learn lang={lang} />} />
               <Route path="/week" element={<Week lang={lang} />} />
               <Route path="/roof" element={<Roof lang={lang} />} />
               <Route path="/near" element={<Near lang={lang} />} />
@@ -198,7 +200,9 @@ export default function App() {
           <nav aria-label={hi ? "और पेज" : "More pages"}>
             <button onClick={() => setAsking("")}>{t(lang, "ask")}</button>
             <Link to="/easy">{hi ? "चित्र और आवाज़" : "Pictures and voice"}</Link>
-            <Link to="/near">{hi ? "मेरे पास" : "Near me"}</Link>
+            <Link to="/learn">{hi ? "विशेषज्ञ, आसान शब्दों में" : "Experts, in plain words"}</Link>
+            <Link to="/plan">{hi ? "दिन की योजना" : "Plan my day"}</Link>
+            <Link to="/near">{hi ? "अस्पताल और दवा" : "Hospitals and chemists"}</Link>
             <Link to="/roof">{hi ? "आपकी छत" : "Your roof"}</Link>
             <Link to="/community">{t(lang, "leaderboard")}</Link>
             <Link to="/about">{t(lang, "about")}</Link>

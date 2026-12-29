@@ -2,17 +2,17 @@
 // server's stand-in text only repeats the forecast above.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, factsOf, type Brief, type Forecast, type Lang } from "../api";
+import { api, type Brief, type Facts, type Lang } from "../api";
 import { t } from "../i18n";
 
-export default function AiBrief({ forecast, lang }: { forecast: Forecast; lang: Lang }) {
+export default function AiBrief({ facts, lang }: { facts: Facts; lang: Lang }) {
   const [brief, setBrief] = useState<Brief | null>(null);
 
   useEffect(() => {
     let live = true;
-    api.brief(lang, factsOf(forecast)).then((b) => live && setBrief(b)).catch(() => undefined);
+    api.brief(lang, facts).then((b) => live && setBrief(b)).catch(() => undefined);
     return () => { live = false; };
-  }, [lang, forecast]);
+  }, [lang, facts.place, facts.pm25_tomorrow]); // eslint-disable-line react-hooks/exhaustive-deps -- the numbers decide, not the object
 
   if (brief?.source !== "gemini") return null;
   return (

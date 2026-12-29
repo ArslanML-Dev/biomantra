@@ -8,11 +8,11 @@ You are helping a B.Tech CSE (Data Science) student build a **3-day prototype** 
 3. `docs/progress.md`: what has been done so far. Create it if it's missing.
 
 ## What Bio Mantra does
-1. **Forecasts** tomorrow's PM2.5 and CPCB AQI category for the campus area, using a LightGBM model trained on real hourly data.
+1. **Forecasts** tomorrow's PM2.5 and CPCB AQI category for any place in India: our LightGBM model (trained on real hourly data) near Greater Noida, the CAMS forecast elsewhere.
 2. **Explains** it with a one-line SHAP reason and a simple English/Hindi tip (awareness, not medical advice).
 3. **Rewards verified eco-actions:**
    - The **Android app** (React + Capacitor) takes a **live camera photo** with GPS.
-   - The backend runs an anti-fraud gate (server time, geofence, perceptual-hash duplicate check) and YOLOv8.
+   - The backend runs an anti-fraud gate (server time, inside India, perceptual-hash duplicate check) and YOLOv8.
    - Confident results are approved, uncertain ones go to a human reviewer, and the rest are rejected.
    - Verified dumping reports become map hotspots until a verified clean-up.
 4. **Website:** the same React code serves the map, leaderboard, admin review and About page.
