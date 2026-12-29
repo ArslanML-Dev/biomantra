@@ -112,6 +112,7 @@ export default function About() {
       <section>
         <h2>Limitations (please read)</h2>
         <ul>
+          <li>Only English and Hindi are written by hand. The other ten languages are translated by AI and no speaker has checked them yet.</li>
           <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station.</li>
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>

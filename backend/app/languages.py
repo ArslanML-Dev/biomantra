@@ -15,7 +15,7 @@ from fastapi import APIRouter, Response
 
 from app import genai, store
 from app.db import get_conn
-from app.forecast import DISCLAIMER, PHRASES, TIPS
+from app.forecast import CATEGORY_HI, DISCLAIMER, PHRASES, TIPS
 from app.tongues import LETTERS, NAMES, Extra
 
 logger = logging.getLogger("biomantra")
@@ -46,7 +46,7 @@ def sentences(text: str) -> list[str]:
 def wanted() -> list[str]:
     """Everything that needs translating: the site's own words, and the ones this server puts in a forecast."""
     words = json.loads((Path(__file__).parent / "words.json").read_text(encoding="utf-8"))
-    mine = [phrase[0] for pair in PHRASES.values() for phrase in pair.values()]
+    mine = list(CATEGORY_HI) + [phrase[0] for pair in PHRASES.values() for phrase in pair.values()]
     for text in [tip[0] for tip in TIPS.values()] + [DISCLAIMER[0], MACHINE_NOTE, HELP_NOTE, NO_VOICE]:
         mine += sentences(text)
     return list(dict.fromkeys(words + mine + ["Tomorrow looks {0} mainly because {1} and {2}."]))
