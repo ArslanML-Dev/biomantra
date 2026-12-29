@@ -20,7 +20,7 @@ const STORIES: Record<Story, { picture: PictureName; you: (n: number) => ReactNo
     source: ["Ground in the shade of a grown tree, against ground in full sun: US EPA.", "बड़े पेड़ की छाँव की ज़मीन, तेज़ धूप वाली ज़मीन के मुक़ाबले: अमेरिका की EPA।"], link: "https://19january2017snapshot.epa.gov/heat-islands/using-trees-and-vegetation-reduce-heat-islands_.html" },
 };
 const MARKS: Record<Story, ReactNode> = {
-  straw: <g><path d="M1 9L5 1l4 8z" fill="#ffc02e" /><path d="M3 7h4" /></g>,
+  straw: <g><path d="M5 1.200C7.400 3.200 8.700 6 9 9H1C1.300 6 2.600 3.200 5 1.200z" fill="#ffc02e" /><path d="M5 1.600V9M4.800 1.800C4 4 3.500 6 3.400 9M5.200 1.800C6 4 6.500 6 6.600 9" /><path d="M2.600 5.600Q5 6.600 7.400 5.600" stroke="#8a5230" strokeWidth={1} /></g>,
   rain: <g><path d="M2 5h6v4H2z" fill="#fff3d6" /><path d="M1 5l4-4 4 4z" fill="#e2452b" /></g>,
   shade: <g><path d="M5 9V6" /><circle cx="5" cy="4" r="3" fill="#35b06a" /></g>,
 };
@@ -48,7 +48,7 @@ export default function Change({ lang, story, onStory, onTell }: { lang: Lang; s
   const go = (next: number) => { setStep(next); onTell([`${story}${next}` as Key, ...(next === 3 ? ["begin" as Key] : [])]); };
   return (
     <>
-      <div className="stories">{(Object.keys(STORIES) as Story[]).map((k) => <button key={k} className={`tile ${k}`} aria-pressed={k === story} aria-label={NAMES[k][i]} onClick={() => { onStory(k); setStep(0); onTell([`${k}0`]); }}><Picture name={STORIES[k].picture} /></button>)}</div>
+      <div className="stories">{(Object.keys(STORIES) as Story[]).map((k) => <button key={k} className={`tile t-${k}`} aria-pressed={k === story} aria-label={NAMES[k][i]} onClick={() => { onStory(k); setStep(0); onTell([`${k}0`]); }}><Picture name={STORIES[k].picture} /></button>)}</div>
       <div className={`stage ${story}`}><Crowd story={story} n={n} /></div>
       <div className="many" role="group" aria-label={i ? "कितने लोग" : "How many people"}>
         {MANY.map((m, k) => <button key={m} aria-pressed={k === step} onClick={() => go(k)}>

@@ -876,7 +876,7 @@ td select { min-width: 9em; }
 @media (min-width: 760px) { .days li > div { grid-column: auto; } .months small { font-size: 14px; } }
 
 /* languages */
-.languages { position: relative; width: 44px; height: 44px; display: grid; place-items: center; font-weight: 600; cursor: pointer; border-radius: 8px; white-space: nowrap; }
+.tools .languages { position: relative; margin: 0; font-size: 16px; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; font-weight: 600; cursor: pointer; border-radius: 8px; white-space: nowrap; }
 .languages select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; font-size: 16px; }
 .languages:focus-within { outline: 3px solid #ffc02e; }
 .machine { padding-top: 12px; padding-bottom: 12px; font-weight: 500; }
@@ -890,3 +890,6 @@ html[lang="ur"] :is(p, h1, h2, h3, li, label, strong, .msg) { unicode-bidi: plai
 .easydoor svg { width: 30px; height: 30px; }
 @keyframes waves { from { box-shadow: 0 0 0 0 #ffc02eb0; } to { box-shadow: 0 0 0 20px #ffc02e00; } }
 @media (prefers-reduced-motion: reduce) { .easydoor i { animation: none; } }
+html:not(:lang(en), :lang(hi)) :is(h1, h2, h3, p, a, button, label, li, strong, span, td, th) { overflow-wrap: anywhere; }
+html:not(:lang(en), :lang(hi)) :is(h1, h2, h3) { line-height: 1.25; font-stretch: 100%; }
+html:not(:lang(en), :lang(hi)) .subnav a { flex: none; white-space: nowrap; }

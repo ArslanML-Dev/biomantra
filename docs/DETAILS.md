@@ -101,6 +101,7 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 
 | Feature | What it gives you | Where |
 |---|---|---|
+| **Pictures and voice** | The main jobs without reading: hear the air now and when to go out, report a problem by photo, see what one deed adds up to, the days ahead, and first steps in an emergency with a call button. The Hindi voice is recorded; other languages use the phone's own voice. A person picks a picture as their sign and the account stays on that phone. | `/easy`, `pages/Easy.tsx`, `easy/`, voice made by `scripts/voice/` |
 | **Whole environment, anywhere** | The Air tab shows all six CPCB pollutants (PM2.5, PM10, NO₂, O₃, SO₂, CO) with sub-indices and the National AQI, the main pollutant and what causes it, plus UV index and heat stress. It works for campus or your own GPS location and is fetched on the device from Open-Meteo. | `frontend/src/environment.ts`, `pages/Environment.tsx` |
 | **Explain my air (AI)** | Gemini turns those numbers into 2-3 plain sentences and 3 things to do today, including an eco-action aimed at the main pollutant. Offline, rules do the same. | `POST /ai/explain-env`, `genai.explain_env` |
 | **Best time to be outside** | Hour-by-hour PM2.5 for the next 36 h (Open-Meteo's CAMS forecast, clearly labelled as not our model) with the cleanest 2-hour window between 6 am and 10 pm IST, for a run, a walk or the commute. | `forecast.py` `outlook`, `best_window`; `components/OutlookCard.tsx` |

@@ -90,7 +90,7 @@ export default function Send({ lang, deed, user, onUser, onTell, onDone }: Props
 
   if (!user) return (
     <div className="tiles signs">
-      {SIGNS.map((s) => <button key={s} className={`tile ${s}`} disabled={!!joining} data-on={joining === s || undefined} onClick={() => void join(s)}><Picture name={s} /><span>{NAMES[s][i]}</span></button>)}
+      {SIGNS.map((s) => <button key={s} className={`tile t-${s}`} disabled={!!joining} data-on={joining === s || undefined} onClick={() => void join(s)}><Picture name={s} /><span>{NAMES[s][i]}</span></button>)}
     </div>
   );
 
@@ -102,7 +102,7 @@ export default function Send({ lang, deed, user, onUser, onTell, onDone }: Props
         <div className="medal"><Picture name={a.picture} /></div>
         {preview && <img src={preview} alt="" />}
         {result.points > 0 && <b className="points">+{result.points}</b>}
-        {a.ok ? <button className="tile ours wide" onClick={onDone} aria-label={NAMES.ours[i]}><Picture name="ours" /></button>
+        {a.ok ? <button className="tile t-ours wide" onClick={onDone} aria-label={NAMES.ours[i]}><Picture name="ours" /></button>
           : a.key !== "far" && <button className="shutter" onClick={() => { setResult(null); void open(); }} aria-label={hi ? "फिर से फ़ोटो लें" : "Take it again"}><CameraIcon /></button>}
       </div>
     );
@@ -110,7 +110,7 @@ export default function Send({ lang, deed, user, onUser, onTell, onDone }: Props
 
   return (
     <div className="take">
-      <div className={`tile show ${deed.name}`}><Picture name={deed.name} />{before && <i className="tick"><Picture name="yes" /></i>}</div>
+      <div className={`tile show t-${deed.name}`}><Picture name={deed.name} />{before && <i className="tick"><Picture name="yes" /></i>}</div>
       {step ? (
         <div className="going" role="progressbar" aria-label={hi ? "भेजा जा रहा है" : "Sending"}>
           {preview && <img src={preview} alt="" />}

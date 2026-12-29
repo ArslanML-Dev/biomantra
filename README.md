@@ -24,11 +24,14 @@ Bio Mantra is about knowing the place you live in and caring for it together, be
 
 <p align="center"><img src="docs/assets/phones.webp" width="100%" alt="Three screens on a phone: today's air behind a big tree, the community tree that gets a leaf for each checked action, and help"></p>
 
+- **[Pictures and voice](https://biomantra.vercel.app/easy)** is the same Bio Mantra for someone who can't read: big pictures, a Hindi voice that says each one, a photo report signed with a mango or a kite instead of a password, and what one good deed adds up to when 1,000 people do it.
 - **Today** opens on a big tree, with haze drawn from the PM2.5 of the hour you choose. Play the next 24 hours and watch it change.
 - **Go out** takes a plan such as *cricket at 5 with kids* and answers with the air at that time, and a cleaner hour if there is one.
 - **Report** smoke, dumped waste or bad water with one photo. It stays on the map until someone proves it is solved.
 - **Community** is one shared tree. Every checked action adds a leaf.
 - **Help** has the steps for heat stroke, lightning, floods and unsafe water.
+
+<p align="center"><img src="docs/assets/easy.webp" width="100%" alt="The picture view on a phone: a farmer in a field under the hour's air, five pictures of things to report, a hundred farmers saving their straw, and first help in an emergency"></p>
 
 <h3 align="center">
   <picture>

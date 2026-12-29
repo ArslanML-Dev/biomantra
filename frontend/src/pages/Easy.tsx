@@ -140,16 +140,16 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
   const heading = see ? (pick && pick in NAMES ? NAMES[pick as keyof typeof NAMES] : see === "help" && pick ? STEPS[pick as HelpKind]?.name : null) ?? NAMES[see] : null;
 
   const Tile = ({ name, onClick, on }: { name: PictureName & keyof typeof NAMES; onClick: () => void; on?: boolean }) => (
-    <button className={`tile ${name}`} data-on={on || undefined} onClick={onClick}><Picture name={name} /><span>{NAMES[name][i]}</span></button>
+    <button className={`tile t-${name}`} data-on={on || undefined} onClick={onClick}><Picture name={name} /><span>{NAMES[name][i]}</span></button>
   );
 
   return (
-    <div className={`easy ${see ?? "front"}`} lang={extra ?? lang}>
+    <div className="easy" lang={extra ?? lang}>
       <div className="easytop">
         {see ? <button className="round back" onClick={back} aria-label={hi ? "वापस" : "Back"}><ArrowIcon /></button>
           : <button className="round pin" onClick={() => void locate()} aria-label={hi ? "मेरी जगह की हवा" : "Air where I am"}><PlaceIcon /><span>{placeLabel(place, hi)}</span></button>}
         <h1 className={see ? undefined : "sr"}>{heading?.[i] ?? (hi ? "बायो मंत्र, चित्रों और आवाज़ में" : "Bio Mantra in pictures and voice")}</h1>
-        {sign && <i className={`mysign tile ${sign}`} role="img" aria-label={NAMES[sign][i]}><Picture name={sign} /></i>}
+        {sign && <i className={`mysign tile t-${sign}`} role="img" aria-label={NAMES[sign][i]}><Picture name={sign} /></i>}
         <Languages lang={lang} onLang={(l) => { setPicked(true); onLang(l); }} />
         <button className="full" onClick={leave}>{hi ? "पूरी साइट" : "Full site"}</button>
       </div>
@@ -172,19 +172,19 @@ export default function Easy({ lang: siteLang, user, onUser, onLang }: { lang: L
         {(see === "report" || see === "good") && !deed && <div className="tiles">{(see === "report" ? PROBLEMS : DEEDS).map((d) => <Tile key={d.name} name={d.name as keyof typeof NAMES & PictureName} onClick={() => go(see, d.name)} />)}</div>}
         {deed && <Send lang={lang} deed={deed} user={user} onUser={onUser} onTell={say} onDone={() => go("ours")} />}
         {see === "change" && <><Change lang={lang} story={(pick as Story) in { straw: 1, rain: 1, shade: 1 } ? pick as Story : "straw"} onStory={(s) => setParams({ see, pick: s }, { replace: true })} onTell={say} />
-          <button className="tile good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /></button></>}
+          <button className="tile t-good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /></button></>}
         {see === "ours" && <><div className="grove"><Tree counts={stats?.approved_by_type ?? {}} lang={lang} /><b>{stats?.actions.approved ?? ""}</b></div>
-          <button className="tile good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /></button></>}
+          <button className="tile t-good wide" onClick={() => go("good")} aria-label={NAMES.good[i]}><Picture name="good" /></button></>}
         {see === "sky" && <div className="days">
           {!days && [0, 1, 2, 3, 4].map((n) => <div key={n} className="skel card" />)}
           {days?.map((d, n) => { const sky = skyOf(d); return (
-            <button key={d.date} className={`tile ${sky}`} data-on={at === 1 + n * 2 || at === 2 + n * 2 || undefined} onClick={() => say([`day${n}` as Key, `w_${sky}`])}><b>{dayName(d.date, lang)}</b><Picture name={sky === "drizzle" ? "wet" : sky} />{d.feels !== null && <b>{d.feels.toFixed(0)}°</b>}</button>); })}
+            <button key={d.date} className={`tile t-${sky}`} data-on={at === 1 + n * 2 || at === 2 + n * 2 || undefined} onClick={() => say([`day${n}` as Key, `w_${sky}`])}><b>{dayName(d.date, lang)}</b><Picture name={sky === "drizzle" ? "wet" : sky} />{d.feels !== null && <b>{d.feels.toFixed(0)}°</b>}</button>); })}
         </div>}
         {see === "help" && !pick && <><a className="call" href="tel:112" aria-label={hi ? "112 पर फ़ोन करें" : "Call 112"}><PhoneIcon /><b>112</b></a>
-          <div className="tiles">{HELPS.map((k) => <button key={k} className={`tile ${k}`} onClick={() => go("help", k)}><Picture name={k} /><span>{STEPS[k].name[i]}</span></button>)}</div></>}
+          <div className="tiles">{HELPS.map((k) => <button key={k} className={`tile t-${k}`} onClick={() => go("help", k)}><Picture name={k} /><span>{STEPS[k].name[i]}</span></button>)}</div></>}
         {see === "help" && pick && STEPS[pick as HelpKind] && <>
           <a className="call" href={`tel:${CALL[pick as HelpKind] ?? "112"}`} aria-label={hi ? "फ़ोन करें" : "Call"}><PhoneIcon /><b>{CALL[pick as HelpKind] ?? "112"}</b></a>
-          <div className={`tile show ${pick}`}><Picture name={pick as PictureName} /></div>
+          <div className={`tile show t-${pick}`}><Picture name={pick as PictureName} /></div>
           <ol className="aid">{helpKeys(pick as HelpKind).map((k, n) => <li key={k}><button data-on={at === n && talking || undefined} onClick={() => say([k])}><i>{n ? n : <PhoneIcon />}</i><span>{wordsOf(k)[i]}</span></button></li>)}</ol>
           <p className="small">{hi ? "सामान्य प्राथमिक जानकारी, डॉक्टर की सलाह की जगह नहीं।" : "General first steps, not medical advice."}</p></>}
       </div>}
