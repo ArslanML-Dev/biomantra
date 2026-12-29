@@ -1,6 +1,7 @@
 """Tests for the anti-fraud gate and decision rules (SPEC §12). YOLO is never loaded here."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from PIL import Image, ImageDraw
 
 from app import verify
@@ -25,10 +26,16 @@ def test_clock_skew_rejected() -> None:
     assert verify.check_clock(NOW - timedelta(minutes=5), NOW, 10) is None
 
 
-def test_outside_geofence_rejected() -> None:
-    """Delhi centre (~30 km away) is outside 25 km; the campus itself is inside."""
-    assert verify.check_geofence(28.6139, 77.2090, *CAMPUS, 25) == verify.REASON_GEOFENCE
-    assert verify.check_geofence(*CAMPUS, *CAMPUS, 25) is None
+@pytest.mark.parametrize("lat, lon", [CAMPUS, (8.08, 77.55), (34.15, 77.58), (27.48, 95.0), (23.73, 68.6), (7.0, 93.9), (10.57, 72.64)])
+def test_every_corner_of_india_counts(lat: float, lon: float) -> None:
+    """Kanyakumari, Leh, Dibrugarh, Kutch, Great Nicobar and Lakshadweep are all inside."""
+    assert verify.check_in_india(lat, lon) is None
+
+
+@pytest.mark.parametrize("lat, lon", [(51.5, -0.12), (1.35, 103.8), (0, 0)])
+def test_outside_india_rejected(lat: float, lon: float) -> None:
+    """London, Singapore and a phone without a real position are turned down."""
+    assert verify.check_in_india(lat, lon) == verify.REASON_AREA
 
 
 def test_same_image_twice_is_duplicate() -> None:

@@ -1,4 +1,4 @@
-// Vercel function: hospitals, chemists, parks and indoor places around a point, from OpenStreetMap (Overpass).
+// Vercel function: hospitals and chemists around a point, from OpenStreetMap (Overpass).
 // Public Overpass servers refuse requests that come straight from a browser, so the website asks for them here.
 // It only takes a kind and a position, so it cannot be used to relay anything else.
 export const config = { maxDuration: 25 };
@@ -6,8 +6,6 @@ export const config = { maxDuration: 25 };
 const KINDS: Record<string, { filter: string; around: number }> = {
   hospital: { filter: '["amenity"~"^(hospital|clinic)$"]', around: 5000 },
   chemist: { filter: '["amenity"="pharmacy"]', around: 4000 },
-  park: { filter: '["leisure"~"^(park|garden)$"]', around: 4000 },
-  indoor: { filter: '["leisure"~"^(sports_centre|fitness_centre)$"]', around: 5000 },
 };
 const MIRRORS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 const HEADERS = { "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" }; // the phone app calls it from another origin

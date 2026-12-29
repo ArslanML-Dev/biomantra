@@ -8,11 +8,9 @@ type Shot = Cut & { lamps: [number, number][]; tall?: Cut };
 
 /** Photos with a depth picture (black = near, white = sky). `focus` is the point kept in view; `lamps` are street lamps in the photo;
  * `sun` is where a breathing sun is drawn behind the picture; `tall` is another cut of it for phones. */
-export const SHOTS: Record<"campus" | "smoke" | "tree", Shot> = {
+export const SHOTS: Record<"smoke" | "tree", Shot> = {
   tree: { src: "/photos/tree.webp", small: "/photos/tree-small.webp", depth: "/photos/tree-depth.webp", wide: 1.76, focus: [0.64, 0.45], sun: [0.585, 0.575], lamps: [],
     tall: { src: "/photos/tree-tall.webp", small: "/photos/tree-tall.webp", depth: "/photos/tree-tall-depth.webp", wide: 820 / 1400, focus: [0.5, 0.6], sun: [0.34, 0.595] } },
-  campus: { src: "/photos/campus.webp", small: "/photos/campus-small.webp", depth: "/photos/campus-depth.webp", wide: 4 / 3, focus: [0.529, 0.4],
-    lamps: [[0.15, 0.446], [0.284, 0.486], [0.351, 0.507], [0.881, 0.443], [0.761, 0.486], [0.699, 0.505]] },
   smoke: { src: "/photos/smoke.webp", small: "/photos/smoke-small.webp", depth: "/photos/smoke-depth.webp", wide: 1600 / 1064, focus: [0.62, 0.6], lamps: [] },
 };
 const MAX_LAMPS = 6;

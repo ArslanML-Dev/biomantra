@@ -5,7 +5,7 @@ import { bandOf, cleanest, span, type Hour } from "../air";
 import { categoryName } from "../i18n";
 import { CloseIcon } from "../icons";
 import { useToast } from "./Toast";
-import { CAMPUS, SUGGESTED, fetchHours, placeLabel, samePlace, savePlaces, savedPlaces, type Place } from "../places";
+import { SUGGESTED, fetchHours, placeLabel, samePlace, savePlaces, savedPlaces, type Place } from "../places";
 
 export default function Places({ lang, place, onPlace }: { lang: Lang; place: Place; onPlace: (p: Place) => void }) {
   const hi = lang === "hi";
@@ -13,7 +13,7 @@ export default function Places({ lang, place, onPlace }: { lang: Lang; place: Pl
   const [saved, setSaved] = useState(savedPlaces);
   const [air, setAir] = useState<Record<string, Hour[]>>({});
   useEffect(() => setSaved(savedPlaces()), [place]); // the picker may have just added one
-  const shown = [CAMPUS, ...(saved.length ? saved : SUGGESTED)];
+  const shown = saved.length ? saved : SUGGESTED;
   const key = (p: Place) => `${p.lat},${p.lon}`;
   const keys = shown.map(key).join(" ");
 
@@ -35,7 +35,7 @@ export default function Places({ lang, place, onPlace }: { lang: Lang; place: Pl
       <div className="wrap">
         <h2>{hi ? "जगहों की तुलना" : "Compare places"}</h2>
         <p>{saved.length ? (hi ? "अभी सबसे साफ़ हवा सबसे ऊपर।" : "Cleanest right now at the top.")
-          : (hi ? "अभी सबसे साफ़ हवा सबसे ऊपर। अपना शहर जोड़ने के लिए ऊपर \"जगह बदलें\" दबाएँ।" : "Cleanest right now at the top. To add your own town, use Change place above.")}</p>
+          : (hi ? "अभी सबसे साफ़ हवा सबसे ऊपर। अपनी जगह जोड़ने के लिए उसे ऊपर खोजें।" : "Cleanest right now at the top. To add your own town, search for it above.")}</p>
         <ul className="compare">
           {sorted.map((p) => {
             const hours = air[key(p)], best = hours && cleanest(hours, 2);

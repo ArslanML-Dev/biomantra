@@ -29,7 +29,7 @@ flowchart LR
     web["Website<br/>same React build"]:::client
     api(("FastAPI")):::api
     fc["forecast.py<br/>LightGBM + SHAP<br/>EN / HI tip"]:::ml
-    vf["verify.py<br/>clock · geofence<br/>pHash · YOLOv8n"]:::ml
+    vf["verify.py<br/>clock · inside India<br/>pHash · YOLOv8n"]:::ml
     sc["scoring.py<br/>points · goals<br/>leaderboard · hotspots"]:::ml
     db[("Postgres: reports + photos")]:::store
     om["Open-Meteo<br/>air quality + weather"]:::ext
@@ -56,7 +56,7 @@ Points are only worth something if they are hard to fake, so this was the part I
 flowchart TD
     snap(["Live camera photo + GPS"]):::start --> clock{"Server clock agrees<br/>with the photo time?"}
     clock -- no --> rej
-    clock -- yes --> geo{"Inside the campus<br/>geofence?"}
+    clock -- yes --> geo{"Inside<br/>India?"}
     geo -- no --> rej
     geo -- yes --> dup{"Perceptual hash far from<br/>every earlier photo?<br/>(distance > 6)"}
     dup -- "no, it's a reuse" --> rej
@@ -102,7 +102,7 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 | Feature | What it gives you | Where |
 |---|---|---|
 | **Pictures and voice** | The main jobs without reading: hear the air now and when to go out, report a problem by photo, see what one deed adds up to, the days ahead, and first steps in an emergency with a call button. The Hindi voice is recorded; other languages use the phone's own voice. A person picks a picture as their sign and the account stays on that phone. | `/easy`, `pages/Easy.tsx`, `easy/`, voice made by `scripts/voice/` |
-| **Whole environment, anywhere** | The Air tab shows all six CPCB pollutants (PM2.5, PM10, NO₂, O₃, SO₂, CO) with sub-indices and the National AQI, the main pollutant and what causes it, plus UV index and heat stress. It works for campus or your own GPS location and is fetched on the device from Open-Meteo. | `frontend/src/environment.ts`, `pages/Environment.tsx` |
+| **Whole environment, anywhere** | The Air tab shows all six CPCB pollutants (PM2.5, PM10, NO₂, O₃, SO₂, CO) with sub-indices and the National AQI, the main pollutant and what causes it, plus UV index and heat stress. It works for any place in India or your own GPS location and is fetched on the device from Open-Meteo. | `frontend/src/environment.ts`, `pages/Environment.tsx` |
 | **Explain my air (AI)** | Gemini turns those numbers into 2-3 plain sentences and 3 things to do today, including an eco-action aimed at the main pollutant. Offline, rules do the same. | `POST /ai/explain-env`, `genai.explain_env` |
 | **Best time to be outside** | Hour-by-hour PM2.5 for the next 36 h (Open-Meteo's CAMS forecast, clearly labelled as not our model) with the cleanest 2-hour window between 6 am and 10 pm IST, for a run, a walk or the commute. | `forecast.py` `outlook`, `best_window`; `components/OutlookCard.tsx` |
 | **Advice for *you*** | Pick Everyone, Asthma/sensitive, Runner/sports or With kids/elders, and the tip changes to fit tomorrow's CPCB category, in English or Hindi. It's saved on the device, and it's awareness, not medical advice. | `components/OutlookCard.tsx` |
@@ -112,7 +112,8 @@ A forecast number on its own doesn't change anyone's day. These features turn it
 | **AI second opinion for reviewers** | In the admin queue, one tap sends the photo (and the before photo) to Gemini vision, which suggests approve or reject with a reason and red flags such as "photo of a screen". Without a key, rule-based advice comes from the detector output. | `POST /admin/review/{id}/assist`, `genai.review_assist` |
 | **Weekly campus digest** | Gemini writes a 3-line weekly summary from the impact numbers (cached per day, template offline), shown on the Leaderboard. | `GET /ai/digest`, `genai.weekly_digest` |
 | **Plan my day** | Slide a walk, run or game through the next 24 hours and see how much PM2.5 you would breathe in, or move everything to the cleanest times. | `frontend/src/plan.ts`, `pages/Plan.tsx` |
-| **Any place in India** | Search a town, save it, and compare its next 24 hours with the campus. | `frontend/src/places.ts` |
+| **Any place in India** | The search bar on Today takes any village, town or city, or your own location, and the whole site follows it. Tomorrow's number is our LightGBM model within 40 km of Greater Noida and the CAMS forecast everywhere else, and the page says which. Points are counted by state. | `frontend/src/places.ts` |
+| **Experts, in plain words** | Eight findings from the WHO, the IMD, government reports and studies: what they say, what it means, what one person can do, and the source. A box does the same for any line someone pastes, written by Gemini and marked as such. | `/learn`, `pages/Learn.tsx`, `POST /ai/plain` |
 | **Reports people share** | "I see it too", follow, updates, "dirty again", and clean-up days anyone can join. Nearby reports are shown before a new one is sent. | `backend/app/community.py` |
 | **Staff priorities** | Late and most reported spots first, and a walking round through them. | `pages/Admin.tsx` |
 | **Campus impact** | Verified actions, hotspots cleaned out of reported, median hours to clean, and people active this week. | `GET /stats`, top of the Leaderboard |
@@ -228,14 +229,15 @@ Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, 
 ## Limitations
 - **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. History only starts in Aug 2022. No OpenWeather key was used.
 - **COCO stand-in classes:** YOLOv8n (COCO) has no sapling or dustbin class. "potted plant" stands in for a sapling, and bottles/cups/bowls/cutlery stand in for litter. Confidence is usually low (a clear plant scored 0.421), so many actions go to human review.
-- **Fraud gate:** server time, geofence and a perceptual hash raise the bar but can't stop everything, e.g. a photo of a screen, or GPS spoofing that stays inside the geofence.
-- **Prototype scope:** accounts have no email or ID check, and there is a single campus location. The multi-campus path is in [docs/SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
+- **Fraud gate:** server time, an outline of India and a perceptual hash raise the bar but can't stop everything, e.g. a photo of a screen, or a faked GPS position.
+- **Prototype scope:** accounts have no email or ID check, and the outline of India is a simple one, so places right at the border can be judged wrongly. The path to more users is in [docs/SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 - **Hourly outlook:** the 36-hour bars are Open-Meteo's CAMS model forecast, not our LightGBM model, which predicts only tomorrow's 24-hour mean.
 - **Bot check:** proof of work makes mass uploads expensive; it doesn't stop one determined person (the rate limits and human review handle that).
 - Health tips are **general awareness, not medical advice**.
 
 ## Credits and licences
 - Data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), which includes Copernicus CAMS air-quality data. Map tiles © OpenStreetMap contributors (ODbL).
+- Photos: Wikimedia Commons, each with its maker and licence on the [About page](https://biomantra.vercel.app/about) (`frontend/src/photos.ts`).
 - [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0) with COCO-pretrained weights. Test image from [COCO](https://cocodataset.org) (CC BY 4.0).
 - LightGBM (MIT), SHAP (MIT), FastAPI (MIT), React (MIT), Leaflet (BSD-2), Capacitor (MIT), imagehash (BSD-2).
 - CPCB PM2.5 bands: Central Pollution Control Board, India (National AQI).

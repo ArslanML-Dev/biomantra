@@ -159,3 +159,23 @@ def test_explain_env_offline_names_dominant_pollutant(monkeypatch) -> None:
         assert "PM10" in hi["headline"] and "AQI 180" in hi["points"][0]
         bad = client.post("/ai/explain-env", json={"lang": "en", "facts": {**facts, "readings": [{"key": "x", "value": 1, "index": 1}]}})
         assert bad.status_code == 422
+
+
+HARD = "The over-exploited assessment units show a stage of extraction above 100 per cent of the annual extractable resource."
+
+
+def test_plain_words(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An expert's passage goes to Gemini as data, and the three parts come back."""
+    sent: list[dict] = []
+    reply = {"means": "People here pump out more water than the rain puts back.", "matters": "Wells go dry sooner.", "do": ["Save roof water."]}
+    monkeypatch.setattr(genai.outbound, "call", lambda method, url, **kw: sent.append(kw["json"]) or gemini_text(json.dumps(reply)))
+    assert client.post("/ai/plain", json={"lang": "ta", "text": HARD}).json() == reply
+    passage = json.loads(sent[0]["contents"][0]["parts"][0]["text"])
+    assert passage["passage"] == HARD and "Tamil" in passage["language"]
+
+
+@pytest.mark.parametrize("text", ["not JSON", "{}", json.dumps({"means": "Too short", "matters": "", "do": []})])
+def test_plain_words_never_guesses(client: TestClient, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    """A broken answer gives an error instead of a made-up meaning."""
+    monkeypatch.setattr(genai.outbound, "call", lambda *a, **kw: gemini_text(text))
+    assert client.post("/ai/plain", json={"text": HARD}).status_code == 503

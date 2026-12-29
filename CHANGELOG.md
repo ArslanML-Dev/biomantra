@@ -3,6 +3,10 @@
 What changed in Bio Mantra, newest first. The numbers are pull requests. The first build is in the [progress log](docs/progress.md), task by task.
 
 ## 29 December 2026
+- All of India: a search bar on Today takes any village, town or city, photos count anywhere in the country, and points are counted by state. Tomorrow's air works everywhere: our own model near Greater Noida, the CAMS forecast elsewhere.
+- [Experts, in plain words](https://biomantra.vercel.app/learn): what the WHO, the IMD and government reports say, what it means and what one person can do. Paste any hard line and it is explained.
+- Pictures and voice now uses real photos and a calmer look in place of drawings.
+- A back button on every page. The route finder is gone, because Yatranama does that job.
 - [Pictures and voice](https://biomantra.vercel.app/easy): Bio Mantra for people who don't read. Every page is a few big pictures and a Hindi voice says what each one is. Report smoke, garbage, dirty water, a blocked drain or tree cutting with one photo, signed with a picture instead of a name and password. "One to many" shows what one good deed gives you and everyone, then the same deed by 10, 100 and 1,000 people, with the source.
 - Ten more languages: Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Odia, Malayalam and Punjabi. They are translated by AI and marked as not yet checked by a speaker.
 - The microphone works in every browser and in the app, also in the assistant, and answers can be read aloud.

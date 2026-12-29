@@ -1,6 +1,7 @@
 // About: real model metrics from /meta vs the baselines, data sources, limitations and disclaimers.
 import { useEffect, useState } from "react";
 import { api, type Metrics } from "../api";
+import { PHOTOS } from "../photos";
 import Problem from "../components/Problem";
 import Sky from "../components/Sky";
 
@@ -19,7 +20,7 @@ export default function About() {
     <div className="page prose">
       <section className="opening">
         <p>Bio Mantra helps you stay safe from bad air, heat, storms and unsafe water, gets what spoils your area fixed, and shows what the rain and sun on your own roof could give. It forecasts tomorrow's
-          PM2.5 for the campus area, picks times to go out that avoid dust and dangerous heat, and follows every report until a photo shows
+          PM2.5 for any place in India, picks times to go out that avoid dust and dangerous heat, and follows every report until a photo shows
           it is solved. A photo has to pass an anti-fraud check first. A model checks litter, and a person checks every other kind of report and anything unsure.</p>
       </section>
 
@@ -99,13 +100,15 @@ export default function About() {
           <li>PM2.5: Open-Meteo Air Quality API (CAMS model data), hourly, from Aug 2022. OpenWeather was planned but no API key was used.</li>
           <li>Weather: Open-Meteo historical archive and forecast APIs (temperature, "feels like" temperature, humidity, wind, rain).</li>
           <li>Photo AI: Ultralytics YOLOv8n pretrained on the COCO dataset.</li>
-          <li>Map tiles, routes and nearby places: © OpenStreetMap contributors, through OSRM (routes), Photon (place search) and Overpass (nearby places).</li>
+          <li>Map tiles and nearby places: © OpenStreetMap contributors, through Photon (place search) and Overpass (nearby places).</li>
           <li>First steps on the Help page: NHS, United Kingdom (asthma), Directorate General of Health Services, India (heat), National Disaster Management Authority, India (lightning), National Centre for Disease Control, India (floods) and CDC, United States (water).</li>
           <li>Week ahead: Open-Meteo forecast. Heavy rain starts at 64.5 mm and very heavy rain at 115.6 mm in a day, as the India Meteorological Department counts it. Strong wind is a gust of 62 km/h (gale force), and severe cold a night of 4°C or less.</li>
           <li>Your roof: Open-Meteo past weather for the last five full years. 80% of the rain caught, within the range for roofs in the <a href="https://www.indiawaterportal.org/articles/chapter-3-catchments">Rainwater Harvesting Trainers' Manual</a>; 10 m² for 1 kW, from the <a href="https://jbvnl.co.in/SOLAR/MNRE%20FAQ%20for%20consumer.pdf">Ministry of New and Renewable Energy</a>;
             0.727 kg of CO₂ for a unit of grid electricity in 2023-24, from the <a href="https://static-cdn.publive.online/saur-energy/media/pdf_files/2025/01cea-report.pdf">Central Electricity Authority</a>; government help as listed by the <a href="https://solar.delhi.gov.in/page/central-subsidy">Delhi Solar Portal</a>. That a quarter of the solar energy is lost is our own assumption.</li>
           <li>Heat limits: the "danger" (41 °C) and "extreme caution" (32 °C) levels of the NOAA heat index, applied to Open-Meteo's "feels like" temperature. The two are worked out differently, so treat them as a guide.</li>
-          <li>Photos: Gautam Buddha University by Him2586 (CC BY-SA 3.0), Greater Noida expressway by ⌡K (CC BY-SA 2.0), burning waste by Biswarup Ganguly (CC BY 3.0), all from Wikimedia Commons, resized. The haze and evening light are added by this site.</li>
+          <li>Photos: burning waste by Biswarup Ganguly (CC BY 3.0), from Wikimedia Commons, resized. The haze and evening light are added by this site.
+            <details><summary>All other photos, their makers and licences</summary><ul>{PHOTOS.map((p) => <li key={p.name}><a href={p.page}>{p.title}</a>, {p.by}, {p.licence}</li>)}</ul></details>
+            They are from Wikimedia Commons, cropped and resized. Each shows the kind of thing it stands for, not a place reported here.</li>
         </ul>
       </section>
 
@@ -113,7 +116,7 @@ export default function About() {
         <h2>Limitations (please read)</h2>
         <ul>
           <li>Only English and Hindi are written by hand. The other ten languages are translated by AI and no speaker has checked them yet.</li>
-          <li><strong>Pictures and voice:</strong> the Hindi voice there is synthetic (Kokoro-82M, Apache 2.0). It has not been tried yet with people who can't read. An account made with a picture lives on that phone only and can't be recovered on another one. Photos count only near the campus.</li>
+          <li><strong>Pictures and voice:</strong> the Hindi voice there is synthetic (Kokoro-82M, Apache 2.0). It has not been tried yet with people who can't read. An account made with a picture lives on that phone only and can't be recovered on another one. Photos count anywhere in India.</li>
           <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station.</li>
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
             bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>
@@ -122,16 +125,16 @@ export default function About() {
           <li><strong>Heat:</strong> "feels like" is a forecast for the area in general. Direct sun, hot roads and heavy clothes make it worse.</li>
           <li><strong>Week ahead:</strong> a weather model's forecast, not an official warning. It can miss a sudden cloudburst and does not predict river floods.</li>
           <li><strong>Your roof:</strong> an estimate for a flat, unshaded roof from weather for the wider area. Tilt, shade and dust change it. Get a site check before you spend money.</li>
-          <li><strong>Hourly outlook:</strong> the hour by hour bars on Today are Open-Meteo's CAMS model forecast, not our LightGBM model
+          <li><strong>Hourly outlook:</strong> the hour by hour bars on Today, and tomorrow's figure outside Greater Noida, are Open-Meteo's CAMS model forecast, not our LightGBM model
             (which predicts only tomorrow's 24-hour mean). The advice there is general awareness, not medical advice.</li>
-          <li><strong>The picture is not a camera:</strong> the haze on the photo is drawn from the PM2.5 number of the chosen hour. It shows more or less dust, not what the campus looks like at that moment.</li>
-          <li><strong>Cleaner way:</strong> the dust you breathe on a trip is an estimate from travel time without traffic, average breathing rates and the area's PM2.5. Air right beside a busy road is worse than the area average.</li>
-          <li><strong>Prototype scope:</strong> a student project for one campus. Accounts have a username and password but no email or ID check, so a name is what the person typed. Not for real-world enforcement.</li>
+          <li><strong>The picture is not a camera:</strong> the haze on the photo is drawn from the PM2.5 number of the chosen hour. It shows more or less dust, not what your place looks like at that moment.</li>
+          <li><strong>In plain words:</strong> each card is our own short wording of the linked source. The box there is answered by Google Gemini, which can be wrong, so check the original before you rely on it.</li>
+          <li><strong>Prototype scope:</strong> a student project. The forecast model was trained for Greater Noida only; every other place gets the CAMS model's figure. No local office runs or backs this site. Accounts have a username and password but no email or ID check, so a name is what the person typed. Not for real-world enforcement.</li>
           <li><strong>Privacy:</strong> report photos, their time and their place are public once checked. Who sent them is not shown with the report. Places you search and your position, when you use it, go to the map and weather services above to get an answer; we do not keep them.</li>
           <li><strong>GenAI text:</strong> the daily brief and the "Ask Bio Mantra" assistant are written by Google Gemini on the server.
             Gemini only gets the forecast number, its CPCB category and the model's reason, but AI text can still be wrong. Without a Gemini key
             (or if it fails) the brief is hidden and questions get a fixed answer.</li>
-          <li>Anti-fraud checks (server time, geofence, near-duplicate photo hash) raise the bar but cannot stop every trick, e.g. photographing a screen.</li>
+          <li>Anti-fraud checks (server time, a check that the photo was taken in India, near-duplicate photo hash) raise the bar but cannot stop every trick, e.g. photographing a screen.</li>
         </ul>
       </section>
 

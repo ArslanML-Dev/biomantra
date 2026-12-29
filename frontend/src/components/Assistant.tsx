@@ -1,7 +1,8 @@
 // "Ask Bio Mantra": a chat panel opened from the header (Gemini on the server, offline FAQ without a key).
-// It knows tomorrow's forecast from this device's last loaded forecast, and how the app works.
+// It knows the air of the chosen place from the copy on this device, and how the app works.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, cachedForecast, factsOf, type ChatTurn, type Lang } from "../api";
+import { api, type ChatTurn, type Lang } from "../api";
+import { factsHere } from "../tomorrow";
 import { t } from "../i18n";
 import Listen from "./Listen";
 import { canHear, useEar } from "../ear";
@@ -38,9 +39,8 @@ export default function Assistant({ lang, open, first, onClose }: { lang: Lang; 
     setTurns([...history, { role: "user", text: q }]);
     setDraft("");
     setBusy(true);
-    const f = cachedForecast(lang);
     try {
-      const reply = await api.ask(lang, q, f ? factsOf(f) : null, history);
+      const reply = await api.ask(lang, q, factsHere(lang), history);
       setTurns((all) => [...all, { role: "assistant", text: reply.answer }]);
     } catch (e) {
       setTurns((all) => [...all, { role: "assistant", text: (e as Error).message }]);

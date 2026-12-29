@@ -6,7 +6,7 @@ import { bandOf, hourIn } from "./air";
 import { lightAt } from "./haze";
 import { chosenPlace, fetchHours, keptHours, samePlace, type Place } from "./places";
 
-type Now = { place: Place; pm: number | null; height: number; lang: Lang }; // height: 0 at the horizon, 1 at its highest
+type Now = { place: Place; pm: number | null; height: number; hour: number; lang: Lang }; // height: 0 at the horizon, 1 at its highest
 const NowContext = createContext<Now | null>(null);
 export const useNow = (): Now => useContext(NowContext)!;
 
@@ -34,5 +34,5 @@ export function NowProvider({ lang, className, children }: { lang: Lang; classNa
 
   const hour = hourIn(new Date().toISOString()) + 0.5;
   const sky = `tier${pm === null ? 1 : bandOf(pm).tier}${lightAt(hour).night > 0.5 ? " night" : ""}`;
-  return <NowContext.Provider value={{ place, pm, height: heightAt(hour), lang }}><div className={`${className} ${sky}`}>{children}</div></NowContext.Provider>;
+  return <NowContext.Provider value={{ place, pm, height: heightAt(hour), hour, lang }}><div className={`${className} ${sky}`}>{children}</div></NowContext.Provider>;
 }

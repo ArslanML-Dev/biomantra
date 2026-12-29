@@ -62,8 +62,8 @@ export default function Account({ lang, user, onUser }: { lang: Lang; user: User
       <div className="page">
         <aside>
           <h2>{hi ? "आपकी जानकारी" : "What we keep"}</h2>
-          <p>{hi ? "नाम, यूज़रनेम, विभाग, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी। पेज कितनी बार खुले और कितनी फ़ोटो भेजी गईं, यह बिना नाम और जगह के गिनते हैं। कोई विज्ञापन नहीं।"
-            : "Your name, username and department, and the time and place of each photo. One cookie keeps you signed in. We count page visits and photos sent, without your name or location. No ads."}</p>
+          <p>{hi ? "नाम, यूज़रनेम, राज्य, और हर फ़ोटो का समय और जगह। साइन इन बनाए रखने के लिए एक कुकी। पेज कितनी बार खुले और कितनी फ़ोटो भेजी गईं, यह बिना नाम और जगह के गिनते हैं। कोई विज्ञापन नहीं।"
+            : "Your name, username and state, and the time and place of each photo. One cookie keeps you signed in. We count page visits and photos sent, without your name or location. No ads."}</p>
           <TwoFactor lang={lang} />
           <Devices lang={lang} />
           <DeleteForm lang={lang} onDeleted={() => onUser(null)} />

@@ -72,7 +72,8 @@ export type Forecast = {
   best_window?: { start: string; end: string; pm25: number; category: string } | null;
   outlook_source?: string;
 };
-export type Facts = { pm25_now: number; pm25_tomorrow: number; reason: string };
+export type Facts = { pm25_now: number; pm25_tomorrow: number; reason: string; place?: string };
+export type Plain = { means: string; matters: string; do: string[] };
 export type Brief = {
   headline: string; summary: string; actions: string[]; eco_challenge: string; disclaimer: string;
   source: "gemini" | "offline"; model: string | null; cached?: boolean;
@@ -316,6 +317,8 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ lang: spoken(lang), question, facts, history: history.slice(-6) }),
   }),
+  /** What a hard sentence from an expert means, in plain words. */
+  plain: (lang: Lang, text: string) => request<Plain>("/ai/plain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: spoken(lang), text }) }),
   leaderboard: (scope: "users" | "institutions") => request<LeaderRow[]>(`/leaderboard?scope=${scope}`),
   hotspots: () => request<Hotspot[]>("/hotspots").then((all) => all.map(withCounts)),
   submitAction,

@@ -5,7 +5,7 @@ export type Words = [string, string]; // English, Hindi
 
 export const LINES = {
   hello: ["Hello! This is Bio Mantra. Tap a picture and I will tell you about it.", "नमस्ते! यह बायो मंत्र है। किसी भी तस्वीर को छुइए, मैं बोलकर बताऊँगी।"],
-  air1: ["The air is clean right now. Go out and enjoy it.", "अभी हवा साफ़ है। खुलकर बाहर जाइए।"],
+  air1: ["The air is fine right now. You can go out.", "अभी हवा ठीक है। आप बाहर जा सकते हैं।"],
   air2: ["The air is a little dusty right now. Take rests during heavy work.", "अभी हवा में थोड़ी धूल है। भारी काम के बीच आराम कीजिए।"],
   air3: ["The air is bad right now. Wear a good mask outside, and keep it short.", "अभी हवा ख़राब है। बाहर अच्छा मास्क पहनिए, और कम देर रहिए।"],
   air4: ["The air is very bad right now. Keep children and older people inside. If you must go out, wear an N95 mask.", "अभी हवा बहुत ख़राब है। बच्चों और बुज़ुर्गों को घर के अंदर रखिए। बाहर जाना ही पड़े, तो एन नाइंटी फ़ाइव मास्क पहनिए।"],
@@ -36,7 +36,7 @@ export const LINES = {
   approved: ["Well done! Your work is counted. A new leaf has grown on our tree.", "शाबाश! आपका काम गिना गया। हमारे पेड़ पर एक नया पत्ता आया है।"],
   needs_review: ["Thank you! Your photo has reached us. Now a person will look at it.", "धन्यवाद! आपकी फ़ोटो पहुँच गई। अब एक इंसान इसे देखेगा।"],
   rejected: ["The photo is not clear. Go a little closer and take it again.", "फ़ोटो में बात साफ़ नहीं दिख रही। थोड़ा पास जाकर फिर से लीजिए।"],
-  far: ["This place is outside our area for now. We only look after the area around Greater Noida.", "यह जगह अभी हमारे इलाक़े से बाहर है। अभी हम सिर्फ़ ग्रेटर नोएडा के आसपास काम करते हैं।"],
+  far: ["This photo was not taken in India. For now we only count places in India.", "यह फ़ोटो भारत के बाहर की है। अभी हम सिर्फ़ भारत की जगहें गिनते हैं।"],
   again: ["This photo was sent before. Take a new one.", "यह फ़ोटो पहले भेजी जा चुकी है। नई फ़ोटो लीजिए।"],
   failed: ["The photo did not go. Your photo is safe here. Tap the arrow to send it again.", "फ़ोटो नहीं जा पाई। फ़ोटो यहीं रखी है। तीर को छूकर फिर भेजिए।"],
   allow: ["The phone will ask you a question. Allow it to see your place, then tap the arrow.", "फ़ोन आपसे पूछेगा। उसे आपकी जगह देखने की इजाज़त दीजिए, फिर तीर को छुइए।"],
@@ -91,9 +91,12 @@ export const allKeys = (): Key[] => [...Object.keys(LINES) as LineKey[],
 
 /** Short names under the pictures, for those who do read. */
 export const NAMES = {
-  report: ["Tell us", "बताएँ"], good: ["Good deed", "अच्छा काम"], change: ["One to many", "एक से अनेक"], sky: ["Weather", "मौसम"], ours: ["Our tree", "हमारा पेड़"], help: ["Help", "मदद"],
+  report: ["Report a problem", "समस्या बताएँ"], good: ["Do a good deed", "अच्छा काम करें"], change: ["If we all do it", "अगर सब करें"], sky: ["Weather", "मौसम"], ours: ["Our tree", "हमारा पेड़"], help: ["Help", "मदद"],
   smoke: ["Fire, smoke", "आग, धुआँ"], waste: ["Garbage", "कचरा"], water: ["Dirty water", "गंदा पानी"], drain: ["Blocked drain", "बंद नाली"], tree: ["Tree cutting", "पेड़ कटाई"],
-  sapling: ["Sapling", "पौधा"], cleanup: ["Cleaning", "सफ़ाई"], segregated_bin: ["Wet and dry", "गीला, सूखा"],
+  sapling: ["Plant a sapling", "पौधा लगाएँ"], cleanup: ["Clean a spot", "जगह साफ़ करें"], segregated_bin: ["Sorted waste", "अलग किया कचरा"],
   mango: ["Mango", "आम"], kite: ["Kite", "पतंग"], fish: ["Fish", "मछली"], butterfly: ["Butterfly", "तितली"], pot: ["Pot", "मटका"], marigold: ["Marigold", "गेंदा"],
   straw: ["Straw", "पराली"], rain: ["Rain", "बारिश"], shade: ["Shade", "छाँव"],
 } satisfies Record<string, Words>;
+
+/** The air in a few words, by tier. */
+export const AIR: Words[] = [["The air is fine", "हवा ठीक है"], ["A little dusty", "थोड़ी धूल है"], ["Bad air", "हवा ख़राब है"], ["Very bad air", "हवा बहुत ख़राब है"]];

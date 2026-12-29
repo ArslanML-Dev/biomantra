@@ -24,7 +24,7 @@ export async function whereAmI(): Promise<Point> {
   return { lat: coords.latitude, lon: coords.longitude };
 }
 
-/** Order the stops so each next one is the nearest left. Good enough for a dozen spots on one campus. */
+/** Order the stops so each next one is the nearest left. Good enough for a dozen spots. */
 export function walkingOrder<T extends Point>(stops: T[], from: Point): T[] {
   const left = [...stops], order: T[] = [];
   let at = from;
@@ -42,5 +42,11 @@ export function walkLink(stops: Point[]): string {
   const at = (p: Point) => `${p.lat},${p.lon}`;
   const q = new URLSearchParams({ api: "1", travelmode: "walking", destination: at(stops[stops.length - 1]) });
   if (stops.length > 1) q.set("waypoints", stops.slice(0, -1).map(at).join("|"));
+  return `https://www.google.com/maps/dir/?${q}`;
+}
+
+/** Directions in Google Maps. */
+export function mapsLink(from: Point, to: Point, walking: boolean): string {
+  const q = new URLSearchParams({ api: "1", origin: `${from.lat},${from.lon}`, destination: `${to.lat},${to.lon}`, travelmode: walking ? "walking" : "driving" });
   return `https://www.google.com/maps/dir/?${q}`;
 }

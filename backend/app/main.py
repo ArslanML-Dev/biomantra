@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app import accounts, audit, community, genai, hear, keys, languages, observe, scoring, security, staff, store, twofactor_api, verify
 from app.config import settings
-from app.db import BACKEND_DIR, UNAVAILABLE, close_pool, get_conn, init_db, last_backup, storage_status
+from app.db import BACKEND_DIR, EVERYONE, STATES, UNAVAILABLE, close_pool, get_conn, init_db, last_backup, storage_status
 from app.forecast import ForecastUnavailable, get_forecast, load_model
 from app.tongues import Lang
 
@@ -241,11 +241,30 @@ def ai_ask(body: AskRequest, request: Request) -> dict:
     return genai.answer(body.question.strip(), body.facts, body.history, body.lang)
 
 
+class PlainRequest(BaseModel):
+    """Body of POST /ai/plain: a few hard lines from a report, the news or a notice."""
+
+    lang: Lang = "en"
+    text: str = Field(min_length=12, max_length=1200)
+
+
+@app.post("/ai/plain")
+def ai_plain(body: PlainRequest, request: Request) -> dict:
+    """What an expert's words mean for an ordinary person. There is no stand-in answer: 503 when the AI can't be reached."""
+    if not genai.allow(security.client_ip(request), "plain", limit=20):
+        raise HTTPException(429, "You have asked a lot of questions. Please wait a few minutes.")
+    try:
+        return genai.plain(body.text.strip(), body.lang)
+    except genai.GeminiError as err:
+        raise HTTPException(503, "The AI is busy right now. Please try again in a minute.") from err
+
+
 @app.get("/meta")
 def meta() -> dict:
-    """Departments for the sign-up form, plus model metrics for the About page."""
+    """States for the sign-up form, plus model metrics for the About page."""
     with get_conn() as conn:
-        institutions = conn.execute("SELECT id, name FROM institutions ORDER BY id").fetchall()
+        rows = conn.execute("SELECT id, name FROM institutions ORDER BY name").fetchall()
+    institutions = [r for r in rows if r["name"] in (*STATES, EVERYONE)]  # the college departments of the first version stay for their members only
     return {"institutions": [dict(r) for r in institutions],
             "model_metrics": load_model()[2], "location": {"lat": settings.LAT, "lon": settings.LON}}
 
@@ -333,7 +352,7 @@ def challenge(request: Request) -> dict:
     return security.issue_challenge()
 
 
-ACTIONS_PER_IP_HOUR = 200  # a whole campus can share one address; each person has their own limit
+ACTIONS_PER_IP_HOUR = 200  # a whole college or village can share one address; each person has their own limit
 ACTIONS_PER_USER_HOUR = 12
 
 
@@ -406,7 +425,7 @@ def create_action(request: Request, user: dict = Depends(accounts.current_user),
             stored = [r[0] for r in conn.execute("SELECT phash FROM actions").fetchall()]
         reasons = [r for r in (
             verify.check_clock(parse_client_time(client_time), server_now, settings.MAX_CLOCK_SKEW_MIN),
-            verify.check_geofence(lat, lon, settings.LAT, settings.LON, settings.GEOFENCE_RADIUS_KM),
+            verify.check_in_india(lat, lon),
             verify.check_duplicate(phash, stored, settings.PHASH_MAX_DISTANCE),
             verify.check_near(lat, lon, spot["lat"], spot["lon"], scoring.HOTSPOT_CLOSE_KM) if spot else None,
         ) if r]

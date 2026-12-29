@@ -6,7 +6,7 @@ import { MapContainer, Marker, TileLayer, Tooltip, useMap } from "react-leaflet"
 import "leaflet/dist/leaflet.css";
 import type { Hotspot, Lang } from "../api";
 import type { Point } from "../near";
-import { CAMPUS } from "../places";
+import { chosenPlace } from "../places";
 import { kindName, placeName, stepText } from "./ReportSteps";
 import { reducedMotion } from "./hooks";
 
@@ -28,7 +28,7 @@ const ME = divIcon({ className: "pin me", iconSize: [18, 18] });
 type Props = { spots: Hotspot[]; picked?: Hotspot; me: Point | null; lang: Lang; onPick: (id: number) => void };
 
 export default function SpotMap({ spots, picked, me, lang, onPick }: Props) {
-  const centre = useMemo<[number, number]>(() => (spots[0] ? [spots[0].lat, spots[0].lon] : [CAMPUS.lat, CAMPUS.lon]), []); // eslint-disable-line react-hooks/exhaustive-deps -- only the first view
+  const centre = useMemo<[number, number]>(() => (spots[0] ? [spots[0].lat, spots[0].lon] : [chosenPlace().lat, chosenPlace().lon]), []); // eslint-disable-line react-hooks/exhaustive-deps -- only the first view
   return (
     <div className="mapbox">
       <MapContainer center={centre} zoom={spots.length ? 15 : 14} scrollWheelZoom={false} style={{ height: "100%" }}>

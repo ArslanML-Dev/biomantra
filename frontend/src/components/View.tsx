@@ -9,8 +9,6 @@ type Props = Air & { photo: keyof typeof SHOTS; lang: Lang; title: ReactNode; ch
 const CREDIT: Record<keyof typeof SHOTS, [string, string]> = {
   tree: ["The haze is drawn from the PM2.5 number of the hour. This tree is a computer picture, not a live camera.",
     "धुंध उस घंटे के PM2.5 से बनती है। यह पेड़ कंप्यूटर से बनी तस्वीर है, लाइव कैमरा नहीं।"],
-  campus: ["Gautam Buddha University, Greater Noida. Photo: Him2586, CC BY-SA 3.0. The haze is drawn from the PM2.5 number, this is not a live camera.",
-    "गौतम बुद्ध विश्वविद्यालय, ग्रेटर नोएडा। फ़ोटो: Him2586, CC BY-SA 3.0. धुंध PM2.5 से बनाई गई है, यह लाइव कैमरा नहीं है।"],
   smoke: ["Waste burning by a road in North 24 Parganas. Photo: Biswarup Ganguly, CC BY 3.0. An example, not a report.",
     "उत्तर 24 परगना में सड़क किनारे जलता कचरा। फ़ोटो: Biswarup Ganguly, CC BY 3.0. यह उदाहरण है, रिपोर्ट नहीं।"],
 };

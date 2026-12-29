@@ -27,23 +27,7 @@ const WASTE = /\b(garbage|trash|litter|waste|dump\w*|kachr\w*|kooda|kuda)\b|क�
 const NEAR: [string, RegExp][] = [
   ["hospital", /\b(hospital|doctor|clinic|aspatal|haspatal)\b|अस्पताल|डॉक्टर/],
   ["chemist", /\b(chemist|pharmacy|medical store|medicine|dawa\w*|buy .*mask)\b|दवा|केमिस्ट/],
-  ["park", /\b(park|garden)\b|पार्क|बगीच/],
-  ["indoor", /\b(gym|indoor\w*|library|sports centre)\b|जिम|पुस्तकालय/],
 ];
-
-const clean = (s: string) => s.replace(/\b(at|by|in|on|around|tomorrow|today|now|please|kal|aaj)\b.*$/, "").replace(/[?.!,]+$/, "").trim();
-
-/** "to Pari Chowk", "from the hostel to City Park", "Pari Chowk jaana hai": the two ends of a trip. */
-function trip(text: string): { from?: string; to: string } | null {
-  const hindi = text.match(/^(?:(.+?)\s+(?:se|से)\s+)?(.+?)\s+(?:jaana|jana|जाना)\b/) ?? text.match(/^(?:(.+?)\s+से\s+)?(.+?)\s+जाना/);
-  if (hindi && !WORDS.some(([, r]) => r.test(hindi[2])) && !/^\W*(mujhe|मुझे|kab|कब)\W*$/.test(hindi[2]))
-    return { from: hindi[1]?.replace(/^(mujhe|मुझे)\s+/, ""), to: hindi[2].replace(/^(mujhe|मुझे)\s+/, "") };
-  const english = text.match(/(?:\bfrom (.+?) )?\bto (?:the )?([a-z\u0900-\u097f].+)$/);
-  if (!english) return null;
-  const to = clean(english[2]);
-  if (to.length < 3 || WORDS.some(([, r]) => r.test(to)) || /^(go|be|get|buy|see|do|avoid|breathe|take|wear)\b/.test(to)) return null;
-  return { from: english[1] && clean(english[1]), to };
-}
 
 /** The half hour of the day someone means, or null if they gave no time. */
 function slotIn(text: string, kind: Kind): number | null {
@@ -83,8 +67,6 @@ export function understand(said: string): Asked {
   if (report && !isQuestion) return { type: "page", to: `/act?kind=${report}&say=${encodeURIComponent(said.trim().slice(0, 60))}` };
   const kind = WORDS.find(([, r]) => r.test(text))?.[0];
   if (!kind && WEATHER.test(text) && !/^(why|how|who|kyun|kyon|क्यों)/.test(text)) return { type: "page", to: "/week" };
-  const way = isQuestion ? null : trip(text);
-  if (way) return { type: "page", to: `/go?${new URLSearchParams({ ...(way.from ? { from: way.from } : {}), to: way.to })}` };
   const near = NEAR.find(([, r]) => r.test(text))?.[0];
   if (near && !kind) return { type: "page", to: `/near?what=${near}` };
   const length = minutesIn(text);
