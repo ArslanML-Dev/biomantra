@@ -119,6 +119,7 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]
+EVERYONE = "Villages and neighbours"  # for people from outside the campus; the picture view looks for this name
 
 
 def postgres_types(sql: str) -> str:
@@ -260,11 +261,12 @@ def lock_tables(conn: psycopg.Connection) -> None:
 
 
 def seed(conn: Any) -> None:
-    """Add the departments if the database is empty."""
-    if conn.execute("SELECT COUNT(*) FROM institutions").fetchone()[0]:
-        return
-    for name in DEPARTMENTS:
-        conn.execute("INSERT INTO institutions (name) VALUES (?)", (name,))
+    """Add the departments if the database is empty, and the group for everyone else if it is missing."""
+    if not conn.execute("SELECT COUNT(*) FROM institutions").fetchone()[0]:
+        for name in DEPARTMENTS:
+            conn.execute("INSERT INTO institutions (name) VALUES (?)", (name,))
+    if not conn.execute("SELECT 1 FROM institutions WHERE name = ?", (EVERYONE,)).fetchone():
+        conn.execute("INSERT INTO institutions (name) VALUES (?) ON CONFLICT DO NOTHING", (EVERYONE,))
 
 
 def init_db() -> None:

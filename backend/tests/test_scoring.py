@@ -49,7 +49,7 @@ def test_leaderboard_weekly_points(fresh_db) -> None:
     top = board[0]
     assert (top["name"], top["points_week"], top["points_total"]) == ("CSE-DS", 4, 6)
     assert top["progress"] == round(4 / 50, 3)
-    assert len(board) == 5
+    assert len(board) == 6  # five departments, and the group for everyone else
 
 
 def test_cleanup_within_150m_closes_hotspot(fresh_db) -> None:

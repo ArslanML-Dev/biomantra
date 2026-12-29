@@ -20,7 +20,7 @@ def test_report_and_photo_survive_restart(client: TestClient) -> None:  # noqa: 
         photo = restarted.get(before[0]["photo_url"])
         assert photo.status_code == 200 and "private" in photo.headers["cache-control"]
         assert max(Image.open(io.BytesIO(photo.content)).size) <= main.MAX_STORED_SIDE
-        assert len(restarted.get("/meta").json()["institutions"]) == 5  # seeded once, not twice
+        assert len(restarted.get("/meta").json()["institutions"]) == len(db.DEPARTMENTS) + 1  # seeded once, not twice
 
 
 def test_photo_names_are_checked(client: TestClient) -> None:  # noqa: F811

@@ -19,7 +19,7 @@ import { StepBar, kindName, placeName, stepOf, stepText } from "../components/Re
 import { useToast } from "../components/Toast";
 import { reducedMotion } from "../components/hooks";
 import { usePull } from "../components/usePull";
-import { ArrowIcon, IndiaIcon, LungsIcon, PauseIcon, PlaceIcon, PlanIcon, PlayIcon, RouteIcon, ShareIcon } from "../icons";
+import { ArrowIcon, IndiaIcon, LungsIcon, PauseIcon, PlaceIcon, PlanIcon, PlayIcon, RouteIcon, ShareIcon, SoundIcon } from "../icons";
 import { chosenPlace, fetchHours, placeLabel, samePlace, CAMPUS, type Place } from "../places";
 import { KINDS, addToPlan, cleanestPlan, dose, feelsDuring, heatLimit, heatOf, meanDuring, offsetOf, slotAt, timeAt, type Activity, type Kind, type Who } from "../plan";
 import { dayName, fetchWeek, risksOf, type Day } from "../week";
@@ -288,6 +288,7 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
         foot={hours.length > 1 && <HourBar hours={hours} best={best} at={at} onPick={(n) => { setPlaying(false); setPicked(n); }} lang={lang} />}>
         <p className="pullnote" aria-hidden="true">{hi ? "छोड़ें, हवा फिर देखें" : "Let go to check again"}</p>
         <p className="lead" aria-live="polite">{!told && <strong>{big}.</strong>} {line} {air.failed && !hours.length && <button className="plain" onClick={air.retry}>{t(lang, "retry")}</button>}</p>
+        <Link className="easydoor" to="/easy"><i><SoundIcon /></i>{hi ? "चित्रों में देखें, आवाज़ में सुनें" : "See it in pictures, hear it aloud"}</Link>
         <Say lang={lang} onSay={say} />
         <div className="row after">
           {told ? (

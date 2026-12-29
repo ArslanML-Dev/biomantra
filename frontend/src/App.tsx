@@ -6,6 +6,7 @@ import { t } from "./i18n";
 import { AirIcon, LungsIcon, ModeIcon, PersonIcon, RouteIcon, SearchIcon, TodayIcon, TreeIcon } from "./icons";
 import { useTheme } from "./theme";
 import Home from "./pages/Home";
+import { opensEasy } from "./easy/kept";
 import Help from "./pages/Help"; // in the first download, so it opens without internet
 import Assistant from "./components/Assistant";
 import Search from "./components/Search";
@@ -23,6 +24,7 @@ import { describePage } from "./title";
 import { setTongue, showIn, useTongue } from "./tongue";
 
 // Pages other than Today load on demand, so the first screen downloads less.
+const Easy = lazy(() => import("./pages/Easy")); // the picture view, for people who don't read
 const Plan = lazy(() => import("./pages/Plan"));
 const Go = lazy(() => import("./pages/Go"));
 const Week = lazy(() => import("./pages/Week"));
@@ -118,6 +120,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const easy = path === "/easy"; // has its own header and bar
   const group = GROUPS.find((g) => g.paths.includes(path));
   const isOn = (to: string) => (to.includes("?") ? path + search === to : path === to && !(path === "/air" && search.includes("view=map"))) || (to === "/reports" && path === "/map");
   /** A main link stays marked on every page of its group. */
@@ -137,7 +140,7 @@ export default function App() {
     <MarksProvider user={user} lang={lang}>
       <a className="skip" href="#main">{hi ? "सीधे सामग्री पर जाएँ" : "Skip to content"}</a>
       <NowProvider lang={lang} className={group ? "app grouped" : "app"}>
-      <header className={OVER_PHOTO.includes(path) && !(path === "/air" && search.includes("view=map")) ? "top ondeep" : "top"}>
+      {!easy && <header className={OVER_PHOTO.includes(path) && !(path === "/air" && search.includes("view=map")) ? "top ondeep" : "top"}>
         <div className="wrap">
           <Link to="/" className="name"><Logo />Bio Mantra</Link>
           <nav className="topnav" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "reportProblem"))}</nav>
@@ -156,7 +159,7 @@ export default function App() {
             {group.tabs.map((x) => <Link key={x.to} to={x.to} aria-current={isOn(x.to) ? "page" : undefined}>{x.name[hi ? 1 : 0]}</Link>)}
           </Tabs>
         )}
-      </header>
+      </header>}
       <main id="main" key={path}>
         {tongue && (words !== "ready" || path === "/help") && (
           <p className="wrap machine" role="status">{words === "working" ? "This language is being prepared for the first time. The page changes as the words arrive, in a few minutes."
@@ -165,7 +168,8 @@ export default function App() {
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Waiting />}>
             <Routes>
-              <Route path="/" element={<Home lang={lang} onAsk={setAsking} />} />
+              <Route path="/" element={opensEasy() ? <Navigate to="/easy" replace /> : <Home lang={lang} onAsk={setAsking} />} />
+              <Route path="/easy" element={user === undefined ? <Waiting /> : <Easy lang={lang} user={user} onUser={setUser} onLang={setLang} />} />
               <Route path="/plan" element={<Plan lang={lang} />} />
               <Route path="/go" element={<Go lang={lang} />} />
               <Route path="/week" element={<Week lang={lang} />} />
@@ -188,11 +192,12 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <footer className="foot">
+      {!easy && <footer className="foot">
         <div className="wrap">
           <p className="aim"><Logo />{hi ? "अपनी जगह को लेवल अप करो" : "Level up where you live"}</p>
           <nav aria-label={hi ? "और पेज" : "More pages"}>
             <button onClick={() => setAsking("")}>{t(lang, "ask")}</button>
+            <Link to="/easy">{hi ? "चित्र और आवाज़" : "Pictures and voice"}</Link>
             <Link to="/near">{hi ? "मेरे पास" : "Near me"}</Link>
             <Link to="/roof">{hi ? "आपकी छत" : "Your roof"}</Link>
             <Link to="/community">{t(lang, "leaderboard")}</Link>
@@ -203,12 +208,13 @@ export default function App() {
           <p>{t(lang, "awareness")}</p>
           {tongue && <p>{MACHINE}</p>}
         </div>
-      </footer>
-      <nav className="dock" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "act"))}</nav>
+      </footer>}
+      {!easy && <nav className="dock" aria-label={hi ? "मुख्य" : "Main"}>{links(t(lang, "act"))}</nav>}
       <Search lang={lang} open={searching} onClose={() => setSearching(false)} onAsk={setAsking}
         commands={[
           { name: ["हिंदी में देखें", "Switch to English"], words: "language hindi english bhasha भाषा", run: () => setLang(hi ? "en" : "hi") },
           { name: ["Switch day and night", "दिन या रात के रंग"], words: "dark light theme mode रात", run: flip },
+          { name: ["Pictures and voice", "चित्र और आवाज़"], words: "easy simple listen voice picture read suno आसान सुनो चित्र", run: () => navigate("/easy") },
           { name: ["Take the short tour", "छोटा परिचय देखें"], words: "tour guide start परिचय", run: () => { navigate("/"); setTouring(true); } },
         ]} />
       <Tour lang={lang} run={touring && path === "/"} onRun={setTouring} />

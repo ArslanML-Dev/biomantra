@@ -3,6 +3,7 @@
 What changed in Bio Mantra, newest first. The numbers are pull requests. The first build is in the [progress log](docs/progress.md), task by task.
 
 ## 29 December 2026
+- [Pictures and voice](https://biomantra.vercel.app/easy): Bio Mantra for people who don't read. Every page is a few big pictures and a Hindi voice says what each one is. Report smoke, garbage, dirty water, a blocked drain or tree cutting with one photo, signed with a picture instead of a name and password. "One to many" shows what one good deed gives you and everyone, then the same deed by 10, 100 and 1,000 people, with the source.
 - Ten more languages: Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu, Kannada, Odia, Malayalam and Punjabi. They are translated by AI and marked as not yet checked by a speaker.
 - The microphone works in every browser and in the app, also in the assistant, and answers can be read aloud.
 - A new logo and tagline: a tree whose crown is the sun, still hazed by the real PM2.5, and "Level up where you live". New icons for the site and the Android app, share picture and README pictures.

@@ -1,11 +1,7 @@
 // Act: pick an action, take a LIVE camera photo (never the gallery) + GPS, submit, show the result.
 // App: native camera (Capacitor). Website: live browser camera preview (getUserMedia), no file picker.
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Capacitor } from "@capacitor/core";
-import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
-import { Geolocation } from "@capacitor/geolocation";
 import { api, ApiError, uploadUrl, type ActionResult, type ActionType, type Hotspot, type Lang, type ReportKind, type User } from "../api";
 import { clearDraft, loadDraft, saveDraft } from "../draft";
 import { count } from "../track";
@@ -17,9 +13,10 @@ import { CameraIcon, CheckIcon } from "../icons";
 import { useMarks } from "../marks";
 import { distance, metres, whereAmI } from "../near";
 import Sky from "../components/Sky";
+import WebCamera, { native, nativePhoto } from "../components/WebCamera";
+import { sendPhoto, type Step } from "../send";
 
 type Stage = "before" | "after";
-type Step = "locate" | "upload" | "verify";
 const STEPS: { key: Step; en: string; hi: string }[] = [
   { key: "locate", en: "Finding where you are", hi: "आपकी जगह देखी जा रही है" },
   { key: "upload", en: "Sending the photo", hi: "फ़ोटो भेजी जा रही है" },
@@ -61,58 +58,6 @@ const keyOf = (a: Choice): string => (a.kind && a.kind !== "waste" ? a.kind : a.
 
 // Points when approved (SPEC §8; backend scoring.py is the source of truth).
 const POINTS: Record<ActionType, number> = { sapling: 4, segregated_bin: 2, cleanup: 5, dumping_report: 2 };
-const native = Capacitor.isNativePlatform();
-
-/** App only: open the native camera (camera only, no gallery) and return the photo as a Blob. */
-async function nativePhoto(): Promise<Blob> {
-  const photo = await Camera.getPhoto({ source: CameraSource.Camera, resultType: CameraResultType.Uri, quality: 80 });
-  return (await fetch(photo.webPath!)).blob();
-}
-
-/** Website only: live camera preview with a capture button (no file or gallery picker). */
-function WebCamera({ hi, onCapture, onCancel }: { hi: boolean; onCapture: (b: Blob) => void; onCancel: () => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let stream: MediaStream | undefined;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError(hi ? "कैमरा केवल सुरक्षित (https) पेज पर चलता है।" : "The camera only works on a secure (https) page, e.g. biomantra.vercel.app.");
-      return;
-    }
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
-      .then((s) => {
-        stream = s;
-        if (video.current) { video.current.srcObject = s; video.current.play().catch(() => undefined); }
-      })
-      .catch(() => setError(hi ? "कैमरा की अनुमति दें और फिर से कोशिश करें।" : "Please allow camera access in your browser and try again."));
-    return () => stream?.getTracks().forEach((track) => track.stop());
-  }, [hi]);
-
-  /** Grab the current video frame as a JPEG. */
-  const capture = () => {
-    const v = video.current;
-    if (!v || !v.videoWidth) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = v.videoWidth;
-    canvas.height = v.videoHeight;
-    canvas.getContext("2d")!.drawImage(v, 0, 0);
-    canvas.toBlob((b) => b && onCapture(b), "image/jpeg", 0.88);
-  };
-
-  // Rendered on <body>: a parent with backdrop-filter would otherwise trap this full-screen layer.
-  return createPortal(
-    <div className="camera">
-      {error ? <p className="problem" role="alert">{error}</p> : <video ref={video} playsInline muted />}
-      <div className="row">
-        <button className="btn quiet" onClick={onCancel}>{hi ? "रद्द करें" : "Cancel"}</button>
-        {!error && <button className="btn" onClick={capture}><CameraIcon /> {hi ? "फ़ोटो लें" : "Take photo"}</button>}
-      </div>
-    </div>,
-    document.body,
-  );
-}
 
 const NEAR_M = 80; // a report this close is probably the same problem
 
@@ -212,22 +157,7 @@ export default function Act({ lang, user, onUser }: { lang: Lang; user: User | n
     setUnsent(null);
     setPreview(URL.createObjectURL(photo));
     try {
-      setBusy("locate");
-      const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 });
-      const form = new FormData();
-      form.append("action_type", type);
-      form.append("lat", String(pos.coords.latitude));
-      form.append("lon", String(pos.coords.longitude));
-      form.append("client_time", new Date().toISOString());
-      form.append("send_key", key); // the same photo sent again counts once
-      form.append("photo", photo, "photo.jpg");
-      if (type === "cleanup" && before) form.append("before_photo", before, "before.jpg");
-      if (type === "cleanup" && spot) form.append("report_id", String(spot.id));
-      if (kind) form.append("report_kind", kind);
-      if (type === "dumping_report" && place.trim()) form.append("place", place.trim());
-      setBusy("upload");
-      const verifying = setTimeout(() => setBusy("verify"), 900); // upload of a ~1 MB photo, then the server checks
-      const answer = await api.submitAction(form).finally(() => clearTimeout(verifying));
+      const answer = await sendPhoto({ type, kind, photo, key, before: type === "cleanup" ? before : null, reportId: type === "cleanup" ? spot?.id : undefined, place }, setBusy);
       setResult(answer);
       void clearDraft();
       count("photo_sent", { type: keyOf(pick!), status: answer.status });

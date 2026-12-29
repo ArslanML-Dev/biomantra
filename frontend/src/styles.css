@@ -883,6 +883,13 @@ td select { min-width: 9em; }
 html[lang="ur"] :is(p, h1, h2, h3, li, label, strong, .msg) { unicode-bidi: plaintext; text-align: start; }
 .composer .mic { width: 50px; height: 50px; }
 .msg > .plain { display: flex; margin-top: 4px; }
+
+/* the way in, from the normal pages */
+.easydoor { display: inline-flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 22px 6px 8px; margin-top: 16px; border-radius: 34px; background: #ffc02e; color: #10251c; border: 3px solid #10251c; font-size: 18px; font-weight: 650; line-height: 1.15; text-decoration: none; text-shadow: none; }
+.easydoor i { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: #10251c; color: #ffc02e; animation: waves 1.8s infinite; }
+.easydoor svg { width: 30px; height: 30px; }
+@keyframes waves { from { box-shadow: 0 0 0 0 #ffc02eb0; } to { box-shadow: 0 0 0 20px #ffc02e00; } }
+@media (prefers-reduced-motion: reduce) { .easydoor i { animation: none; } }
 html:not(:lang(en), :lang(hi)) :is(h1, h2, h3, p, a, button, label, li, strong, span, td, th) { overflow-wrap: anywhere; }
 html:not(:lang(en), :lang(hi)) :is(h1, h2, h3) { line-height: 1.25; font-stretch: 100%; }
 html:not(:lang(en), :lang(hi)) .subnav a { flex: none; white-space: nowrap; }
