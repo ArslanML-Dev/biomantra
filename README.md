@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://biomantra.vercel.app"><img src="docs/assets/banner.jpg" width="100%" alt="Bio Mantra: tomorrow's air, and the reason for it. A university campus under brown haze on the left and a clear sky on the right"></a>
+  <a href="https://biomantra.vercel.app"><img src="docs/assets/banner.jpg" width="100%" alt="Bio Mantra: level up where you live. The logo, a tree whose crown is the sun, in front of a big tree at sunset"></a>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 Every winter in Lucknow the AQI number turns red, everyone posts a screenshot of it, and nothing else happens. I wanted two things the number doesn't give you: a reason I can read in one line, and something I can actually do about it.
 
-Bio Mantra forecasts tomorrow's PM2.5 for my campus and explains it in one plain sentence, in English or Hindi. It also gives points for real eco-actions, once the photo passes the checks. It is my B.Tech CSE (Data Science) mini project. The free server sleeps, so the first visit can take about 30 seconds.
+Bio Mantra is about knowing the place you live in and caring for it together, because it pays you back: cleaner air to breathe, a cleaner street to walk on. It forecasts tomorrow's PM2.5 for my campus and explains it in one plain sentence, in English or Hindi. It also gives points for real eco-actions, once the photo passes the checks. It is my B.Tech CSE (Data Science) mini project. The free server sleeps, so the first visit can take about 30 seconds.
 
 <h3 align="center">
   <picture>
@@ -22,11 +22,12 @@ Bio Mantra forecasts tomorrow's PM2.5 for my campus and explains it in one plain
   </picture>
 </h3>
 
-<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="Three screens on a phone: today's air over a photo of the campus, planning when and how to go out, and help"></p>
+<p align="center"><img src="docs/assets/phones.webp" width="100%" alt="Three screens on a phone: today's air behind a big tree, the community tree that gets a leaf for each checked action, and help"></p>
 
-- **Today** opens on a photo of Gautam Buddha University, with haze drawn from the PM2.5 of the hour you choose. Play the next 24 hours and watch it change.
+- **Today** opens on a big tree, with haze drawn from the PM2.5 of the hour you choose. Play the next 24 hours and watch it change.
 - **Go out** takes a plan such as *cricket at 5 with kids* and answers with the air at that time, and a cleaner hour if there is one.
 - **Report** smoke, dumped waste or bad water with one photo. It stays on the map until someone proves it is solved.
+- **Community** is one shared tree. Every checked action adds a leaf.
 - **Help** has the steps for heat stroke, lightning, floods and unsafe water.
 
 <h3 align="center">
