@@ -56,6 +56,16 @@ def test_a_bad_translation_stays_english(client: TestClient, monkeypatch: pytest
     assert sum(spoil in c.values() for c in calls) == 2
 
 
+def test_one_useless_answer_does_not_leave_forty_in_english(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """When a whole answer is unusable, its sentences are asked for again a few at a time."""
+    calls: list = []
+    good = fake_tamil(calls)
+    monkeypatch.setattr(genai, "call_gemini", lambda *a: "{}" if len(json.loads(a[1][0]["parts"][0]["text"])) == languages.BATCH and not calls else good(*a))
+    client.get("/lang/ta")
+    assert len(client.get("/lang/ta").json()["words"]) == len(languages.WANTED)
+    assert len(calls[-1]) <= languages.SMALL
+
+
 def test_a_busy_moment_does_not_stop_the_work(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """The second model is asked at once, and if both are busy the same sentences are asked for again."""
     asked: list = []

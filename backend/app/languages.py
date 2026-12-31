@@ -23,6 +23,7 @@ logger = logging.getLogger("biomantra")
 router = APIRouter()
 
 BATCH = 40  # sentences in one Gemini call
+SMALL = 5  # on the second try, so one bad answer costs a few sentences and not forty
 PAUSE_S = 4.0  # between calls, to stay under the free limit
 BUSY_S = (15, 45, 90)  # waits before asking again when Gemini is busy
 REST_S = 300  # after a failure or a finished run, leave a language alone this long
@@ -116,10 +117,11 @@ def fill(lang: str) -> None:
     with _mix:
         try:
             for second_try in (False, True):
+                size = SMALL if second_try else BATCH
                 have = saved(lang)
                 missing = [s for s in WANTED if s not in have]
-                for i in range(0, len(missing), BATCH):
-                    batch = missing[i:i + BATCH]
+                for i in range(0, len(missing), size):
+                    batch = missing[i:i + size]
                     done = translate_patiently(batch, lang)
                     keep(lang, {**{s: s for s in batch}, **done} if second_try else done)
                     time.sleep(PAUSE_S)
@@ -131,7 +133,7 @@ def fill(lang: str) -> None:
 @router.get("/lang/{lang}")
 def site_words(lang: Extra, response: Response) -> dict:
     """The site's words in one language. What is missing is translated in the background, so ask again for the rest."""
-    key = f"lang:{lang}:{LIST_ID}"
+    key = f"words:{lang}:{LIST_ID}"
     words = store.get(key)
     if words is None:
         words = saved(lang)

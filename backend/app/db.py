@@ -116,6 +116,7 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
         "ALTER TABLE users ADD COLUMN recovery_until TEXT"]),
     (5, "the site's words in more languages, each translated once", [
         "CREATE TABLE IF NOT EXISTS translations (lang TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (lang, source))"]),
+    (6, "ask again for Punjabi sentences left in English", ["DELETE FROM translations WHERE lang = 'pa' AND text = source"]),
 ]
 
 DEPARTMENTS = ["CSE-DS", "CSE-AI", "CSE-AIML", "CSE-IT", "ECE"]
