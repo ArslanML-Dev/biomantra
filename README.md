@@ -53,6 +53,8 @@ flowchart LR
 
 Points are only worth something if they are hard to fake. The cheap checks run first, so YOLO never spends time on a photo that was going to fail. The middle band goes to a person because YOLOv8n has no "sapling" class, and a real plant often scores around 0.4. [`verify.py`](backend/app/verify.py)
 
+The AI step is the weak part. On 196 real photos it let through only 2 of 50 pictures of real waste, and most of what it approved alone was wrong, such as a set dinner table. [The test](docs/EVALUATION.md#the-photo-check)
+
 <h3 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/headings/forecast-dark.svg">
@@ -60,13 +62,18 @@ Points are only worth something if they are hard to fake. The cheap checks run f
   </picture>
 </h3>
 
-| Model | MAE (µg/m³) | R² | Recall, Poor or worse |
-|:--|--:|--:|--:|
-| Persistence | 24.33 | 0.404 | 0.755 |
-| Linear regression | 19.53 | 0.619 | 0.728 |
-| **LightGBM (used)** | **18.07** | **0.682** | **0.771** |
+One forecast a day for two years, each made only from what was known that morning:
 
-Trained on 37,008 hourly rows, split in time order, and tested on 8 March to 25 October 2026. I picked LightGBM for the lowest error and the best recall on bad days, when a warning matters. Linear regression is slightly better at the exact category. Training used the actual weather while the live app uses a forecast, so these scores are optimistic. [All results](docs/DETAILS.md#model-results)
+| Way to guess tomorrow | Off from CAMS (µg/m³) | Off from the ground station |
+|:--|--:|--:|
+| Same as now | 25.6 | 49.5 |
+| Same as the last 24 hours | 21.4 | 48.1 |
+| Linear regression | 18.8 | 43.8 |
+| **LightGBM (used)** | **18.6** | **40.0** |
+
+It beats the simple rules, but the ground station disagrees with all of them. The model learned from CAMS, an air model that shows far more dust here from March to August than the station in Knowledge Park III measures. CAMS's own forecast was closer to CAMS than mine on the 91 days I could compare (13.5 against 16.3).
+
+An earlier version of this page said 18.07. That test used the weather that really came; with the weather forecast of the day it is 19.4. [Seasons, 12 cities, confusion matrix and method](docs/EVALUATION.md)
 
 <h3 align="center">
   <picture>
@@ -76,7 +83,8 @@ Trained on 37,008 hourly rows, split in time order, and tested on 8 March to 25 
 </h3>
 
 - **Predicting one hour, a day ahead.** My first model had an error of 30.02 and only tied linear regression. Predicting the average of the next 24 hours, which is how CPCB defines its bands, helped most.
-- **Leaving out tomorrow's weather.** Adding it took LightGBM from 19.75 to 18.07. It did nothing for linear regression. [All 12 runs](docs/evidence/model_experiments.md)
+- **Leaving out tomorrow's weather.** Adding it took LightGBM from 19.75 to 18.07. It did nothing for linear regression. [All 12 runs](docs/evidence/model_experiments.md) With real weather forecasts over two years, that gain disappears.
+- **Everyday objects as stand-ins for waste.** The photo AI looks for bottles, cups and cutlery. Real dumps are mostly bags, paper and rubble, which it can't see.
 
 <h3 align="center">
   <picture>
@@ -121,7 +129,7 @@ LightGBM, SHAP, YOLOv8, FastAPI, Postgres, and React with Capacitor for Android.
   </picture>
 </h3>
 
-PM2.5 comes from Open-Meteo's CAMS model for a grid cell, not from a ground station. YOLOv8n uses stand-in classes, so many photos go to a person. The checks can't catch everything, such as a photo of a screen. Our own forecast model is trained for Greater Noida only; elsewhere tomorrow's number is the CAMS forecast. Photos count anywhere in India, and accounts have no ID check. Health tips are awareness, not medical advice. [More on each](docs/DETAILS.md#limitations)
+PM2.5 comes from Open-Meteo's CAMS model for a grid cell, not from a ground station, and around Delhi it can be more than twice the measured value in summer. YOLOv8n uses stand-in classes and misses most real waste, bins and saplings. The checks can't catch everything, such as a photo of a screen. Our own forecast model is trained for Greater Noida only; elsewhere tomorrow's number is the CAMS forecast. Photos count anywhere in India, and accounts have no ID check. Health tips are awareness, not medical advice. [More on each](docs/DETAILS.md#limitations)
 
 ---
 

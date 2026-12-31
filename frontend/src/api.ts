@@ -66,7 +66,7 @@ export type Lang = "en" | "hi";
 export type Forecast = {
   location: { lat: number; lon: number }; generated_at: string; stale?: boolean;
   pm25_now: number; pm25_tomorrow: number; category: string; tier: number; color: string;
-  reason: string; tip: string; disclaimer: string; model: { name: string; test_mae: number };
+  reason: string; tip: string; disclaimer: string; model: { name: string; test_mae: number; cams_mae?: number; station_mae?: number };
   history?: { t: string; pm25: number }[];
   outlook?: { t: string; pm25: number }[]; // next 36 h, Open-Meteo CAMS (not our model)
   best_window?: { start: string; end: string; pm25: number; category: string } | null;
@@ -98,7 +98,19 @@ export type Metrics = {
   model: { kind: string; target: "t24" | "mean24"; future_weather: boolean; target_label: string };
   persistence: ModelScores; linear: ModelScores; lightgbm: ModelScores; experiments: Experiment[];
 };
+export type PhotoRates = { tp: number; fp: number; fn: number; tn: number; precision: number | null; recall: number | null };
+export type PhotoClaim = { photos: number; true: number; approved_alone: PhotoRates; approved_or_sent_to_a_person: PhotoRates };
+type SeasonScore = { days: number; mae: number; bias: number; category: number };
+/** Results of the realistic tests in backend/evaluation. */
+export type Checks = {
+  cams_mae: number; station_mae: number;
+  backtest: { start: string; end: string; rows: { name: string; cams: number; station: number }[] };
+  seasons: { season: string; cams: SeasonScore; station: SeasonScore; simple_cams: number }[];
+  labels: string[]; confusion_cams: number[][]; confusion_station: number[][];
+  photos: { count: number; by_person: boolean; claims: Record<"sapling" | "segregated_bin" | "dumping_report", PhotoClaim> };
+};
 export type Meta = {
+  checks?: Checks; // missing while the server is still on the version before
   institutions: { id: number; name: string }[]; model_metrics: Metrics;
   location: { lat: number; lon: number };
 };
