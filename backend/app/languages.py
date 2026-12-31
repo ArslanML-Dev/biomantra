@@ -133,7 +133,7 @@ def fill(lang: str) -> None:
 @router.get("/lang/{lang}")
 def site_words(lang: Extra, response: Response) -> dict:
     """The site's words in one language. What is missing is translated in the background, so ask again for the rest."""
-    key = f"lang:{lang}:{LIST_ID}"
+    key = f"words:{lang}:{LIST_ID}"
     words = store.get(key)
     if words is None:
         words = saved(lang)
