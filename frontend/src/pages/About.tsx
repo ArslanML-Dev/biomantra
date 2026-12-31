@@ -1,17 +1,91 @@
 // About: real model metrics from /meta vs the baselines, data sources, limitations and disclaimers.
 import { useEffect, useState } from "react";
-import { api, type Metrics } from "../api";
+import { api, type Checks, type Metrics } from "../api";
 import { PHOTOS } from "../photos";
 import Problem from "../components/Problem";
 import Sky from "../components/Sky";
 
 const MODELS = [["persistence", "Persistence"], ["linear", "Linear"], ["lightgbm", "LightGBM (used)"]] as const;
 
+const CLAIMS = [["dumping_report", "Dumped waste", "two or more bottles, cups, bowls or cutlery"], ["segregated_bin", "Waste bin", "one bottle, cup, bowl or cutlery"],
+  ["sapling", "Sapling", "a potted plant"]] as const;
+const percent = (part: number, all: number) => all ? `${Math.round(100 * part / all)}%` : "none";
+
+/** Days per real category (down) and forecast category (across). */
+function Confusion({ title, labels, grid }: { title: string; labels: string[]; grid: number[][] }) {
+  return (
+    <div className="tablewrap">
+      <table className="nowrap">
+        <caption>{title}</caption>
+        <thead><tr><th>Day was</th>{labels.map((l) => <th key={l} scope="col">{l}</th>)}</tr></thead>
+        <tbody>{grid.map((row, i) => <tr key={labels[i]}><th scope="row">{labels[i]}</th>{row.map((n, j) => <td key={j} style={i === j ? { fontWeight: 700 } : undefined}>{n}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The realistic tests: past weather forecasts, ground stations, seasons, categories and photos. */
+function Tested({ c }: { c: Checks }) {
+  return (
+    <>
+      <section className="wide">
+        <h2>A realistic test of the forecast</h2>
+        <p>One forecast a day from {c.backtest.start} to {c.backtest.end}, made only from what was known that morning, including the weather forecast of that morning.
+          The live model was off by {c.cams_mae} µg/m³ on average from CAMS, the air model it learned from, and by {c.station_mae} µg/m³ from the ground station in Knowledge Park III.
+          From March to August CAMS shows much more dust here than the station measures, so our number is then usually too high.</p>
+        <div className="sidebyside">
+        <div>
+        <div className="tablewrap">
+          <table className="nowrap">
+            <thead><tr><th>Way to guess tomorrow</th><th>Off from CAMS</th><th>Off from the station</th></tr></thead>
+            <tbody>{c.backtest.rows.map((r) => <tr key={r.name} style={r.name === "LightGBM, ECMWF forecast" ? { fontWeight: 700 } : undefined}><td>{r.name}</td><td>{r.cams}</td><td>{r.station}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className="note">Mean error in µg/m³, lower is better. Each quarter was predicted by a model trained only on earlier days. ECMWF and GFS are two weather services.
+          "Usual for the date" is the average of earlier years.</p>
+        </div>
+        <div>
+        <h3>By season</h3>
+        <div className="tablewrap">
+          <table className="nowrap">
+            <thead><tr><th>Season</th><th>Off from CAMS</th><th>Same as last 24 h</th><th>Off from the station</th><th>Too high or low by</th></tr></thead>
+            <tbody>{c.seasons.map((s) => <tr key={s.season}><td>{s.season}</td><td>{s.cams.mae}</td><td>{s.simple_cams}</td><td>{s.station.mae}</td><td>{s.station.bias > 0 ? "+" : ""}{s.station.bias}</td></tr>)}</tbody>
+          </table>
+        </div>
+        </div>
+        </div>
+        <h3>Did it name the right category?</h3>
+        <div className="sidebyside">
+        <Confusion title="Days, checked against CAMS" labels={c.labels} grid={c.confusion_cams} />
+        <Confusion title="Days, checked against the ground station" labels={c.labels} grid={c.confusion_station} />
+        </div>
+        <p className="note">Down: what the day was. Across: what the forecast said. Bold is right. <a href="https://github.com/ArslanML-Dev/biomantra/blob/master/docs/EVALUATION.md">Method, cities and all numbers</a></p>
+      </section>
+      <section>
+        <h2>A test of the photo check</h2>
+        <p>{c.photos.count} real photos that the AI had not seen, {c.photos.by_person ? "labelled by a person for this test" : "with labels that other people gave them for other purposes. A person still has to label them for this test"}.
+          The AI misses most real waste, bins and saplings, and it takes a set table for waste.</p>
+        <div className="tablewrap">
+          <table className="nowrap">
+            <thead><tr><th>Claim</th><th>Real ones not rejected</th><th>Approved alone</th><th>Of those, right</th></tr></thead>
+            <tbody>{CLAIMS.map(([key, name]) => {
+              const { approved_alone: a, approved_or_sent_to_a_person: b, true: real } = c.photos.claims[key];
+              return <tr key={key}><td>{name}</td><td>{b.tp} of {real} ({percent(b.tp, real)})</td><td>{a.tp + a.fp}</td><td>{percent(a.tp, a.tp + a.fp)}</td></tr>;
+            })}</tbody>
+          </table>
+        </div>
+        <p className="note">What the AI really looks for: {CLAIMS.map(([, name, seen]) => `${name.toLowerCase()}: ${seen}`).join("; ")}.</p>
+      </section>
+    </>
+  );
+}
+
 export default function About() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [checks, setChecks] = useState<Checks | null>(null);
   const [error, setError] = useState("");
 
-  const load = () => { setError(""); api.meta().then((m) => setMetrics(m.model_metrics)).catch((e: Error) => setError(e.message)); };
+  const load = () => { setError(""); api.meta().then((m) => { setMetrics(m.model_metrics); setChecks(m.checks ?? null); }).catch((e: Error) => setError(e.message)); };
   useEffect(load, []);
 
   return (
@@ -46,11 +120,12 @@ export default function About() {
       </section>
 
       <section>
-        <h2>Forecast model results (test set)</h2>
+        <h2>First test of the forecast model</h2>
         {error && <Problem text={error} lang="en" onRetry={load} />}
         {!metrics && !error && <div className="skel page-tall" aria-busy="true" />}
         {metrics && (
           <>
+            <p className="note">This is the test from when the model was made. It used the weather that really came and compared with CAMS only, so read the realistic test below as well.</p>
             <p className="note">Target: {metrics.model.target_label}{metrics.model.future_weather ? " · features: past data + next-24 h weather forecast" : ""} · {metrics.rows.toLocaleString()} hourly rows · test period {metrics.test_period[0]} → {metrics.test_period[1]} · data source: {metrics.data_source}</p>
             <div className="tablewrap">
               <table className="nowrap">
@@ -67,6 +142,8 @@ export default function About() {
           </>
         )}
       </section>
+
+      {checks && <Tested c={checks} />}
 
       {metrics && (
         <section>
@@ -90,7 +167,7 @@ export default function About() {
               </tbody>
             </table>
           </div>
-          <p className="note">Next-24 h weather: actual observed weather was used in training as a stand-in for a forecast; the live app uses the Open-Meteo forecast, which has errors, so real accuracy will be somewhat lower than these test scores.</p>
+          <p className="note">Next-24 h weather: actual observed weather was used in training as a stand-in for a forecast; the live app uses the Open-Meteo forecast, which has errors. The realistic test above shows what that costs.</p>
         </section>
       )}
 
@@ -117,9 +194,9 @@ export default function About() {
         <ul>
           <li>Only English and Hindi are written by hand. The other ten languages are translated by AI and no speaker has checked them yet.</li>
           <li><strong>Pictures and voice:</strong> the Hindi voice there is synthetic (Kokoro-82M, Apache 2.0). It has not been tried yet with people who can't read. An account made with a picture lives on that phone only and can't be recovered on another one. Photos count anywhere in India.</li>
-          <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station.</li>
+          <li><strong>Modelled data:</strong> PM2.5 values are modelled/reanalysis estimates for a grid cell, not readings from a ground monitoring station. Around Delhi they can be more than twice the measured value from March to August.</li>
           <li><strong>COCO stand-in classes:</strong> COCO has no "sapling" or "dustbin" class. We use "potted plant" for saplings and
-            bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. The AI can be fooled and often is unsure, so a person checks uncertain cases.</li>
+            bottles/cups/bowls/cutlery as "litter" for bins, clean-ups and dumping reports. It misses most real ones and can be fooled by a set table, as the test above shows.</li>
           <li><strong>Smoke, water, drains and trees:</strong> no model here can judge these photos, so a person looks at each one. A photo cannot show that water is safe; only a lab test can.
             We do not test water and have no live water-quality data.</li>
           <li><strong>Heat:</strong> "feels like" is a forecast for the area in general. Direct sun, hot roads and heavy clothes make it worse.</li>

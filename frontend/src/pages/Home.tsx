@@ -374,8 +374,8 @@ export default function Home({ lang, onAsk }: { lang: Lang; onAsk: (question: st
                   : (hi ? "कल भी ऐसी ही हवा" : "Tomorrow stays the same")}</h2>
               <p>{forecast.reason} {forecast.tip}</p>
               <p className="note">
-                {hi ? `ग्रेटर नोएडा के घंटेवार आँकड़ों पर सीखा LightGBM मॉडल। आम तौर पर ${forecast.model.test_mae.toFixed(0)} µg/m³ के अंदर सही।`
-                  : `From a LightGBM model trained on hourly data for Greater Noida. It is usually within ${forecast.model.test_mae.toFixed(0)} µg/m³.`}
+                {hi ? `ग्रेटर नोएडा के घंटेवार आँकड़ों पर सीखा LightGBM मॉडल। पिछले दिनों की जाँच में यह CAMS हवा मॉडल से औसतन ${(forecast.model.cams_mae ?? forecast.model.test_mae).toFixed(0)} µg/m³ अलग रहा। पास के ज़मीनी मापक केंद्र से औसतन ${forecast.model.station_mae?.toFixed(0) ?? "38"} µg/m³ अलग रहा।`
+                  : `From a LightGBM model trained on hourly data for Greater Noida. Tested on past days, it was off by ${(forecast.model.cams_mae ?? forecast.model.test_mae).toFixed(0)} µg/m³ on average from the CAMS air model. It was off by ${forecast.model.station_mae?.toFixed(0) ?? "38"} µg/m³ on average from the nearest ground station.`}
                 {" "}{forecast.disclaimer} {forecast.stale && `${t(lang, "staleNote")}. `}{dateTime(forecast.generated_at, lang)}
               </p>
             </div>

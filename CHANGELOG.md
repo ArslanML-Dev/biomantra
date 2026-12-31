@@ -2,6 +2,10 @@
 
 What changed in Bio Mantra, newest first. The numbers are pull requests. The first build is in the [progress log](docs/progress.md), task by task.
 
+## 31 December 2026
+- A harder test of the forecast and the first real test of the photo check, with the results on the [About page](https://biomantra.vercel.app/about) and in [docs/EVALUATION.md](docs/EVALUATION.md): past weather forecasts, stronger rivals, seasons, 12 cities, ground stations and 196 photos.
+- Today no longer says that tomorrow's number is "usually within 18". It now gives the average error against the air model (19) and against the ground station (38).
+
 ## 29 December 2026
 - All of India: a search bar on Today takes any village, town or city, photos count anywhere in the country, and points are counted by state. Tomorrow's air works everywhere: our own model near Greater Noida, the CAMS forecast elsewhere.
 - [Experts, in plain words](https://biomantra.vercel.app/learn): what the WHO, the IMD and government reports say, what it means and what one person can do. Paste any hard line and it is explained.

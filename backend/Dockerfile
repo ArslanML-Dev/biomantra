@@ -11,7 +11,7 @@ COPY requirements-server.txt .
 RUN pip install --no-cache-dir -r requirements-server.txt
 
 COPY app ./app
-COPY models/lgbm.txt models/feature_list.json models/metrics.json models/yolov8n.onnx ./models/
+COPY models/lgbm.txt models/feature_list.json models/metrics.json models/evaluation.json models/photo_evaluation.json models/yolov8n.onnx ./models/
 
 # Run as a normal user; without DATABASE_URL the database lives in /tmp
 # and is wiped when the service restarts.

@@ -1,0 +1,144 @@
+{
+ "model": "yolov8n-coco",
+ "thresholds": {
+  "approve": 0.6,
+  "review": 0.3
+ },
+ "photos": 196,
+ "source_labels": {
+  "sapling": {
+   "photos": 196,
+   "true": 46,
+   "approved_alone": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 46,
+    "tn": 150,
+    "precision": null,
+    "precision_95": null,
+    "recall": 0.0,
+    "recall_95": [
+     -0.0,
+     0.08
+    ]
+   },
+   "approved_or_sent_to_a_person": {
+    "tp": 4,
+    "fp": 8,
+    "fn": 42,
+    "tn": 142,
+    "precision": 0.33,
+    "precision_95": [
+     0.14,
+     0.61
+    ],
+    "recall": 0.09,
+    "recall_95": [
+     0.03,
+     0.2
+    ]
+   },
+   "status_of_true": {
+    "rejected": 42,
+    "needs_review": 4
+   },
+   "status_of_false": {
+    "rejected": 142,
+    "needs_review": 8
+   }
+  },
+  "segregated_bin": {
+   "photos": 196,
+   "true": 35,
+   "approved_alone": {
+    "tp": 3,
+    "fp": 17,
+    "fn": 32,
+    "tn": 144,
+    "precision": 0.15,
+    "precision_95": [
+     0.05,
+     0.36
+    ],
+    "recall": 0.09,
+    "recall_95": [
+     0.03,
+     0.22
+    ]
+   },
+   "approved_or_sent_to_a_person": {
+    "tp": 5,
+    "fp": 24,
+    "fn": 30,
+    "tn": 137,
+    "precision": 0.17,
+    "precision_95": [
+     0.08,
+     0.35
+    ],
+    "recall": 0.14,
+    "recall_95": [
+     0.06,
+     0.29
+    ]
+   },
+   "status_of_true": {
+    "rejected": 30,
+    "needs_review": 2,
+    "approved": 3
+   },
+   "status_of_false": {
+    "rejected": 137,
+    "approved": 17,
+    "needs_review": 7
+   }
+  },
+  "dumping_report": {
+   "photos": 196,
+   "true": 50,
+   "approved_alone": {
+    "tp": 1,
+    "fp": 8,
+    "fn": 49,
+    "tn": 138,
+    "precision": 0.11,
+    "precision_95": [
+     0.02,
+     0.44
+    ],
+    "recall": 0.02,
+    "recall_95": [
+     0.0,
+     0.1
+    ]
+   },
+   "approved_or_sent_to_a_person": {
+    "tp": 2,
+    "fp": 13,
+    "fn": 48,
+    "tn": 133,
+    "precision": 0.13,
+    "precision_95": [
+     0.04,
+     0.38
+    ],
+    "recall": 0.04,
+    "recall_95": [
+     0.01,
+     0.13
+    ]
+   },
+   "status_of_true": {
+    "rejected": 48,
+    "approved": 1,
+    "needs_review": 1
+   },
+   "status_of_false": {
+    "rejected": 133,
+    "approved": 8,
+    "needs_review": 5
+   }
+  }
+ },
+ "person_labels": null
+}
