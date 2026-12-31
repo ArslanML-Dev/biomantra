@@ -4,6 +4,7 @@ Every sentence is translated once, checked and kept in the database, so a thousa
 The list of sentences comes from the site's own code (words.json, made by frontend/scripts/words.mjs), never from
 a visitor, so nobody can use this to translate their own text or change what others read.
 """
+import hashlib
 import json
 import logging
 import re
@@ -54,6 +55,8 @@ def wanted() -> list[str]:
 
 
 WANTED = wanted()
+LIST_ID = hashlib.sha256("\n".join(WANTED).encode()).hexdigest()[:12]  # changes with any sentence, so an old copy is never served
+NEARLY = 0.95  # with this share translated, a language is ready to read while the rest is added
 
 
 def good(source: str, text: str, lang: str) -> bool:
@@ -128,15 +131,15 @@ def fill(lang: str) -> None:
 @router.get("/lang/{lang}")
 def site_words(lang: Extra, response: Response) -> dict:
     """The site's words in one language. What is missing is translated in the background, so ask again for the rest."""
-    key = f"lang:{lang}:{len(WANTED)}"
+    key = f"lang:{lang}:{LIST_ID}"
     words = store.get(key)
     if words is None:
         words = saved(lang)
         if len(words) == len(WANTED):
             store.put(key, words, 3600)
-    ready = len(words) == len(WANTED)
-    working = not ready and bool(genai.api_key())
+    complete = len(words) == len(WANTED)
+    working = not complete and bool(genai.api_key())
     if working and store.first_use(f"filling:{lang}", REST_S):
         threading.Thread(target=fill, args=(lang,), daemon=True, name=f"fill-{lang}").start()
-    response.headers["Cache-Control"] = "public, max-age=3600" if ready else "public, max-age=10"
-    return {"lang": lang, "ready": ready, "working": working, "words": {s: t for s, t in words.items() if s != t}}
+    response.headers["Cache-Control"] = "public, max-age=3600" if complete else "public, max-age=10"
+    return {"lang": lang, "ready": len(words) >= NEARLY * len(WANTED), "working": working, "words": {s: t for s, t in words.items() if s != t}}

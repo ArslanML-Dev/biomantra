@@ -90,6 +90,16 @@ def test_when_gemini_stops_the_language_rests(client: TestClient, monkeypatch: p
     assert len(part["words"]) == languages.BATCH and part["ready"] is False and len(calls) == 3
 
 
+def test_one_new_sentence_does_not_hide_a_language(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A language with nearly every sentence is ready to read, and the missing one is still added."""
+    calls: list = []
+    monkeypatch.setattr(genai, "call_gemini", fake_tamil(calls))
+    languages.keep("ta", {s: "த" for s in languages.WANTED[1:]})
+    first = client.get("/lang/ta")
+    assert first.json()["ready"] is True and first.json()["working"] is True and "max-age=10" in first.headers["Cache-Control"]
+    assert client.get("/lang/ta").json()["working"] is False and len(calls) == 1
+
+
 @pytest.mark.parametrize(("source", "text", "ok"), [
     ("Call {0}", "{0} को कॉल करा", True), ("Call {0}", "कॉल करा", False), ("Call 112", "११२ ला कॉल करा", True),
     ("Call 112", "102 ला कॉल करा", False), ("Drink water", "Pani pya", False)])

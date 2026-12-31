@@ -2,6 +2,9 @@
 
 What changed in Bio Mantra, newest first. The numbers are pull requests. The first build is in the [progress log](docs/progress.md), task by task.
 
+## 31 December 2026
+- The ten languages show as soon as nearly every sentence is ready, so one changed sentence no longer brings back the "being prepared" note. Long Tamil, Malayalam, Telugu and Kannada words stay in one piece on phones.
+
 ## 29 December 2026
 - All of India: a search bar on Today takes any village, town or city, photos count anywhere in the country, and points are counted by state. Tomorrow's air works everywhere: our own model near Greater Noida, the CAMS forecast elsewhere.
 - [Experts, in plain words](https://biomantra.vercel.app/learn): what the WHO, the IMD and government reports say, what it means and what one person can do. Paste any hard line and it is explained.
