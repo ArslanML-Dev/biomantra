@@ -901,6 +901,10 @@ html[lang="ur"] :is(p, h1, h2, h3, li, label, strong, .msg) { unicode-bidi: plai
 html:not(:lang(en), :lang(hi)) :is(h1, h2, h3, p, a, button, label, li, strong, span, td, th) { overflow-wrap: anywhere; }
 html:not(:lang(en), :lang(hi)) :is(h1, h2, h3) { line-height: 1.25; font-stretch: 100%; }
 html:not(:lang(en), :lang(hi)) .subnav a { flex: none; white-space: nowrap; }
+html:is(:lang(ta), :lang(ml), :lang(te), :lang(kn)) :is(h1, .view h1, .sky.long h1) { font-size: clamp(34px, 5vw, 80px); } /* long words stay in one piece */
+html:is(:lang(ta), :lang(ml), :lang(te), :lang(kn)) .dock a { font-size: 12px; font-stretch: 75%; }
+html:is(:lang(ta), :lang(ml), :lang(te), :lang(kn)) .dock a.report { padding: 0 8px; font-size: 14px; }
+html:lang(ml) .dock a:not(.report) { font-size: 10.5px; }
 
 /* experts, in plain words */
 .plainask label { display: block; font-size: 21px; font-weight: 650; }

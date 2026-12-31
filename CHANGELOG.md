@@ -3,6 +3,7 @@
 What changed in Bio Mantra, newest first. The numbers are pull requests. The first build is in the [progress log](docs/progress.md), task by task.
 
 ## 31 December 2026
+- The ten languages show as soon as nearly every sentence is ready, so one changed sentence no longer brings back the "being prepared" note. Long Tamil, Malayalam, Telugu and Kannada words stay in one piece on phones.
 - A harder test of the forecast and the first real test of the photo check, with the results on the [About page](https://biomantra.vercel.app/about) and in [docs/EVALUATION.md](docs/EVALUATION.md): past weather forecasts, stronger rivals, seasons, 12 cities, ground stations and 196 photos.
 - Today no longer says that tomorrow's number is "usually within 18". It now gives the average error against the air model (19) and against the ground station (38).
 
