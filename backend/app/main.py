@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, model_validator
 from app import accounts, audit, community, genai, hear, keys, languages, observe, scoring, security, staff, store, twofactor_api, verify
 from app.config import settings
 from app.db import BACKEND_DIR, EVERYONE, STATES, UNAVAILABLE, close_pool, get_conn, init_db, last_backup, storage_status
-from app.forecast import ForecastUnavailable, get_forecast, load_model
+from app.forecast import ForecastUnavailable, get_forecast, load_checks, load_model
 from app.tongues import Lang
 
 logger = logging.getLogger("biomantra")
@@ -266,7 +266,7 @@ def meta() -> dict:
         rows = conn.execute("SELECT id, name FROM institutions ORDER BY name").fetchall()
     institutions = [r for r in rows if r["name"] in (*STATES, EVERYONE)]  # the college departments of the first version stay for their members only
     return {"institutions": [dict(r) for r in institutions],
-            "model_metrics": load_model()[2], "location": {"lat": settings.LAT, "lon": settings.LON}}
+            "model_metrics": load_model()[2], "checks": load_checks(), "location": {"lat": settings.LAT, "lon": settings.LON}}
 
 
 def parse_client_time(value: str) -> datetime:

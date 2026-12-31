@@ -142,7 +142,7 @@ xychart-beta
 
 I picked LightGBM for the lowest error and the best recall on Poor-or-worse days, which are the days a warning actually matters. Linear regression is slightly better at the exact category, and I'd rather say that than hide it.
 
-My first model (PM2.5 at t+24 h, past features only) had MAE 30.02 and only tied linear regression. Adding next-24 h weather is what moved it. The full old-vs-new comparison and its caveats are in [docs/evidence/model_experiments.md](evidence/model_experiments.md). One honest caveat up front: training used the actual weather, while the live app uses a forecast, so these scores are optimistic.
+My first model (PM2.5 at t+24 h, past features only) had MAE 30.02 and only tied linear regression. Adding next-24 h weather is what moved it. The full old-vs-new comparison and its caveats are in [docs/evidence/model_experiments.md](evidence/model_experiments.md). This test used the actual weather, one rival rule and CAMS as the truth. The realistic test, with past weather forecasts, ground stations, seasons and 12 cities, gives an error of 19.4 against CAMS in the same period and 38.4 against the ground station: [docs/EVALUATION.md](EVALUATION.md).
 
 ## Where to find things
 
@@ -227,8 +227,8 @@ Dev builds allow cleartext http to the laptop. For a build against an https back
 Website on Vercel, backend on Render (Docker, `render.yaml`). How it is hosted, why the forecast is fetched from the browser, and how the free server is kept awake: [docs/DEPLOY.md](DEPLOY.md).
 
 ## Limitations
-- **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. History only starts in Aug 2022. No OpenWeather key was used.
-- **COCO stand-in classes:** YOLOv8n (COCO) has no sapling or dustbin class. "potted plant" stands in for a sapling, and bottles/cups/bowls/cutlery stand in for litter. Confidence is usually low (a clear plant scored 0.421), so many actions go to human review.
+- **Modelled data:** PM2.5 comes from Open-Meteo/CAMS model output for a grid cell, not a ground station. From March to August it shows far more dust around Delhi than the stations measure ([by how much](EVALUATION.md#by-season)). History only starts in Aug 2022. No OpenWeather key was used.
+- **COCO stand-in classes:** YOLOv8n (COCO) has no sapling or dustbin class. "potted plant" stands in for a sapling, and bottles/cups/bowls/cutlery stand in for litter. On 196 real photos the AI let through 4 to 14% of the real ones, and at most 15% of what it approved alone was right ([test](EVALUATION.md#the-photo-check)).
 - **Fraud gate:** server time, an outline of India and a perceptual hash raise the bar but can't stop everything, e.g. a photo of a screen, or a faked GPS position.
 - **Prototype scope:** accounts have no email or ID check, and the outline of India is a simple one, so places right at the border can be judged wrongly. The path to more users is in [docs/SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).
 - **Hourly outlook:** the 36-hour bars are Open-Meteo's CAMS model forecast, not our LightGBM model, which predicts only tomorrow's 24-hour mean.

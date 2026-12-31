@@ -41,7 +41,7 @@ The `/ai` addresses use Gemini, and fall back to fixed text or rules when it isn
 | `GET /open-data/hotspots.csv` | The same for a spreadsheet |
 | `GET /stats` | Checked actions, places cleaned and how long it took |
 | `GET /ai/digest` | The week in a paragraph, written from those numbers |
-| `GET /meta` | States and groups people can join, and the model's test results |
+| `GET /meta` | States and groups people can join, the model's test results, and the realistic tests of the forecast and the photo check |
 
 ## Accounts
 

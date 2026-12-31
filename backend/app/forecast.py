@@ -226,6 +226,30 @@ def load_model() -> tuple[lgb.Booster, list[str], dict]:
     return booster, features, metrics
 
 
+@lru_cache(maxsize=1)
+def load_checks() -> dict:
+    """The results of the realistic tests (backend/evaluation), cut down to what the website shows."""
+    tests = json.loads((MODELS_DIR / "evaluation.json").read_text(encoding="utf-8"))
+    photos = json.loads((MODELS_DIR / "photo_evaluation.json").read_text(encoding="utf-8"))
+    live, back = tests["live_model"], tests["backtest"]
+    ours, simple = "LightGBM, ECMWF forecast", "same as the last 24 h"
+    pick = ("days", "mae", "bias", "category")
+    return {
+        "cams_mae": live["readme_period_cams"]["ecmwf forecast"]["mae"],
+        "station_mae": live["since_march_station"]["ecmwf forecast"]["mae"],
+        "backtest": {"start": back["start"], "end": back["end"],
+                     "rows": [{"name": name, "cams": back["cams"][name]["mae"], "station": back["station"][name]["mae"]}
+                              for name in back["cams"]]},
+        "seasons": [{"season": s, "cams": {k: r[ours][k] for k in pick},
+                     "station": {k: back["seasons_station"][s][ours][k] for k in pick}, "simple_cams": r[simple]["mae"]}
+                    for s, r in back["seasons_cams"].items()],
+        "labels": back["confusion_labels"], "confusion_cams": back["confusion_cams"],
+        "confusion_station": back["confusion_station"],
+        "photos": {"count": photos["photos"], "by_person": photos["person_labels"] is not None,
+                   "claims": photos["person_labels"] or photos["source_labels"]},
+    }
+
+
 def hourly_frame(hourly: dict, fields: dict) -> pd.DataFrame:
     """Open-Meteo "hourly" JSON block -> table with our column names and a UTC hourly index."""
     df = pd.DataFrame({new: hourly[old] for old, new in fields.items()}, dtype=float)
@@ -391,7 +415,8 @@ def get_forecast(lat: float, lon: float, lang: str = "en", weather_hourly: dict 
         "category": core["category"], "tier": core["tier"], "color": core["color"],
         "reason": make_reason(core["category"], core["groups"], core["high"], lang),
         "tip": TIPS[core["tier"]][idx], "disclaimer": DISCLAIMER[idx],
-        "model": {"name": "lightgbm", "test_mae": core["test_mae"], "target": core["target"]},
+        "model": {"name": "lightgbm", "test_mae": core["test_mae"], "target": core["target"],
+                  "cams_mae": load_checks()["cams_mae"], "station_mae": load_checks()["station_mae"]},
         "history": core.get("history", []),
         "outlook": core.get("outlook", []), "best_window": best_window(core.get("outlook", [])),
         "outlook_source": "Open-Meteo CAMS hourly forecast",

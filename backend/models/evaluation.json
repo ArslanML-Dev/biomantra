@@ -1,0 +1,2895 @@
+{
+ "made_with": "python -m evaluation.forecast_eval",
+ "home": "Greater Noida",
+ "origin_hour_utc": 6,
+ "live_model": {
+  "readme_test_period": [
+   "2026-03-08",
+   "2026-10-25"
+  ],
+  "readme_period_cams": {
+   "actual weather": {
+    "days": 232,
+    "mae": 18.5,
+    "rmse": 25.8,
+    "bias": -7.7,
+    "r2": 0.69,
+    "category": 0.56,
+    "poor_recall": 0.78,
+    "poor_precision": 0.84
+   },
+   "gfs forecast": {
+    "days": 232,
+    "mae": 20.5,
+    "rmse": 28.4,
+    "bias": 2.9,
+    "r2": 0.62,
+    "category": 0.55,
+    "poor_recall": 0.82,
+    "poor_precision": 0.79
+   },
+   "ecmwf forecast": {
+    "days": 232,
+    "mae": 19.4,
+    "rmse": 27.4,
+    "bias": -6.5,
+    "r2": 0.65,
+    "category": 0.54,
+    "poor_recall": 0.77,
+    "poor_precision": 0.8
+   }
+  },
+  "later_days_cams": {
+   "actual weather": {
+    "days": 63,
+    "mae": 17.0,
+    "rmse": 20.4,
+    "bias": 0.2,
+    "r2": 0.78,
+    "category": 0.6,
+    "poor_recall": 0.98,
+    "poor_precision": 0.86
+   },
+   "gfs forecast": {
+    "days": 63,
+    "mae": 24.3,
+    "rmse": 31.5,
+    "bias": -17.1,
+    "r2": 0.48,
+    "category": 0.52,
+    "poor_recall": 0.82,
+    "poor_precision": 0.9
+   },
+   "ecmwf forecast": {
+    "days": 63,
+    "mae": 18.5,
+    "rmse": 22.8,
+    "bias": 5.3,
+    "r2": 0.73,
+    "category": 0.6,
+    "poor_recall": 0.98,
+    "poor_precision": 0.86
+   }
+  },
+  "since_march_station": {
+   "actual weather": {
+    "days": 233,
+    "mae": 37.2,
+    "rmse": 50.0,
+    "bias": 33.9,
+    "r2": -1.39,
+    "category": 0.33,
+    "poor_recall": 0.9,
+    "poor_precision": 0.25
+   },
+   "gfs forecast": {
+    "days": 233,
+    "mae": 47.1,
+    "rmse": 66.2,
+    "bias": 39.8,
+    "r2": -3.21,
+    "category": 0.28,
+    "poor_recall": 0.68,
+    "poor_precision": 0.19
+   },
+   "ecmwf forecast": {
+    "days": 233,
+    "mae": 38.4,
+    "rmse": 50.5,
+    "bias": 35.8,
+    "r2": -1.44,
+    "category": 0.33,
+    "poor_recall": 0.9,
+    "poor_precision": 0.25
+   }
+  },
+  "same_inputs_as_server": {
+   "from the archive": {
+    "days": 91,
+    "mae": 17.2,
+    "rmse": 21.4,
+    "bias": 3.5,
+    "r2": 0.72,
+    "category": 0.58,
+    "poor_recall": 0.91,
+    "poor_precision": 0.83
+   },
+   "as the server sees it": {
+    "days": 91,
+    "mae": 16.1,
+    "rmse": 20.7,
+    "bias": 3.7,
+    "r2": 0.74,
+    "category": 0.66,
+    "poor_recall": 0.92,
+    "poor_precision": 0.88
+   }
+  }
+ },
+ "backtest": {
+  "start": "2025-01-01",
+  "end": "2026-12-27",
+  "cams": {
+   "same as now": {
+    "days": 726,
+    "mae": 25.6,
+    "rmse": 34.4,
+    "bias": -13.2,
+    "r2": 0.43,
+    "category": 0.43,
+    "poor_recall": 0.65,
+    "poor_precision": 0.88
+   },
+   "same as the last 24 h": {
+    "days": 726,
+    "mae": 21.4,
+    "rmse": 30.9,
+    "bias": 0.1,
+    "r2": 0.54,
+    "category": 0.56,
+    "poor_recall": 0.8,
+    "poor_precision": 0.8
+   },
+   "usual for the date": {
+    "days": 726,
+    "mae": 33.9,
+    "rmse": 47.1,
+    "bias": -23.6,
+    "r2": -0.07,
+    "category": 0.35,
+    "poor_recall": 0.42,
+    "poor_precision": 0.73
+   },
+   "linear, past only": {
+    "days": 726,
+    "mae": 19.1,
+    "rmse": 27.5,
+    "bias": -6.8,
+    "r2": 0.63,
+    "category": 0.61,
+    "poor_recall": 0.78,
+    "poor_precision": 0.86
+   },
+   "LightGBM, past only": {
+    "days": 726,
+    "mae": 18.6,
+    "rmse": 26.1,
+    "bias": -4.7,
+    "r2": 0.67,
+    "category": 0.6,
+    "poor_recall": 0.81,
+    "poor_precision": 0.84
+   },
+   "LightGBM, actual weather": {
+    "days": 726,
+    "mae": 17.7,
+    "rmse": 25.8,
+    "bias": -5.2,
+    "r2": 0.68,
+    "category": 0.59,
+    "poor_recall": 0.75,
+    "poor_precision": 0.82
+   },
+   "linear, ECMWF forecast": {
+    "days": 726,
+    "mae": 18.8,
+    "rmse": 27.1,
+    "bias": -3.1,
+    "r2": 0.65,
+    "category": 0.6,
+    "poor_recall": 0.83,
+    "poor_precision": 0.82
+   },
+   "LightGBM, ECMWF forecast": {
+    "days": 726,
+    "mae": 18.6,
+    "rmse": 27.1,
+    "bias": -4.2,
+    "r2": 0.65,
+    "category": 0.57,
+    "poor_recall": 0.76,
+    "poor_precision": 0.8
+   },
+   "linear, GFS forecast": {
+    "days": 726,
+    "mae": 21.4,
+    "rmse": 30.7,
+    "bias": -13.7,
+    "r2": 0.54,
+    "category": 0.52,
+    "poor_recall": 0.65,
+    "poor_precision": 0.89
+   },
+   "LightGBM, GFS forecast": {
+    "days": 726,
+    "mae": 21.2,
+    "rmse": 31.1,
+    "bias": -7.2,
+    "r2": 0.53,
+    "category": 0.56,
+    "poor_recall": 0.71,
+    "poor_precision": 0.87
+   }
+  },
+  "station": {
+   "same as now": {
+    "days": 566,
+    "mae": 49.5,
+    "rmse": 72.1,
+    "bias": 12.9,
+    "r2": -0.62,
+    "category": 0.29,
+    "poor_recall": 0.35,
+    "poor_precision": 0.25
+   },
+   "same as the last 24 h": {
+    "days": 566,
+    "mae": 48.1,
+    "rmse": 66.6,
+    "bias": 25.7,
+    "r2": -0.38,
+    "category": 0.28,
+    "poor_recall": 0.69,
+    "poor_precision": 0.35
+   },
+   "usual for the date": {
+    "days": 566,
+    "mae": 27.9,
+    "rmse": 43.4,
+    "bias": 0.7,
+    "r2": 0.42,
+    "category": 0.38,
+    "poor_recall": 0.79,
+    "poor_precision": 0.81
+   },
+   "linear, past only": {
+    "days": 566,
+    "mae": 42.2,
+    "rmse": 59.5,
+    "bias": 18.9,
+    "r2": -0.1,
+    "category": 0.29,
+    "poor_recall": 0.68,
+    "poor_precision": 0.39
+   },
+   "LightGBM, past only": {
+    "days": 566,
+    "mae": 43.8,
+    "rmse": 61.7,
+    "bias": 21.2,
+    "r2": -0.18,
+    "category": 0.31,
+    "poor_recall": 0.71,
+    "poor_precision": 0.39
+   },
+   "LightGBM, actual weather": {
+    "days": 566,
+    "mae": 39.5,
+    "rmse": 56.0,
+    "bias": 20.0,
+    "r2": 0.03,
+    "category": 0.34,
+    "poor_recall": 0.74,
+    "poor_precision": 0.43
+   },
+   "linear, ECMWF forecast": {
+    "days": 566,
+    "mae": 43.8,
+    "rmse": 60.4,
+    "bias": 22.6,
+    "r2": -0.14,
+    "category": 0.26,
+    "poor_recall": 0.73,
+    "poor_precision": 0.38
+   },
+   "LightGBM, ECMWF forecast": {
+    "days": 566,
+    "mae": 40.0,
+    "rmse": 56.0,
+    "bias": 21.0,
+    "r2": 0.02,
+    "category": 0.35,
+    "poor_recall": 0.76,
+    "poor_precision": 0.43
+   },
+   "linear, GFS forecast": {
+    "days": 566,
+    "mae": 39.3,
+    "rmse": 57.0,
+    "bias": 12.1,
+    "r2": -0.01,
+    "category": 0.32,
+    "poor_recall": 0.54,
+    "poor_precision": 0.4
+   },
+   "LightGBM, GFS forecast": {
+    "days": 566,
+    "mae": 47.3,
+    "rmse": 68.4,
+    "bias": 20.0,
+    "r2": -0.45,
+    "category": 0.28,
+    "poor_recall": 0.54,
+    "poor_precision": 0.34
+   }
+  },
+  "seasons_cams": {
+   "Winter": {
+    "same as now": {
+     "days": 176,
+     "mae": 27.8,
+     "rmse": 36.6,
+     "bias": -19.6,
+     "r2": 0.37,
+     "category": 0.45,
+     "poor_recall": 0.66,
+     "poor_precision": 0.95
+    },
+    "same as the last 24 h": {
+     "days": 176,
+     "mae": 25.5,
+     "rmse": 36.9,
+     "bias": 1.0,
+     "r2": 0.35,
+     "category": 0.56,
+     "poor_recall": 0.86,
+     "poor_precision": 0.85
+    },
+    "usual for the date": {
+     "days": 176,
+     "mae": 29.9,
+     "rmse": 40.6,
+     "bias": -10.0,
+     "r2": 0.22,
+     "category": 0.41,
+     "poor_recall": 0.93,
+     "poor_precision": 0.78
+    },
+    "linear, past only": {
+     "days": 176,
+     "mae": 21.5,
+     "rmse": 31.3,
+     "bias": -5.8,
+     "r2": 0.54,
+     "category": 0.64,
+     "poor_recall": 0.85,
+     "poor_precision": 0.87
+    },
+    "LightGBM, past only": {
+     "days": 176,
+     "mae": 21.1,
+     "rmse": 29.0,
+     "bias": -3.7,
+     "r2": 0.6,
+     "category": 0.62,
+     "poor_recall": 0.9,
+     "poor_precision": 0.83
+    },
+    "LightGBM, actual weather": {
+     "days": 176,
+     "mae": 17.9,
+     "rmse": 23.1,
+     "bias": 1.9,
+     "r2": 0.75,
+     "category": 0.62,
+     "poor_recall": 0.91,
+     "poor_precision": 0.81
+    },
+    "linear, ECMWF forecast": {
+     "days": 176,
+     "mae": 20.5,
+     "rmse": 29.2,
+     "bias": -2.6,
+     "r2": 0.6,
+     "category": 0.63,
+     "poor_recall": 0.93,
+     "poor_precision": 0.85
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 176,
+     "mae": 18.3,
+     "rmse": 23.7,
+     "bias": 2.8,
+     "r2": 0.73,
+     "category": 0.62,
+     "poor_recall": 0.9,
+     "poor_precision": 0.8
+    },
+    "linear, GFS forecast": {
+     "days": 176,
+     "mae": 22.8,
+     "rmse": 33.3,
+     "bias": -14.6,
+     "r2": 0.48,
+     "category": 0.56,
+     "poor_recall": 0.74,
+     "poor_precision": 0.93
+    },
+    "LightGBM, GFS forecast": {
+     "days": 176,
+     "mae": 24.7,
+     "rmse": 34.1,
+     "bias": -19.0,
+     "r2": 0.45,
+     "category": 0.51,
+     "poor_recall": 0.65,
+     "poor_precision": 0.93
+    }
+   },
+   "Pre-monsoon": {
+    "same as now": {
+     "days": 184,
+     "mae": 28.0,
+     "rmse": 37.4,
+     "bias": -8.8,
+     "r2": 0.19,
+     "category": 0.45,
+     "poor_recall": 0.71,
+     "poor_precision": 0.85
+    },
+    "same as the last 24 h": {
+     "days": 184,
+     "mae": 27.1,
+     "rmse": 37.3,
+     "bias": -0.3,
+     "r2": 0.19,
+     "category": 0.51,
+     "poor_recall": 0.77,
+     "poor_precision": 0.78
+    },
+    "usual for the date": {
+     "days": 184,
+     "mae": 50.5,
+     "rmse": 64.0,
+     "bias": -49.1,
+     "r2": -1.39,
+     "category": 0.15,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "linear, past only": {
+     "days": 184,
+     "mae": 24.7,
+     "rmse": 33.6,
+     "bias": -13.5,
+     "r2": 0.34,
+     "category": 0.57,
+     "poor_recall": 0.75,
+     "poor_precision": 0.89
+    },
+    "LightGBM, past only": {
+     "days": 184,
+     "mae": 23.9,
+     "rmse": 32.2,
+     "bias": -7.2,
+     "r2": 0.39,
+     "category": 0.58,
+     "poor_recall": 0.77,
+     "poor_precision": 0.85
+    },
+    "LightGBM, actual weather": {
+     "days": 184,
+     "mae": 25.5,
+     "rmse": 36.9,
+     "bias": -15.8,
+     "r2": 0.2,
+     "category": 0.52,
+     "poor_recall": 0.61,
+     "poor_precision": 0.85
+    },
+    "linear, ECMWF forecast": {
+     "days": 184,
+     "mae": 25.0,
+     "rmse": 34.8,
+     "bias": -10.4,
+     "r2": 0.29,
+     "category": 0.53,
+     "poor_recall": 0.76,
+     "poor_precision": 0.83
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 184,
+     "mae": 26.3,
+     "rmse": 38.4,
+     "bias": -16.0,
+     "r2": 0.14,
+     "category": 0.53,
+     "poor_recall": 0.64,
+     "poor_precision": 0.84
+    },
+    "linear, GFS forecast": {
+     "days": 184,
+     "mae": 29.7,
+     "rmse": 39.8,
+     "bias": -22.4,
+     "r2": 0.07,
+     "category": 0.41,
+     "poor_recall": 0.57,
+     "poor_precision": 0.88
+    },
+    "LightGBM, GFS forecast": {
+     "days": 184,
+     "mae": 27.5,
+     "rmse": 38.8,
+     "bias": -4.7,
+     "r2": 0.12,
+     "category": 0.54,
+     "poor_recall": 0.71,
+     "poor_precision": 0.84
+    }
+   },
+   "Monsoon": {
+    "same as now": {
+     "days": 244,
+     "mae": 20.3,
+     "rmse": 29.9,
+     "bias": -5.2,
+     "r2": 0.45,
+     "category": 0.48,
+     "poor_recall": 0.84,
+     "poor_precision": 0.84
+    },
+    "same as the last 24 h": {
+     "days": 244,
+     "mae": 16.2,
+     "rmse": 23.3,
+     "bias": 0.3,
+     "r2": 0.66,
+     "category": 0.59,
+     "poor_recall": 0.82,
+     "poor_precision": 0.81
+    },
+    "usual for the date": {
+     "days": 244,
+     "mae": 29.5,
+     "rmse": 43.0,
+     "bias": -21.4,
+     "r2": -0.15,
+     "category": 0.45,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "linear, past only": {
+     "days": 244,
+     "mae": 14.9,
+     "rmse": 22.0,
+     "bias": -3.6,
+     "r2": 0.7,
+     "category": 0.6,
+     "poor_recall": 0.71,
+     "poor_precision": 0.82
+    },
+    "LightGBM, past only": {
+     "days": 244,
+     "mae": 14.2,
+     "rmse": 20.7,
+     "bias": -3.9,
+     "r2": 0.74,
+     "category": 0.59,
+     "poor_recall": 0.77,
+     "poor_precision": 0.86
+    },
+    "LightGBM, actual weather": {
+     "days": 244,
+     "mae": 13.9,
+     "rmse": 20.6,
+     "bias": -5.5,
+     "r2": 0.74,
+     "category": 0.61,
+     "poor_recall": 0.62,
+     "poor_precision": 0.81
+    },
+    "linear, ECMWF forecast": {
+     "days": 244,
+     "mae": 14.7,
+     "rmse": 21.7,
+     "bias": 0.8,
+     "r2": 0.71,
+     "category": 0.61,
+     "poor_recall": 0.8,
+     "poor_precision": 0.79
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 244,
+     "mae": 14.7,
+     "rmse": 21.9,
+     "bias": -5.0,
+     "r2": 0.7,
+     "category": 0.57,
+     "poor_recall": 0.66,
+     "poor_precision": 0.84
+    },
+    "linear, GFS forecast": {
+     "days": 244,
+     "mae": 16.4,
+     "rmse": 23.9,
+     "bias": -8.3,
+     "r2": 0.64,
+     "category": 0.55,
+     "poor_recall": 0.62,
+     "poor_precision": 0.81
+    },
+    "LightGBM, GFS forecast": {
+     "days": 244,
+     "mae": 16.8,
+     "rmse": 26.2,
+     "bias": 0.4,
+     "r2": 0.57,
+     "category": 0.6,
+     "poor_recall": 0.8,
+     "poor_precision": 0.87
+    }
+   },
+   "Post-monsoon": {
+    "same as now": {
+     "days": 122,
+     "mae": 29.5,
+     "rmse": 35.0,
+     "bias": -26.5,
+     "r2": -0.02,
+     "category": 0.25,
+     "poor_recall": 0.35,
+     "poor_precision": 0.88
+    },
+    "same as the last 24 h": {
+     "days": 122,
+     "mae": 17.6,
+     "rmse": 23.3,
+     "bias": -1.1,
+     "r2": 0.55,
+     "category": 0.58,
+     "poor_recall": 0.73,
+     "poor_precision": 0.75
+    },
+    "usual for the date": {
+     "days": 122,
+     "mae": 23.8,
+     "rmse": 30.6,
+     "bias": -9.2,
+     "r2": 0.22,
+     "category": 0.35,
+     "poor_recall": 0.72,
+     "poor_precision": 0.65
+    },
+    "linear, past only": {
+     "days": 122,
+     "mae": 15.8,
+     "rmse": 20.4,
+     "bias": -4.7,
+     "r2": 0.65,
+     "category": 0.64,
+     "poor_recall": 0.78,
+     "poor_precision": 0.81
+    },
+    "LightGBM, past only": {
+     "days": 122,
+     "mae": 15.8,
+     "rmse": 20.2,
+     "bias": -3.8,
+     "r2": 0.66,
+     "category": 0.64,
+     "poor_recall": 0.75,
+     "poor_precision": 0.82
+    },
+    "LightGBM, actual weather": {
+     "days": 122,
+     "mae": 13.3,
+     "rmse": 16.7,
+     "bias": 1.0,
+     "r2": 0.77,
+     "category": 0.63,
+     "poor_recall": 0.85,
+     "poor_precision": 0.78
+    },
+    "linear, ECMWF forecast": {
+     "days": 122,
+     "mae": 14.9,
+     "rmse": 19.2,
+     "bias": -0.4,
+     "r2": 0.69,
+     "category": 0.65,
+     "poor_recall": 0.82,
+     "poor_precision": 0.78
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 122,
+     "mae": 15.1,
+     "rmse": 19.4,
+     "bias": 5.1,
+     "r2": 0.69,
+     "category": 0.58,
+     "poor_recall": 0.82,
+     "poor_precision": 0.73
+    },
+    "linear, GFS forecast": {
+     "days": 122,
+     "mae": 16.8,
+     "rmse": 22.0,
+     "bias": -10.2,
+     "r2": 0.6,
+     "category": 0.59,
+     "poor_recall": 0.65,
+     "poor_precision": 0.89
+    },
+    "LightGBM, GFS forecast": {
+     "days": 122,
+     "mae": 15.5,
+     "rmse": 21.0,
+     "bias": -9.1,
+     "r2": 0.63,
+     "category": 0.59,
+     "poor_recall": 0.73,
+     "poor_precision": 0.85
+    }
+   }
+  },
+  "seasons_station": {
+   "Winter": {
+    "same as now": {
+     "days": 98,
+     "mae": 37.2,
+     "rmse": 51.2,
+     "bias": -23.8,
+     "r2": 0.16,
+     "category": 0.35,
+     "poor_recall": 0.52,
+     "poor_precision": 0.94
+    },
+    "same as the last 24 h": {
+     "days": 98,
+     "mae": 36.2,
+     "rmse": 48.1,
+     "bias": -1.6,
+     "r2": 0.26,
+     "category": 0.4,
+     "poor_recall": 0.77,
+     "poor_precision": 0.82
+    },
+    "usual for the date": {
+     "days": 98,
+     "mae": 36.1,
+     "rmse": 48.7,
+     "bias": -12.1,
+     "r2": 0.24,
+     "category": 0.37,
+     "poor_recall": 0.89,
+     "poor_precision": 0.79
+    },
+    "linear, past only": {
+     "days": 98,
+     "mae": 33.2,
+     "rmse": 44.5,
+     "bias": -6.6,
+     "r2": 0.36,
+     "category": 0.4,
+     "poor_recall": 0.75,
+     "poor_precision": 0.85
+    },
+    "LightGBM, past only": {
+     "days": 98,
+     "mae": 31.6,
+     "rmse": 42.7,
+     "bias": -4.2,
+     "r2": 0.42,
+     "category": 0.49,
+     "poor_recall": 0.89,
+     "poor_precision": 0.87
+    },
+    "LightGBM, actual weather": {
+     "days": 98,
+     "mae": 31.2,
+     "rmse": 39.7,
+     "bias": 2.4,
+     "r2": 0.49,
+     "category": 0.54,
+     "poor_recall": 0.85,
+     "poor_precision": 0.8
+    },
+    "linear, ECMWF forecast": {
+     "days": 98,
+     "mae": 33.1,
+     "rmse": 44.0,
+     "bias": -3.8,
+     "r2": 0.38,
+     "category": 0.4,
+     "poor_recall": 0.85,
+     "poor_precision": 0.85
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 98,
+     "mae": 33.2,
+     "rmse": 41.8,
+     "bias": 3.4,
+     "r2": 0.44,
+     "category": 0.5,
+     "poor_recall": 0.87,
+     "poor_precision": 0.8
+    },
+    "linear, GFS forecast": {
+     "days": 98,
+     "mae": 34.1,
+     "rmse": 47.1,
+     "bias": -15.3,
+     "r2": 0.29,
+     "category": 0.38,
+     "poor_recall": 0.62,
+     "poor_precision": 0.9
+    },
+    "LightGBM, GFS forecast": {
+     "days": 98,
+     "mae": 36.9,
+     "rmse": 48.7,
+     "bias": -18.3,
+     "r2": 0.24,
+     "category": 0.29,
+     "poor_recall": 0.56,
+     "poor_precision": 0.85
+    }
+   },
+   "Pre-monsoon": {
+    "same as now": {
+     "days": 165,
+     "mae": 68.1,
+     "rmse": 91.4,
+     "bias": 58.8,
+     "r2": -3.73,
+     "category": 0.13,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "same as the last 24 h": {
+     "days": 165,
+     "mae": 73.8,
+     "rmse": 91.3,
+     "bias": 67.7,
+     "r2": -3.73,
+     "category": 0.1,
+     "poor_recall": 0.67,
+     "poor_precision": 0.02
+    },
+    "usual for the date": {
+     "days": 165,
+     "mae": 27.8,
+     "rmse": 45.8,
+     "bias": 18.5,
+     "r2": -0.19,
+     "category": 0.29,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "linear, past only": {
+     "days": 165,
+     "mae": 61.1,
+     "rmse": 78.3,
+     "bias": 54.5,
+     "r2": -2.47,
+     "category": 0.07,
+     "poor_recall": 0.67,
+     "poor_precision": 0.02
+    },
+    "LightGBM, past only": {
+     "days": 165,
+     "mae": 67.0,
+     "rmse": 84.2,
+     "bias": 60.4,
+     "r2": -3.02,
+     "category": 0.08,
+     "poor_recall": 0.67,
+     "poor_precision": 0.02
+    },
+    "LightGBM, actual weather": {
+     "days": 165,
+     "mae": 57.8,
+     "rmse": 72.8,
+     "bias": 51.3,
+     "r2": -2.01,
+     "category": 0.1,
+     "poor_recall": 0.33,
+     "poor_precision": 0.01
+    },
+    "linear, ECMWF forecast": {
+     "days": 165,
+     "mae": 63.7,
+     "rmse": 79.5,
+     "bias": 57.4,
+     "r2": -2.58,
+     "category": 0.08,
+     "poor_recall": 0.67,
+     "poor_precision": 0.02
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 165,
+     "mae": 57.7,
+     "rmse": 72.3,
+     "bias": 51.3,
+     "r2": -1.96,
+     "category": 0.09,
+     "poor_recall": 0.33,
+     "poor_precision": 0.01
+    },
+    "linear, GFS forecast": {
+     "days": 165,
+     "mae": 53.2,
+     "rmse": 71.5,
+     "bias": 45.4,
+     "r2": -1.9,
+     "category": 0.12,
+     "poor_recall": 0.33,
+     "poor_precision": 0.02
+    },
+    "LightGBM, GFS forecast": {
+     "days": 165,
+     "mae": 69.7,
+     "rmse": 89.4,
+     "bias": 63.1,
+     "r2": -3.53,
+     "category": 0.08,
+     "poor_recall": 0.67,
+     "poor_precision": 0.02
+    }
+   },
+   "Monsoon": {
+    "same as now": {
+     "days": 199,
+     "mae": 34.8,
+     "rmse": 56.8,
+     "bias": 27.3,
+     "r2": -13.8,
+     "category": 0.44,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "same as the last 24 h": {
+     "days": 199,
+     "mae": 34.6,
+     "rmse": 48.9,
+     "bias": 31.7,
+     "r2": -9.98,
+     "category": 0.34,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "usual for the date": {
+     "days": 199,
+     "mae": 15.0,
+     "rmse": 18.3,
+     "bias": 10.3,
+     "r2": -0.53,
+     "category": 0.5,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "linear, past only": {
+     "days": 199,
+     "mae": 30.1,
+     "rmse": 43.2,
+     "bias": 27.6,
+     "r2": -7.58,
+     "category": 0.38,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "LightGBM, past only": {
+     "days": 199,
+     "mae": 30.5,
+     "rmse": 44.3,
+     "bias": 27.8,
+     "r2": -8.02,
+     "category": 0.4,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "LightGBM, actual weather": {
+     "days": 199,
+     "mae": 28.4,
+     "rmse": 42.0,
+     "bias": 25.8,
+     "r2": -7.09,
+     "category": 0.41,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "linear, ECMWF forecast": {
+     "days": 199,
+     "mae": 33.3,
+     "rmse": 46.5,
+     "bias": 32.1,
+     "r2": -8.91,
+     "category": 0.31,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 199,
+     "mae": 28.8,
+     "rmse": 41.8,
+     "bias": 26.2,
+     "r2": -7.0,
+     "category": 0.44,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "linear, GFS forecast": {
+     "days": 199,
+     "mae": 26.7,
+     "rmse": 39.0,
+     "bias": 23.0,
+     "r2": -5.96,
+     "category": 0.44,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "LightGBM, GFS forecast": {
+     "days": 199,
+     "mae": 34.7,
+     "rmse": 55.9,
+     "bias": 31.7,
+     "r2": -13.33,
+     "category": 0.42,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    }
+   },
+   "Post-monsoon": {
+    "same as now": {
+     "days": 104,
+     "mae": 59.8,
+     "rmse": 80.2,
+     "bias": -52.7,
+     "r2": -0.6,
+     "category": 0.18,
+     "poor_recall": 0.21,
+     "poor_precision": 0.7
+    },
+    "same as the last 24 h": {
+     "days": 104,
+     "mae": 44.1,
+     "rmse": 64.6,
+     "bias": -26.5,
+     "r2": -0.04,
+     "category": 0.35,
+     "poor_recall": 0.64,
+     "poor_precision": 0.84
+    },
+    "usual for the date": {
+     "days": 104,
+     "mae": 44.9,
+     "rmse": 63.6,
+     "bias": -33.6,
+     "r2": -0.01,
+     "category": 0.31,
+     "poor_recall": 0.74,
+     "poor_precision": 0.83
+    },
+    "linear, past only": {
+     "days": 104,
+     "mae": 43.9,
+     "rmse": 64.0,
+     "bias": -30.3,
+     "r2": -0.02,
+     "category": 0.37,
+     "poor_recall": 0.62,
+     "poor_precision": 0.84
+    },
+    "LightGBM, past only": {
+     "days": 104,
+     "mae": 43.8,
+     "rmse": 63.3,
+     "bias": -29.4,
+     "r2": -0.0,
+     "category": 0.33,
+     "poor_recall": 0.56,
+     "poor_precision": 0.8
+    },
+    "LightGBM, actual weather": {
+     "days": 104,
+     "mae": 39.5,
+     "rmse": 61.5,
+     "bias": -24.1,
+     "r2": 0.06,
+     "category": 0.4,
+     "poor_recall": 0.67,
+     "poor_precision": 0.81
+    },
+    "linear, ECMWF forecast": {
+     "days": 104,
+     "mae": 42.3,
+     "rmse": 62.5,
+     "bias": -26.0,
+     "r2": 0.03,
+     "category": 0.33,
+     "poor_recall": 0.64,
+     "poor_precision": 0.79
+    },
+    "LightGBM, ECMWF forecast": {
+     "days": 104,
+     "mae": 39.9,
+     "rmse": 61.6,
+     "bias": -20.2,
+     "r2": 0.05,
+     "category": 0.43,
+     "poor_recall": 0.7,
+     "poor_precision": 0.82
+    },
+    "linear, GFS forecast": {
+     "days": 104,
+     "mae": 46.5,
+     "rmse": 67.8,
+     "bias": -35.8,
+     "r2": -0.15,
+     "category": 0.35,
+     "poor_recall": 0.48,
+     "poor_precision": 0.89
+    },
+    "LightGBM, GFS forecast": {
+     "days": 104,
+     "mae": 45.7,
+     "rmse": 67.4,
+     "bias": -34.9,
+     "r2": -0.13,
+     "category": 0.32,
+     "poor_recall": 0.53,
+     "poor_precision": 0.83
+    }
+   }
+  },
+  "gain_over_last_24h_95": [
+   1.4,
+   4.3
+  ],
+  "gain_over_past_only_95": [
+   -1.2,
+   1.2
+  ],
+  "confusion_labels": [
+   "Good",
+   "Satisfactory",
+   "Moderately polluted",
+   "Poor",
+   "Very poor",
+   "Severe"
+  ],
+  "confusion_cams": [
+   [
+    23,
+    12,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    27,
+    86,
+    27,
+    3,
+    0,
+    0
+   ],
+   [
+    0,
+    31,
+    122,
+    50,
+    10,
+    0
+   ],
+   [
+    0,
+    6,
+    55,
+    68,
+    34,
+    0
+   ],
+   [
+    0,
+    0,
+    19,
+    34,
+    118,
+    0
+   ],
+   [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+   ]
+  ],
+  "confusion_station": [
+   [
+    35,
+    43,
+    47,
+    18,
+    12,
+    0
+   ],
+   [
+    7,
+    60,
+    68,
+    40,
+    32,
+    0
+   ],
+   [
+    0,
+    4,
+    38,
+    18,
+    13,
+    0
+   ],
+   [
+    0,
+    0,
+    14,
+    21,
+    14,
+    0
+   ],
+   [
+    0,
+    1,
+    13,
+    16,
+    42,
+    0
+   ],
+   [
+    0,
+    0,
+    3,
+    3,
+    4,
+    0
+   ]
+  ]
+ },
+ "with_cams_forecast": {
+  "start": "2026-09-28",
+  "end": "2026-12-27",
+  "cams": {
+   "same as now": {
+    "days": 91,
+    "mae": 31.7,
+    "rmse": 38.2,
+    "bias": -24.9,
+    "r2": 0.13,
+    "category": 0.33,
+    "poor_recall": 0.53,
+    "poor_precision": 0.9
+   },
+   "same as the last 24 h": {
+    "days": 91,
+    "mae": 22.7,
+    "rmse": 29.6,
+    "bias": -0.8,
+    "r2": 0.47,
+    "category": 0.51,
+    "poor_recall": 0.75,
+    "poor_precision": 0.77
+   },
+   "usual for the date": {
+    "days": 91,
+    "mae": 31.2,
+    "rmse": 39.3,
+    "bias": -13.5,
+    "r2": 0.07,
+    "category": 0.27,
+    "poor_recall": 0.81,
+    "poor_precision": 0.72
+   },
+   "linear, past only": {
+    "days": 91,
+    "mae": 20.9,
+    "rmse": 26.6,
+    "bias": -5.6,
+    "r2": 0.58,
+    "category": 0.55,
+    "poor_recall": 0.83,
+    "poor_precision": 0.83
+   },
+   "LightGBM, past only": {
+    "days": 91,
+    "mae": 19.8,
+    "rmse": 25.6,
+    "bias": -3.6,
+    "r2": 0.61,
+    "category": 0.55,
+    "poor_recall": 0.81,
+    "poor_precision": 0.84
+   },
+   "LightGBM, actual weather": {
+    "days": 91,
+    "mae": 15.7,
+    "rmse": 19.1,
+    "bias": -2.2,
+    "r2": 0.78,
+    "category": 0.64,
+    "poor_recall": 0.89,
+    "poor_precision": 0.85
+   },
+   "linear, ECMWF forecast": {
+    "days": 91,
+    "mae": 19.6,
+    "rmse": 25.2,
+    "bias": -2.2,
+    "r2": 0.62,
+    "category": 0.57,
+    "poor_recall": 0.85,
+    "poor_precision": 0.79
+   },
+   "LightGBM, ECMWF forecast": {
+    "days": 91,
+    "mae": 16.3,
+    "rmse": 20.3,
+    "bias": 2.1,
+    "r2": 0.75,
+    "category": 0.6,
+    "poor_recall": 0.89,
+    "poor_precision": 0.81
+   },
+   "linear, GFS forecast": {
+    "days": 91,
+    "mae": 22.2,
+    "rmse": 27.9,
+    "bias": -11.3,
+    "r2": 0.53,
+    "category": 0.53,
+    "poor_recall": 0.72,
+    "poor_precision": 0.88
+   },
+   "LightGBM, GFS forecast": {
+    "days": 91,
+    "mae": 21.6,
+    "rmse": 27.6,
+    "bias": -12.2,
+    "r2": 0.54,
+    "category": 0.52,
+    "poor_recall": 0.77,
+    "poor_precision": 0.85
+   },
+   "CAMS own forecast": {
+    "days": 91,
+    "mae": 13.5,
+    "rmse": 17.8,
+    "bias": -7.8,
+    "r2": 0.81,
+    "category": 0.71,
+    "poor_recall": 0.81,
+    "poor_precision": 0.91
+   }
+  },
+  "station": {
+   "same as now": {
+    "days": 68,
+    "mae": 27.3,
+    "rmse": 33.7,
+    "bias": -9.3,
+    "r2": 0.14,
+    "category": 0.35,
+    "poor_recall": 0.4,
+    "poor_precision": 0.6
+   },
+   "same as the last 24 h": {
+    "days": 68,
+    "mae": 28.2,
+    "rmse": 36.1,
+    "bias": 15.5,
+    "r2": 0.01,
+    "category": 0.43,
+    "poor_recall": 0.8,
+    "poor_precision": 0.65
+   },
+   "usual for the date": {
+    "days": 68,
+    "mae": 23.8,
+    "rmse": 31.4,
+    "bias": 4.1,
+    "r2": 0.26,
+    "category": 0.47,
+    "poor_recall": 0.93,
+    "poor_precision": 0.62
+   },
+   "linear, past only": {
+    "days": 68,
+    "mae": 23.8,
+    "rmse": 30.4,
+    "bias": 10.8,
+    "r2": 0.3,
+    "category": 0.49,
+    "poor_recall": 0.87,
+    "poor_precision": 0.68
+   },
+   "LightGBM, past only": {
+    "days": 68,
+    "mae": 25.3,
+    "rmse": 32.4,
+    "bias": 12.5,
+    "r2": 0.21,
+    "category": 0.44,
+    "poor_recall": 0.77,
+    "poor_precision": 0.66
+   },
+   "LightGBM, actual weather": {
+    "days": 68,
+    "mae": 23.2,
+    "rmse": 30.6,
+    "bias": 15.5,
+    "r2": 0.29,
+    "category": 0.49,
+    "poor_recall": 0.9,
+    "poor_precision": 0.69
+   },
+   "linear, ECMWF forecast": {
+    "days": 68,
+    "mae": 24.5,
+    "rmse": 31.2,
+    "bias": 14.5,
+    "r2": 0.26,
+    "category": 0.43,
+    "poor_recall": 0.87,
+    "poor_precision": 0.63
+   },
+   "LightGBM, ECMWF forecast": {
+    "days": 68,
+    "mae": 26.0,
+    "rmse": 34.9,
+    "bias": 20.4,
+    "r2": 0.08,
+    "category": 0.53,
+    "poor_recall": 1.0,
+    "poor_precision": 0.71
+   },
+   "linear, GFS forecast": {
+    "days": 68,
+    "mae": 22.4,
+    "rmse": 28.8,
+    "bias": 5.3,
+    "r2": 0.37,
+    "category": 0.49,
+    "poor_recall": 0.73,
+    "poor_precision": 0.79
+   },
+   "LightGBM, GFS forecast": {
+    "days": 68,
+    "mae": 23.4,
+    "rmse": 29.6,
+    "bias": 4.6,
+    "r2": 0.34,
+    "category": 0.38,
+    "poor_recall": 0.7,
+    "poor_precision": 0.66
+   },
+   "CAMS own forecast": {
+    "days": 68,
+    "mae": 25.3,
+    "rmse": 31.4,
+    "bias": 10.8,
+    "r2": 0.25,
+    "category": 0.4,
+    "poor_recall": 0.73,
+    "poor_precision": 0.61
+   }
+  },
+  "cams_gain_over_ours_95": [
+   -0.3,
+   5.9
+  ]
+ },
+ "places": [
+  {
+   "place": "Greater Noida",
+   "where": "home",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 19.2,
+     "rmse": 26.5,
+     "bias": -4.0,
+     "r2": 0.68,
+     "category": 0.55,
+     "poor_recall": 0.83,
+     "poor_precision": 0.82
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 23.5,
+     "rmse": 31.8,
+     "bias": 0.1,
+     "r2": 0.55,
+     "category": 0.5,
+     "poor_recall": 0.77,
+     "poor_precision": 0.77
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 233,
+     "mae": 38.4,
+     "rmse": 50.5,
+     "bias": 35.8,
+     "r2": -1.44,
+     "category": 0.33,
+     "poor_recall": 0.9,
+     "poor_precision": 0.25
+    },
+    "same as the last 24 h": {
+     "days": 233,
+     "mae": 45.2,
+     "rmse": 60.7,
+     "bias": 39.9,
+     "r2": -2.54,
+     "category": 0.27,
+     "poor_recall": 0.77,
+     "poor_precision": 0.21
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 17.2,
+     "rmse": 21.4,
+     "bias": 3.5,
+     "r2": 0.72,
+     "category": 0.58,
+     "poor_recall": 0.91,
+     "poor_precision": 0.83
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 22.7,
+     "rmse": 29.6,
+     "bias": -0.8,
+     "r2": 0.47,
+     "category": 0.51,
+     "poor_recall": 0.75,
+     "poor_precision": 0.77
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 13.5,
+     "rmse": 17.8,
+     "bias": -7.8,
+     "r2": 0.81,
+     "category": 0.71,
+     "poor_recall": 0.81,
+     "poor_precision": 0.91
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 68,
+     "mae": 26.9,
+     "rmse": 36.3,
+     "bias": 21.8,
+     "r2": 0.0,
+     "category": 0.53,
+     "poor_recall": 0.93,
+     "poor_precision": 0.68
+    },
+    "same as the last 24 h": {
+     "days": 68,
+     "mae": 28.2,
+     "rmse": 36.1,
+     "bias": 15.5,
+     "r2": 0.01,
+     "category": 0.43,
+     "poor_recall": 0.8,
+     "poor_precision": 0.65
+    },
+    "CAMS own forecast": {
+     "days": 68,
+     "mae": 25.3,
+     "rmse": 31.4,
+     "bias": 10.8,
+     "r2": 0.25,
+     "category": 0.4,
+     "poor_recall": 0.73,
+     "poor_precision": 0.61
+    }
+   }
+  },
+  {
+   "place": "Noida",
+   "where": "near",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 24.8,
+     "rmse": 35.6,
+     "bias": -9.6,
+     "r2": 0.57,
+     "category": 0.57,
+     "poor_recall": 0.86,
+     "poor_precision": 0.87
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 28.5,
+     "rmse": 38.7,
+     "bias": -0.1,
+     "r2": 0.49,
+     "category": 0.55,
+     "poor_recall": 0.82,
+     "poor_precision": 0.82
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 248,
+     "mae": 42.2,
+     "rmse": 53.8,
+     "bias": 32.4,
+     "r2": -0.6,
+     "category": 0.27,
+     "poor_recall": 0.75,
+     "poor_precision": 0.29
+    },
+    "same as the last 24 h": {
+     "days": 248,
+     "mae": 56.4,
+     "rmse": 75.6,
+     "bias": 43.0,
+     "r2": -2.15,
+     "category": 0.24,
+     "poor_recall": 0.69,
+     "poor_precision": 0.26
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 19.9,
+     "rmse": 25.5,
+     "bias": 2.5,
+     "r2": 0.67,
+     "category": 0.6,
+     "poor_recall": 0.89,
+     "poor_precision": 0.89
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 24.8,
+     "rmse": 33.3,
+     "bias": -1.0,
+     "r2": 0.44,
+     "category": 0.53,
+     "poor_recall": 0.82,
+     "poor_precision": 0.83
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 14.4,
+     "rmse": 18.6,
+     "bias": -7.9,
+     "r2": 0.82,
+     "category": 0.66,
+     "poor_recall": 0.83,
+     "poor_precision": 0.95
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 69,
+     "mae": 34.5,
+     "rmse": 44.7,
+     "bias": 11.6,
+     "r2": 0.18,
+     "category": 0.41,
+     "poor_recall": 0.83,
+     "poor_precision": 0.69
+    },
+    "same as the last 24 h": {
+     "days": 69,
+     "mae": 42.1,
+     "rmse": 53.4,
+     "bias": 5.2,
+     "r2": -0.17,
+     "category": 0.38,
+     "poor_recall": 0.71,
+     "poor_precision": 0.62
+    },
+    "CAMS own forecast": {
+     "days": 69,
+     "mae": 36.0,
+     "rmse": 47.5,
+     "bias": -0.2,
+     "r2": 0.07,
+     "category": 0.36,
+     "poor_recall": 0.73,
+     "poor_precision": 0.73
+    }
+   }
+  },
+  {
+   "place": "Ghaziabad",
+   "where": "near",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 16.8,
+     "rmse": 22.9,
+     "bias": 1.5,
+     "r2": 0.66,
+     "category": 0.53,
+     "poor_recall": 0.86,
+     "poor_precision": 0.71
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 19.9,
+     "rmse": 27.3,
+     "bias": 0.0,
+     "r2": 0.52,
+     "category": 0.49,
+     "poor_recall": 0.7,
+     "poor_precision": 0.7
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 249,
+     "mae": 29.2,
+     "rmse": 38.6,
+     "bias": 16.9,
+     "r2": -0.06,
+     "category": 0.36,
+     "poor_recall": 0.74,
+     "poor_precision": 0.4
+    },
+    "same as the last 24 h": {
+     "days": 249,
+     "mae": 31.6,
+     "rmse": 42.0,
+     "bias": 14.4,
+     "r2": -0.25,
+     "category": 0.37,
+     "poor_recall": 0.52,
+     "poor_precision": 0.35
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 19.4,
+     "rmse": 25.1,
+     "bias": 5.9,
+     "r2": 0.68,
+     "category": 0.57,
+     "poor_recall": 0.98,
+     "poor_precision": 0.74
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 24.8,
+     "rmse": 33.4,
+     "bias": -0.8,
+     "r2": 0.44,
+     "category": 0.47,
+     "poor_recall": 0.75,
+     "poor_precision": 0.77
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 13.6,
+     "rmse": 18.7,
+     "bias": -5.2,
+     "r2": 0.83,
+     "category": 0.65,
+     "poor_recall": 0.73,
+     "poor_precision": 0.91
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 71,
+     "mae": 31.8,
+     "rmse": 39.6,
+     "bias": 5.7,
+     "r2": 0.13,
+     "category": 0.38,
+     "poor_recall": 0.78,
+     "poor_precision": 0.73
+    },
+    "same as the last 24 h": {
+     "days": 71,
+     "mae": 34.2,
+     "rmse": 42.9,
+     "bias": -4.5,
+     "r2": -0.01,
+     "category": 0.35,
+     "poor_recall": 0.54,
+     "poor_precision": 0.73
+    },
+    "CAMS own forecast": {
+     "days": 71,
+     "mae": 31.0,
+     "rmse": 39.5,
+     "bias": -5.8,
+     "r2": 0.14,
+     "category": 0.37,
+     "poor_recall": 0.49,
+     "poor_precision": 0.77
+    }
+   }
+  },
+  {
+   "place": "Faridabad",
+   "where": "near",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 24.8,
+     "rmse": 35.3,
+     "bias": -10.0,
+     "r2": 0.58,
+     "category": 0.54,
+     "poor_recall": 0.84,
+     "poor_precision": 0.85
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 28.5,
+     "rmse": 38.7,
+     "bias": -0.1,
+     "r2": 0.49,
+     "category": 0.55,
+     "poor_recall": 0.82,
+     "poor_precision": 0.82
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 143,
+     "mae": 43.0,
+     "rmse": 53.7,
+     "bias": 34.2,
+     "r2": -0.79,
+     "category": 0.28,
+     "poor_recall": 0.9,
+     "poor_precision": 0.28
+    },
+    "same as the last 24 h": {
+     "days": 143,
+     "mae": 43.3,
+     "rmse": 55.3,
+     "bias": 34.1,
+     "r2": -0.9,
+     "category": 0.27,
+     "poor_recall": 0.86,
+     "poor_precision": 0.28
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 19.8,
+     "rmse": 24.7,
+     "bias": 1.1,
+     "r2": 0.69,
+     "category": 0.59,
+     "poor_recall": 0.89,
+     "poor_precision": 0.88
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 24.8,
+     "rmse": 33.3,
+     "bias": -1.0,
+     "r2": 0.44,
+     "category": 0.53,
+     "poor_recall": 0.82,
+     "poor_precision": 0.83
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 14.4,
+     "rmse": 18.6,
+     "bias": -7.9,
+     "r2": 0.82,
+     "category": 0.66,
+     "poor_recall": 0.83,
+     "poor_precision": 0.95
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 65,
+     "mae": 59.5,
+     "rmse": 68.3,
+     "bias": 47.3,
+     "r2": -0.76,
+     "category": 0.23,
+     "poor_recall": 0.93,
+     "poor_precision": 0.3
+    },
+    "same as the last 24 h": {
+     "days": 65,
+     "mae": 55.0,
+     "rmse": 65.5,
+     "bias": 41.1,
+     "r2": -0.62,
+     "category": 0.23,
+     "poor_recall": 0.87,
+     "poor_precision": 0.28
+    },
+    "CAMS own forecast": {
+     "days": 65,
+     "mae": 59.5,
+     "rmse": 68.0,
+     "bias": 36.3,
+     "r2": -0.74,
+     "category": 0.12,
+     "poor_recall": 0.8,
+     "poor_precision": 0.31
+    }
+   }
+  },
+  {
+   "place": "Lucknow",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 12.2,
+     "rmse": 16.2,
+     "bias": 5.3,
+     "r2": 0.84,
+     "category": 0.66,
+     "poor_recall": 0.92,
+     "poor_precision": 0.77
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 14.6,
+     "rmse": 21.0,
+     "bias": 0.0,
+     "r2": 0.73,
+     "category": 0.6,
+     "poor_recall": 0.75,
+     "poor_precision": 0.75
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 241,
+     "mae": 23.3,
+     "rmse": 31.9,
+     "bias": 8.1,
+     "r2": 0.08,
+     "category": 0.44,
+     "poor_recall": 0.54,
+     "poor_precision": 0.49
+    },
+    "same as the last 24 h": {
+     "days": 241,
+     "mae": 22.6,
+     "rmse": 33.0,
+     "bias": 2.6,
+     "r2": 0.02,
+     "category": 0.48,
+     "poor_recall": 0.46,
+     "poor_precision": 0.55
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 16.8,
+     "rmse": 21.4,
+     "bias": 7.0,
+     "r2": 0.81,
+     "category": 0.64,
+     "poor_recall": 0.96,
+     "poor_precision": 0.85
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 23.0,
+     "rmse": 30.6,
+     "bias": -0.7,
+     "r2": 0.61,
+     "category": 0.53,
+     "poor_recall": 0.76,
+     "poor_precision": 0.78
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 15.2,
+     "rmse": 20.1,
+     "bias": -11.8,
+     "r2": 0.83,
+     "category": 0.57,
+     "poor_recall": 0.61,
+     "poor_precision": 1.0
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 66,
+     "mae": 31.0,
+     "rmse": 39.1,
+     "bias": 22.0,
+     "r2": -0.47,
+     "category": 0.42,
+     "poor_recall": 0.91,
+     "poor_precision": 0.59
+    },
+    "same as the last 24 h": {
+     "days": 66,
+     "mae": 28.0,
+     "rmse": 40.9,
+     "bias": 12.4,
+     "r2": -0.62,
+     "category": 0.48,
+     "poor_recall": 0.77,
+     "poor_precision": 0.63
+    },
+    "CAMS own forecast": {
+     "days": 66,
+     "mae": 29.3,
+     "rmse": 40.2,
+     "bias": 4.0,
+     "r2": -0.56,
+     "category": 0.52,
+     "poor_recall": 0.5,
+     "poor_precision": 0.61
+    }
+   }
+  },
+  {
+   "place": "Jaipur",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 13.6,
+     "rmse": 16.8,
+     "bias": 10.9,
+     "r2": 0.12,
+     "category": 0.61,
+     "poor_recall": 0.75,
+     "poor_precision": 0.38
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 9.0,
+     "rmse": 11.8,
+     "bias": -0.2,
+     "r2": 0.56,
+     "category": 0.7,
+     "poor_recall": 0.38,
+     "poor_precision": 0.38
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 221,
+     "mae": 13.7,
+     "rmse": 18.4,
+     "bias": 1.5,
+     "r2": -0.08,
+     "category": 0.62,
+     "poor_recall": 0.29,
+     "poor_precision": 0.15
+    },
+    "same as the last 24 h": {
+     "days": 221,
+     "mae": 17.3,
+     "rmse": 22.4,
+     "bias": -10.2,
+     "r2": -0.61,
+     "category": 0.49,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 18.1,
+     "rmse": 22.0,
+     "bias": 17.1,
+     "r2": -0.01,
+     "category": 0.51,
+     "poor_recall": 1.0,
+     "poor_precision": 0.38
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 9.3,
+     "rmse": 13.1,
+     "bias": -0.7,
+     "r2": 0.64,
+     "category": 0.67,
+     "poor_recall": 0.4,
+     "poor_precision": 0.4
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 6.8,
+     "rmse": 8.6,
+     "bias": 2.0,
+     "r2": 0.85,
+     "category": 0.74,
+     "poor_recall": 0.6,
+     "poor_precision": 0.6
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 70,
+     "mae": 18.6,
+     "rmse": 22.7,
+     "bias": -2.9,
+     "r2": -0.58,
+     "category": 0.51,
+     "poor_recall": 0.29,
+     "poor_precision": 0.2
+    },
+    "same as the last 24 h": {
+     "days": 70,
+     "mae": 23.7,
+     "rmse": 29.6,
+     "bias": -21.8,
+     "r2": -1.69,
+     "category": 0.4,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "CAMS own forecast": {
+     "days": 70,
+     "mae": 22.4,
+     "rmse": 28.2,
+     "bias": -19.0,
+     "r2": -1.45,
+     "category": 0.37,
+     "poor_recall": 0.14,
+     "poor_precision": 0.33
+    }
+   }
+  },
+  {
+   "place": "Patna",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 11.6,
+     "rmse": 16.6,
+     "bias": 3.8,
+     "r2": 0.82,
+     "category": 0.69,
+     "poor_recall": 0.91,
+     "poor_precision": 0.8
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 14.3,
+     "rmse": 20.1,
+     "bias": -0.1,
+     "r2": 0.74,
+     "category": 0.6,
+     "poor_recall": 0.83,
+     "poor_precision": 0.83
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 147,
+     "mae": 29.7,
+     "rmse": 48.9,
+     "bias": 14.4,
+     "r2": -0.07,
+     "category": 0.33,
+     "poor_recall": 0.6,
+     "poor_precision": 0.22
+    },
+    "same as the last 24 h": {
+     "days": 147,
+     "mae": 29.1,
+     "rmse": 49.7,
+     "bias": 10.5,
+     "r2": -0.1,
+     "category": 0.35,
+     "poor_recall": 0.6,
+     "poor_precision": 0.25
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 17.2,
+     "rmse": 22.3,
+     "bias": 8.8,
+     "r2": 0.75,
+     "category": 0.7,
+     "poor_recall": 0.96,
+     "poor_precision": 0.86
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 21.3,
+     "rmse": 27.8,
+     "bias": -0.7,
+     "r2": 0.61,
+     "category": 0.52,
+     "poor_recall": 0.87,
+     "poor_precision": 0.89
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 10.7,
+     "rmse": 14.1,
+     "bias": -5.6,
+     "r2": 0.9,
+     "category": 0.76,
+     "poor_recall": 0.89,
+     "poor_precision": 0.98
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 49,
+     "mae": 52.1,
+     "rmse": 77.9,
+     "bias": 27.6,
+     "r2": -0.09,
+     "category": 0.18,
+     "poor_recall": 0.67,
+     "poor_precision": 0.26
+    },
+    "same as the last 24 h": {
+     "days": 49,
+     "mae": 44.5,
+     "rmse": 76.5,
+     "bias": 17.9,
+     "r2": -0.06,
+     "category": 0.27,
+     "poor_recall": 0.67,
+     "poor_precision": 0.3
+    },
+    "CAMS own forecast": {
+     "days": 49,
+     "mae": 41.6,
+     "rmse": 71.1,
+     "bias": 11.6,
+     "r2": 0.09,
+     "category": 0.29,
+     "poor_recall": 0.67,
+     "poor_precision": 0.32
+    }
+   }
+  },
+  {
+   "place": "Kolkata",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 11.5,
+     "rmse": 15.3,
+     "bias": 4.2,
+     "r2": 0.85,
+     "category": 0.64,
+     "poor_recall": 0.8,
+     "poor_precision": 0.82
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 12.3,
+     "rmse": 18.3,
+     "bias": -0.2,
+     "r2": 0.79,
+     "category": 0.68,
+     "poor_recall": 0.83,
+     "poor_precision": 0.85
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 238,
+     "mae": 20.8,
+     "rmse": 28.5,
+     "bias": 9.0,
+     "r2": -0.93,
+     "category": 0.38,
+     "poor_recall": 0.57,
+     "poor_precision": 0.13
+    },
+    "same as the last 24 h": {
+     "days": 238,
+     "mae": 22.4,
+     "rmse": 31.7,
+     "bias": 4.3,
+     "r2": -1.39,
+     "category": 0.45,
+     "poor_recall": 0.57,
+     "poor_precision": 0.14
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 16.7,
+     "rmse": 21.9,
+     "bias": 1.5,
+     "r2": 0.76,
+     "category": 0.63,
+     "poor_recall": 0.8,
+     "poor_precision": 0.82
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 21.0,
+     "rmse": 27.6,
+     "bias": -0.9,
+     "r2": 0.62,
+     "category": 0.57,
+     "poor_recall": 0.83,
+     "poor_precision": 0.85
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 16.7,
+     "rmse": 22.0,
+     "bias": 9.4,
+     "r2": 0.76,
+     "category": 0.69,
+     "poor_recall": 0.95,
+     "poor_precision": 0.8
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 71,
+     "mae": 34.9,
+     "rmse": 42.6,
+     "bias": 32.5,
+     "r2": -2.18,
+     "category": 0.27,
+     "poor_recall": 0.8,
+     "poor_precision": 0.13
+    },
+    "same as the last 24 h": {
+     "days": 71,
+     "mae": 35.0,
+     "rmse": 45.6,
+     "bias": 30.3,
+     "r2": -2.66,
+     "category": 0.32,
+     "poor_recall": 0.8,
+     "poor_precision": 0.14
+    },
+    "CAMS own forecast": {
+     "days": 71,
+     "mae": 42.2,
+     "rmse": 51.5,
+     "bias": 41.0,
+     "r2": -3.65,
+     "category": 0.21,
+     "poor_recall": 0.8,
+     "poor_precision": 0.1
+    }
+   }
+  },
+  {
+   "place": "Mumbai",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 13.4,
+     "rmse": 15.0,
+     "bias": 11.3,
+     "r2": 0.56,
+     "category": 0.44,
+     "poor_recall": 0.6,
+     "poor_precision": 0.55
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 6.0,
+     "rmse": 9.4,
+     "bias": -0.0,
+     "r2": 0.83,
+     "category": 0.78,
+     "poor_recall": 0.4,
+     "poor_precision": 0.4
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 211,
+     "mae": 15.5,
+     "rmse": 34.4,
+     "bias": -2.0,
+     "r2": -0.0,
+     "category": 0.56,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    },
+    "same as the last 24 h": {
+     "days": 211,
+     "mae": 19.4,
+     "rmse": 38.1,
+     "bias": -13.3,
+     "r2": -0.23,
+     "category": 0.53,
+     "poor_recall": 0.0,
+     "poor_precision": 0.0
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 9.7,
+     "rmse": 12.7,
+     "bias": 3.5,
+     "r2": 0.55,
+     "category": 0.64,
+     "poor_recall": 0.6,
+     "poor_precision": 0.55
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 12.3,
+     "rmse": 15.5,
+     "bias": -0.2,
+     "r2": 0.32,
+     "category": 0.55,
+     "poor_recall": 0.4,
+     "poor_precision": 0.4
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 7.5,
+     "rmse": 10.0,
+     "bias": -5.3,
+     "r2": 0.72,
+     "category": 0.76,
+     "poor_recall": 0.4,
+     "poor_precision": 1.0
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 66,
+     "mae": 14.8,
+     "rmse": 19.3,
+     "bias": 7.4,
+     "r2": -1.31,
+     "category": 0.55,
+     "poor_recall": null,
+     "poor_precision": 0.0
+    },
+    "same as the last 24 h": {
+     "days": 66,
+     "mae": 15.1,
+     "rmse": 19.9,
+     "bias": 3.1,
+     "r2": -1.47,
+     "category": 0.59,
+     "poor_recall": null,
+     "poor_precision": 0.0
+    },
+    "CAMS own forecast": {
+     "days": 66,
+     "mae": 12.3,
+     "rmse": 16.6,
+     "bias": -0.5,
+     "r2": -0.72,
+     "category": 0.7,
+     "poor_recall": null,
+     "poor_precision": 0.0
+    }
+   }
+  },
+  {
+   "place": "Hyderabad",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 13.2,
+     "rmse": 15.3,
+     "bias": 12.3,
+     "r2": -0.29,
+     "category": 0.51,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 5.6,
+     "rmse": 7.9,
+     "bias": -0.0,
+     "r2": 0.66,
+     "category": 0.87,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 253,
+     "mae": 14.6,
+     "rmse": 16.4,
+     "bias": 12.4,
+     "r2": -0.56,
+     "category": 0.4,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 253,
+     "mae": 7.5,
+     "rmse": 10.1,
+     "bias": -0.1,
+     "r2": 0.41,
+     "category": 0.77,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 10.1,
+     "rmse": 12.7,
+     "bias": 8.0,
+     "r2": -0.05,
+     "category": 0.69,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 7.5,
+     "rmse": 9.8,
+     "bias": -0.1,
+     "r2": 0.38,
+     "category": 0.86,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 3.9,
+     "rmse": 5.3,
+     "bias": -2.4,
+     "r2": 0.82,
+     "category": 0.9,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 66,
+     "mae": 8.9,
+     "rmse": 11.2,
+     "bias": 1.1,
+     "r2": 0.27,
+     "category": 0.79,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 66,
+     "mae": 10.5,
+     "rmse": 13.0,
+     "bias": -6.8,
+     "r2": 0.0,
+     "category": 0.68,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "CAMS own forecast": {
+     "days": 66,
+     "mae": 9.5,
+     "rmse": 11.7,
+     "bias": -8.3,
+     "r2": 0.19,
+     "category": 0.73,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   }
+  },
+  {
+   "place": "Bengaluru",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 15.6,
+     "rmse": 17.8,
+     "bias": 15.1,
+     "r2": -1.15,
+     "category": 0.46,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 4.6,
+     "rmse": 6.6,
+     "bias": 0.1,
+     "r2": 0.7,
+     "category": 0.85,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 197,
+     "mae": 12.8,
+     "rmse": 14.7,
+     "bias": 10.9,
+     "r2": -1.96,
+     "category": 0.36,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 197,
+     "mae": 8.4,
+     "rmse": 10.3,
+     "bias": -3.1,
+     "r2": -0.46,
+     "category": 0.77,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 10.9,
+     "rmse": 12.9,
+     "bias": 9.6,
+     "r2": -0.12,
+     "category": 0.63,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 6.1,
+     "rmse": 8.3,
+     "bias": 0.1,
+     "r2": 0.54,
+     "category": 0.74,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 2.9,
+     "rmse": 4.2,
+     "bias": 0.6,
+     "r2": 0.88,
+     "category": 0.92,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 69,
+     "mae": 11.3,
+     "rmse": 14.1,
+     "bias": 5.7,
+     "r2": -0.83,
+     "category": 0.46,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 69,
+     "mae": 10.0,
+     "rmse": 12.5,
+     "bias": -3.8,
+     "r2": -0.45,
+     "category": 0.58,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "CAMS own forecast": {
+     "days": 69,
+     "mae": 10.3,
+     "rmse": 12.5,
+     "bias": -3.3,
+     "r2": -0.45,
+     "category": 0.59,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   }
+  },
+  {
+   "place": "Chennai",
+   "where": "far",
+   "cams": {
+    "live model": {
+     "days": 295,
+     "mae": 13.4,
+     "rmse": 15.0,
+     "bias": 12.1,
+     "r2": -0.63,
+     "category": 0.48,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 295,
+     "mae": 4.3,
+     "rmse": 6.5,
+     "bias": 0.0,
+     "r2": 0.69,
+     "category": 0.91,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "station": {
+    "live model": {
+     "days": 239,
+     "mae": 11.9,
+     "rmse": 14.6,
+     "bias": 6.4,
+     "r2": 0.09,
+     "category": 0.43,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 239,
+     "mae": 8.2,
+     "rmse": 12.8,
+     "bias": -6.1,
+     "r2": 0.3,
+     "category": 0.86,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    }
+   },
+   "recent_cams": {
+    "live model": {
+     "days": 91,
+     "mae": 11.7,
+     "rmse": 14.0,
+     "bias": 7.5,
+     "r2": 0.33,
+     "category": 0.71,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 91,
+     "mae": 7.7,
+     "rmse": 10.4,
+     "bias": 0.3,
+     "r2": 0.63,
+     "category": 0.77,
+     "poor_recall": null,
+     "poor_precision": null
+    },
+    "CAMS own forecast": {
+     "days": 91,
+     "mae": 3.1,
+     "rmse": 4.6,
+     "bias": -0.1,
+     "r2": 0.93,
+     "category": 0.96,
+     "poor_recall": null,
+     "poor_precision": null
+    }
+   },
+   "recent_station": {
+    "live model": {
+     "days": 67,
+     "mae": 13.9,
+     "rmse": 17.5,
+     "bias": -2.9,
+     "r2": 0.37,
+     "category": 0.57,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "same as the last 24 h": {
+     "days": 67,
+     "mae": 13.4,
+     "rmse": 18.4,
+     "bias": -9.7,
+     "r2": 0.31,
+     "category": 0.63,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    },
+    "CAMS own forecast": {
+     "days": 67,
+     "mae": 12.1,
+     "rmse": 16.8,
+     "bias": -10.8,
+     "r2": 0.42,
+     "category": 0.69,
+     "poor_recall": 0.0,
+     "poor_precision": null
+    }
+   }
+  }
+ ],
+ "months": {
+  "month": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "station": [
+   118.0,
+   66.0,
+   42.0,
+   41.0,
+   49.0,
+   38.0,
+   29.0,
+   33.0,
+   42.0,
+   83.0,
+   152.0,
+   132.0
+  ],
+  "cams": [
+   111.0,
+   77.0,
+   108.0,
+   98.0,
+   124.0,
+   102.0,
+   56.0,
+   62.0,
+   46.0,
+   76.0,
+   114.0,
+   124.0
+  ]
+ }
+}

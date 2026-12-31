@@ -15,6 +15,7 @@ New here? Read the [README](../README.md), then [Bio Mantra in detail](DETAILS.m
 - [Demo](DEMO.md): show it from a laptop and a phone in two minutes
 
 **Proof**
+- [How good is it, really?](EVALUATION.md): the forecast against past weather forecasts, stations, seasons and 12 cities, and the photo check on 196 photos
 - [Evidence](evidence): plots, metrics, test tables and screenshots, saved as the work happened. Start with the [model experiments](evidence/model_experiments.md)
 - [Report pack](report_pack/README.md): figures, code excerpts and raw outputs for the college report, frozen in October 2026
 

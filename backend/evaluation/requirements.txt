@@ -1,0 +1,6 @@
+# Only for repeating the tests in this folder; the app and the server do not need these.
+eccodes==2.51.0
+eccodeslib==2.50.2.38
+omfiles==1.2.0
+fsspec==2026.9.0
+s3fs==2026.9.0
